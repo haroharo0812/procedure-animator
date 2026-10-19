@@ -79,6 +79,7 @@ dotnet run --project src\StepAnimator.App
 procedure-animator/
 ├─ StepAnimator.slnx
 ├─ 起動.cmd
+├─ build/make-icon.ps1          アプリのアイコン（app.ico、手順の階段＋再生ボタン）を生成し EXE に埋め込む
 ├─ src/
 │  ├─ StepAnimator.Core/        画面に依存しない部分
 │  │   ├─ Model/                部品（窓・箱・矢印・表・コード・端末…）、手順・章、時間割、組み立て用の道具

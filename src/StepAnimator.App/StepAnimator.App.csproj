@@ -11,6 +11,8 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- アイコンは build\make-icon.ps1 で生成する -->
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyTitle>手順アニメーション</AssemblyTitle>
     <Product>手順アニメーション ～開発手順と調査結果の構築手順～</Product>
     <Version>1.0.0</Version>
