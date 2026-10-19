@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/StepAnimator.App/StepAnimator.App.csproj" />
+    <Project Path="src/StepAnimator.Core/StepAnimator.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/StepAnimator.Tests/StepAnimator.Tests.csproj" />
+  </Folder>
+</Solution>
