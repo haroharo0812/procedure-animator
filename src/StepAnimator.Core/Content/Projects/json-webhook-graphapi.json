@@ -1,0 +1,178 @@
+{
+  "id": "json-webhook-graphapi",
+  "title": "JSON・Webhook・Microsoft Graph API 調査報告書",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "JSON・Webhook・Microsoft Graph API の 3 技術を、RFC・Ecma・Microsoft Learn を根拠に「詳細仕様→利用場面→実装手順」の同じ順で書き、変更通知で 3 つが合流する組み合わせパターンまでを 1 本の HTML と配布用 ZIP にした流れ",
+  "tech": ["HTML", "CSS", "JSON", "Webhook", "Microsoft Graph", "PowerShell", "Power Automate"],
+  "chapters": [
+    {
+      "title": "範囲と骨組みを決める",
+      "steps": [
+        {
+          "title": "3 技術の関係を総論にする",
+          "aim": "3 つを別々に覚えるのではなく、「中身は JSON・届け方が Webhook・M365 の窓口が Graph」と関係で示す。",
+          "screen": { "type": "doc", "title": "1. 総論 — 3技術の関係" },
+          "ops": [
+            { "text": "3 技術を 1 行ずつ定義する", "columns": ["技術", "一言で", "標準化の主体"], "rows": [["JSON", "軽量データ交換形式", "IETF RFC 8259 / ECMA-404"], ["Webhook", "HTTP POST で知らせる", "単一標準なし（慣習＋業界仕様）"], ["Graph API", "M365 の統合 API", "Microsoft"]] },
+            { "text": "調査日と出典の種類を表紙に書く", "lines": ["調査日: 2026年7月26日", "RFC 8259 / ECMA-404 / Microsoft Learn", "Standard Webhooks 仕様 ほか"], "style": "plain", "stamp": "総論" }
+          ],
+          "ok": ["総論の表から 3 技術の位置づけが読める"],
+          "pit": ["Webhook には単一の標準規格がない。その前提を総論で書く"],
+          "ref": ["json-webhook-graphapi\\JSON・Webhook・GraphAPI_仕様・利用場面・実装手順_調査報告書.html（1章）"]
+        },
+        {
+          "title": "どの技術も同じ 3 節で通す",
+          "aim": "読み比べやすいよう、3 技術すべてを「詳細仕様→利用場面→実装手順」の順に 3 章ずつ書く骨組みにする。",
+          "screen": { "type": "stage", "title": "目次の骨組み（12 章）" },
+          "ops": [
+            { "text": "JSON の 3 章を置く", "boxes": [ { "title": "2 詳細仕様", "tone": "blue" }, { "title": "3 利用場面", "tone": "blue" }, { "title": "4 実装手順", "tone": "blue" } ], "flow": true },
+            { "text": "Webhook と Graph API の 3 章を置く", "boxes": [ { "title": "5〜7 Webhook", "text": "仕様・場面・実装", "tone": "orange" }, { "title": "8〜10 Graph API", "text": "仕様・場面・実装", "tone": "purple" } ] },
+            { "text": "最後に組み合わせと出典を置く", "lines": ["11. 3 技術の組み合わせパターン", "12. 出典一覧"], "style": "plain", "stamp": "全 12 章" }
+          ],
+          "ok": ["3 技術の章立てがそろっている"],
+          "pit": ["技術ごとに章の順が違うと、比べて読めなくなる"],
+          "ref": ["json-webhook-graphapi\\JSON・Webhook・GraphAPI_仕様・利用場面・実装手順_調査報告書.html（目次）"]
+        }
+      ]
+    },
+    {
+      "title": "JSON を書く",
+      "steps": [
+        {
+          "title": "JSON の仕様とよくある間違いを書く",
+          "aim": "データ型 6 種と構文規則を表にし、JavaScript では通るが JSON では不正な書き方を並べる。",
+          "screen": { "type": "doc", "title": "2. JSON — 詳細仕様" },
+          "ops": [
+            { "text": "データ型を表にする", "columns": ["型", "記法例"], "rows": [["オブジェクト", "{\"name\": \"田中\"}"], ["配列", "[1, 2, 3]"], ["文字列", "\"空調\\n点検\""], ["数値", "-1.5e3"], ["真偽値 / null", "true / null"]] },
+            { "text": "よくある間違いを並べる", "columns": ["不正", "正しい書き方"], "rows": [["!{name: \"田中\"}", "+{\"name\": \"田中\"}"]] },
+            { "text": "関連仕様とセキュリティ上の注意を添える", "lines": ["JSON Schema（2020-12）: PA の「JSON の解析」", "数値は NaN・Infinity・先頭ゼロ不可"], "style": "plain", "stamp": "仕様" }
+          ],
+          "ok": ["型ごとに「仕様上の注意」の列がある"],
+          "pit": ["キーの重複は仕様上禁止されていないが、パーサーで挙動が違う"],
+          "ref": ["json-webhook-graphapi\\JSON・Webhook・GraphAPI_仕様・利用場面・実装手順_調査報告書.html（2章）"]
+        },
+        {
+          "title": "空調点検報告の例で読み書きを示す",
+          "aim": "1 つのサンプル JSON を設計し、JavaScript・Python・PowerShell・Power Automate で同じものを読み書きする。",
+          "screen": { "type": "editor", "title": "report.json（空調点検報告データの設計例）" },
+          "ops": [
+            { "text": "サンプル JSON を設計する", "lines": ["{", "  \"reportId\": \"RPT-2026-0726-001\",", "  \"siteName\": \"○○ビル 本館\",", "  \"units\": [", "    { \"unitNo\": \"AC-101\", \"status\": \"normal\" },", "    { \"unitNo\": \"AC-102\", \"status\": \"warning\" }", "  ],", "  \"requiresFollowUp\": true", "}"], "style": "code" },
+            { "text": "Python で読み書きする", "lines": ["data = json.loads(json_text)", "json.dumps(data, ensure_ascii=False, indent=2)"], "style": "code", "mark": "日本語が \\uXXXX にならない" },
+            { "text": "PowerShell で読み書きする", "lines": ["Get-Content report.json -Raw | ConvertFrom-Json", "$data | ConvertTo-Json -Depth 10"], "style": "code" },
+            { "text": "Power Automate では「JSON の解析」を使う", "lines": ["「サンプルから生成」に実データを貼る", "配列 units は Apply to each で回す"], "style": "plain", "stamp": "4 通り" }
+          ],
+          "ok": ["4 つの書き方が同じサンプルを扱っている"],
+          "pit": ["ConvertTo-Json の -Depth は既定 4。深い構造は明示する"],
+          "ref": ["json-webhook-graphapi\\JSON・Webhook・GraphAPI_仕様・利用場面・実装手順_調査報告書.html（3章・4章）"]
+        }
+      ]
+    },
+    {
+      "title": "Webhook を書く",
+      "steps": [
+        {
+          "title": "Webhook の仕様と M365 での位置づけを書く",
+          "aim": "受信側のセキュリティ要件を重要度つきで並べ、M365 で今使える Webhook の仕組みを状態つきで整理する。",
+          "screen": { "type": "doc", "title": "5. Webhook — 詳細仕様" },
+          "ops": [
+            { "text": "受信側のセキュリティチェックリストを作る", "columns": ["対策", "重要度"], "rows": [["HTTPS 必須", "!必須"], ["署名検証（HMAC-SHA256）", "!必須"], ["タイミングセーフ比較", "!必須"], ["リプレイ対策", "推奨"]] },
+            { "text": "M365 の仕組みを状態つきで並べる", "columns": ["仕組み", "状態"], "rows": [["Teams 旧 Incoming Webhook", "!廃止"], ["Workflows の Webhook トリガー", "+現行・追加費用なし"], ["PA「HTTP 要求の受信時」", "?Premium"], ["Graph 変更通知", "+利用可"]] },
+            { "text": "Webhook を選ぶ基準を書く", "lines": ["たまに起き、起きたらすぐ知りたい → Webhook", "1 日 1 回でよい → スケジュール＋デルタクエリ", "絶対に取りこぼせない → Webhook＋差分同期"], "style": "plain", "stamp": "仕様" }
+          ],
+          "ok": ["旧 Incoming Webhook の廃止時期（2026 年 5 月）が書いてある"],
+          "pit": ["通知の中身を信用しない。重要データは API で取り直す"],
+          "ref": ["json-webhook-graphapi\\JSON・Webhook・GraphAPI_仕様・利用場面・実装手順_調査報告書.html（5章・6章）"]
+        },
+        {
+          "title": "Teams 通知の Webhook を作って送る",
+          "aim": "Workflows で受信 URL を作り、PowerShell から Adaptive Card の JSON を POST してチャネルに投稿する。",
+          "screen": { "type": "viewer", "title": "Microsoft Teams - チャネル「…」→ ワークフロー" },
+          "ops": [
+            { "text": "テンプレートを選んでフローを作る", "menu": { "items": ["Webhook 要求を受信したらチャネルに投稿する", "…"], "selected": 0 } },
+            { "text": "表示された URL をコピーする", "fields": [ { "label": "Webhook URL", "value": "https://prod-XX.japan.logic.azure.com/workflows/…" } ], "note": { "title": "秘密情報", "text": "漏れると誰でも投稿できる", "tone": "red" } },
+            { "text": "PowerShell から Adaptive Card を送る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> $body = '{ \"type\": \"message\", \"attachments\": [ … ] }'", "> Invoke-RestMethod -Uri $url -Method Post `", ">   -Body ([Text.Encoding]::UTF8.GetBytes($body)) `", ">   -ContentType \"application/json\""] },
+            { "text": "チャネルにカードが出ることを確かめる", "screen": { "type": "viewer", "title": "Microsoft Teams - チャネル" }, "lines": ["夜間バッチ完了通知", "売上集計バッチが正常終了しました"], "stamp": "投稿成功" }
+          ],
+          "ok": ["チャネルに Adaptive Card が投稿される"],
+          "pit": ["旧形式からは URL 変更・MessageCard→Adaptive Card の書き換えが要る"],
+          "ref": ["json-webhook-graphapi\\JSON・Webhook・GraphAPI_仕様・利用場面・実装手順_調査報告書.html（7-1）"]
+        },
+        {
+          "title": "汎用の受信口と自前サーバーの例を書く",
+          "aim": "Power Automate の汎用受信口と、署名検証つきの自前サーバーという、より自由度の高い 2 つの作り方を添える。",
+          "screen": { "type": "doc", "title": "7-2・7-3 Webhook 受信口" },
+          "ops": [
+            { "text": "Power Automate の受信口を書く", "lines": ["トリガー「HTTP 要求の受信時」", "Premium ライセンスが必要"] },
+            { "text": "自前サーバーの処理順を描く", "boxes": [ { "title": "署名検証", "text": "定数時間比較", "tone": "red" }, { "title": "即時 200 応答", "tone": "blue" }, { "title": "JSON を解析", "tone": "green" } ], "flow": true, "stamp": "受信口 3 種" }
+          ],
+          "ok": ["検証が通るまで JSON を解析しない順になっている"],
+          "pit": ["署名を == で比べるとタイミング攻撃に弱い"],
+          "ref": ["json-webhook-graphapi\\JSON・Webhook・GraphAPI_仕様・利用場面・実装手順_調査報告書.html（7-2・7-3）"]
+        }
+      ]
+    },
+    {
+      "title": "Graph API を書く",
+      "steps": [
+        {
+          "title": "Graph API の仕様を書く",
+          "aim": "最重要の認証とアクセス許可、OData のクエリ、ページング・スロットリング・バッチ、変更検知の 2 方式を整理する。",
+          "screen": { "type": "doc", "title": "8. Microsoft Graph API — 詳細仕様" },
+          "ops": [
+            { "text": "アクセス許可の 2 種を比べる", "columns": ["種類", "動作主体", "典型用途"], "rows": [["委任（Delegated）", "サインイン中の本人", "Graph Explorer"], ["アプリケーション", "アプリ自身", "バッチ・Webhook 後"]] },
+            { "text": "OData クエリパラメーターを並べる", "columns": ["パラメーター", "例"], "rows": [["$select", "?$select=displayName,mail"], ["$filter", "startswith(displayName,'田中')"], ["$top", "?$top=50"]] },
+            { "text": "変更検知の 2 方式を比べる", "boxes": [ { "title": "デルタクエリ", "text": "定期同期・取りこぼしゼロ", "tone": "blue" }, { "title": "変更通知（Webhook）", "text": "即時性・期限あり", "tone": "orange" } ], "stamp": "仕様" }
+          ],
+          "ok": ["変更通知のリソース別最大有効期間が表にある"],
+          "pit": ["Graph コネクタは逆方向（外部データを M365 に入れる）。混同しない"],
+          "ref": ["json-webhook-graphapi\\JSON・Webhook・GraphAPI_仕様・利用場面・実装手順_調査報告書.html（8章・9章）"]
+        },
+        {
+          "title": "Graph API の実装手順と変更通知を書く",
+          "aim": "Graph Explorer で試し、アプリ登録と認証フローを選び、変更通知で 3 技術が合流する手順を示す。",
+          "screen": { "type": "browser", "title": "https://developer.microsoft.com/graph/graph-explorer" },
+          "ops": [
+            { "text": "Graph Explorer でコードなしに試す", "lines": ["GET https://graph.microsoft.com/v1.0/me"], "style": "code" },
+            { "text": "認証フローを場面で選ぶ", "columns": ["フロー", "許可の種別"], "rows": [["認可コード＋PKCE", "委任"], ["クライアント資格情報", "アプリケーション"], ["マネージド ID", "アプリケーション"]] },
+            { "text": "変更通知のサブスクリプションを作る", "screen": { "type": "editor", "title": "POST /v1.0/subscriptions" }, "lines": ["{", "  \"changeType\": \"created,updated\",", "  \"notificationUrl\": \"https://…/api/notify\",", "  \"resource\": \"/sites/{site-id}/lists/{list-id}\",", "  \"clientState\": \"推測困難なランダム文字列\"", "}"], "style": "code", "mark": "3 技術の合流点" },
+            { "text": "受信・更新・取りこぼし対策を書く", "lines": ["validationToken を text/plain で 200 応答", "PATCH で期限前に expirationDateTime を延長", "デルタクエリで定期差分同期を併用"], "style": "plain", "stamp": "実装" }
+          ],
+          "ok": ["clientState の一致を確かめる手順が入っている"],
+          "pit": ["基本通知にはデータ本体が入らない。Graph を呼び返して取る"],
+          "ref": ["json-webhook-graphapi\\JSON・Webhook・GraphAPI_仕様・利用場面・実装手順_調査報告書.html（10章）"]
+        }
+      ]
+    },
+    {
+      "title": "組み合わせをまとめて配る",
+      "steps": [
+        {
+          "title": "組み合わせパターンと出典をまとめる",
+          "aim": "3 技術の組み合わせを費用感つきで 5 パターンにし、出典を技術別に一覧にする。",
+          "screen": { "type": "doc", "title": "11. 3技術の組み合わせパターン" },
+          "ops": [
+            { "text": "5 つのパターンを費用感と並べる", "columns": ["パターン", "費用感"], "rows": [["① 外部→Teams 通知", "+追加費用なし"], ["② M365 内の定型自動化", "+追加費用なし"], ["③ M365 の変化を外部へ", "受信基盤の実費"], ["④ 管理業務の棚卸し", "+追加費用なし"], ["⑤ カスタムエージェント連携", "?ライセンス次第"]] },
+            { "text": "出典を技術別に分ける", "screen": { "type": "doc", "title": "12. 出典一覧" }, "lines": ["JSON: RFC 8259 / ECMA-404 / JSON Schema", "Webhook: Standard Webhooks ほか", "Graph API: Microsoft Learn"], "stamp": "まとめ" }
+          ],
+          "ok": ["5 パターンそれぞれが前の章の実装手順につながる"],
+          "pit": ["⑤ は構成により追加費用が出る。断定しない"],
+          "ref": ["json-webhook-graphapi\\JSON・Webhook・GraphAPI_仕様・利用場面・実装手順_調査報告書.html（11章・12章）"]
+        },
+        {
+          "title": "ZIP を同梱して取り込む",
+          "aim": "配布用に HTML を ZIP にまとめ、README を付けてリポジトリに取り込む。",
+          "screen": { "type": "terminal", "title": "ターミナル - json-webhook-graphapi" },
+          "ops": [
+            { "text": "ZIP の中身を確かめる", "lines": ["> unzip -l JSON・Webhook・GraphAPI_…_調査報告書.zip", "  JSON・Webhook・GraphAPI_…_調査報告書.html", "  1 file"] },
+            { "text": "README に収録ファイルと同梱物を書く", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\json-webhook-graphapi" }, "files": ["JSON・Webhook・GraphAPI_…_調査報告書.html", "JSON・Webhook・GraphAPI_…_調査報告書.zip", "README.md"] },
+            { "text": "初期取り込みと README の 2 回でコミットする", "screen": { "type": "terminal", "title": "ターミナル - json-webhook-graphapi" }, "lines": ["> git log --oneline", "3666612 README を追加（概要・収録ファイル・補足）", "1431e7e 初期取り込み"], "stamp": "取り込み" }
+          ],
+          "ok": ["ZIP の HTML と本体の HTML が同じ大きさ（64,005 バイト）"],
+          "pit": ["本体を直したら ZIP も作り直す（中身が古いまま残る）"],
+          "ref": ["json-webhook-graphapi\\README.md", "json-webhook-graphapi\\JSON・Webhook・GraphAPI_仕様・利用場面・実装手順_調査報告書.zip"]
+        }
+      ]
+    }
+  ]
+}

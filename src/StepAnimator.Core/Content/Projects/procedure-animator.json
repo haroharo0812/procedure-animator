@@ -1,0 +1,203 @@
+{
+  "id": "procedure-animator",
+  "title": "手順アニメーション（StepAnimator）",
+  "category": "ビューアー・開発支援ツール",
+  "kind": "dev",
+  "summary": "開発手順と調査結果の構築手順を、操作 1 つごとの動きで順に見せる WinForms アプリを、Core・App・Tests の 3 プロジェクトで作り、台本を足して全フォルダーに広げた流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "JSON"],
+  "chapters": [
+    {
+      "title": "見せ方を決める",
+      "steps": [
+        {
+          "title": "何を・どの順で見せるかを決める",
+          "aim": "ゲームやクイズにせず、手順を省かずに 1 操作ずつ動きで見せる、という方針を最初に決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "見せる流れを 2 本に決める", "heading": "■ 見せる流れ", "lines": ["① 開発手順（C# / .NET 10 の WinForms アプリを作る）", "② 調査結果の構築手順（仕様書・パラメータシート・出典一覧表）"] },
+            { "text": "1 行 = 1 操作で、操作ごとに画面の動きを付けると決める", "heading": "■ 見せ方", "lines": ["窓が開く・メニューを選ぶ・コードが打ち込まれる・表が埋まる", "いま行っている操作を青く光らせる"] },
+            { "text": "低スペックの PC でも動くことを条件にする", "heading": "■ 条件", "lines": ["外部 NuGet パッケージなし・DB なし・通信なし", "描くのは四角・線・文字・簡単な多角形だけ"], "mark": "動きを軽くする前提" },
+            { "text": "手順ごとに付ける説明を決める", "boxes": [ { "title": "ねらい", "text": "何ができるようになるか" }, { "title": "確認すること", "text": "終わったら確かめる点", "tone": "green" }, { "title": "つまずきやすい点", "text": "よくある失敗", "tone": "orange" }, { "title": "参考にした実物", "text": "フォルダー・ファイル", "tone": "gray" } ], "stamp": "方針決定" }
+          ],
+          "ok": ["見せる流れ・見せ方・条件・付ける説明の 4 つがメモにある"],
+          "pit": ["クイズや得点を入れると、手順を順に見るという目的からそれる"],
+          "ref": ["procedure-animator\\README.md（冒頭の説明・低スペックの PC で動かすための作り）"]
+        },
+        {
+          "title": "画面の割り付けを決める",
+          "aim": "場面・章の帯・手順の木・操作の一覧・時間の帯を、1366×768 の画面にも収まるように並べる。",
+          "screen": { "type": "stage", "title": "主画面の割り付け" },
+          "ops": [
+            { "text": "上に流れの切り替えと設定、その下に章の帯を置く", "boxes": [ { "title": "上の帯", "text": "① ② ③ の切り替え・速さ・設定", "tone": "gray" }, { "title": "章の帯", "text": "章を矢羽根の形で並べる", "tone": "blue" } ] },
+            { "text": "左に章と手順の木、中央に場面のアニメーションを置く", "boxes": [ { "title": "左：章と手順の木", "text": "見終えた手順に ✓", "tone": "gray" }, { "title": "中央：場面", "text": "960×540 の座標で描いて拡大・縮小", "tone": "blue" } ] },
+            { "text": "場面の下に、手順の見出し・ねらい・操作の順番・確認事項を置く", "boxes": [ { "title": "操作の順番", "text": "押すとその操作から再生", "tone": "green" }, { "title": "確認すること", "text": "確認・つまずき・参考", "tone": "orange" } ] },
+            { "text": "一番下に時間の帯と再生ボタンを置く", "boxes": [ { "title": "時間の帯と再生ボタン", "text": "Space 再生 / ← → 操作 / PgUp PgDn 手順", "tone": "purple" } ], "stamp": "割り付け決定" }
+          ],
+          "ok": ["6 つの場所の役割が決まっている"],
+          "pit": ["1366×768 では縦が足りなくなりやすい。説明の欄は高さの 4 割までにする"],
+          "ref": ["procedure-animator\\src\\StepAnimator.App\\MainForm.cs（BuildLayout）"]
+        }
+      ]
+    },
+    {
+      "title": "ソリューションを作る",
+      "steps": [
+        {
+          "title": "3 つのプロジェクトを作る",
+          "aim": "画面に依存しない Core、WinForms の App、外部パッケージなしの Tests に分け、Core だけをテストから直接動かせるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（procedure-animator）" },
+          "ops": [
+            { "text": "ソリューション（.slnx）を作る", "lines": ["> dotnet new sln -n StepAnimator --format slnx", "+テンプレート \"ソリューション ファイル\" が正常に作成されました。"] },
+            { "text": "Core（クラス ライブラリ）と App（Windows フォーム）を作る", "lines": ["> dotnet new classlib -n StepAnimator.Core -o src\\StepAnimator.Core -f net10.0", "> dotnet new winforms -n StepAnimator.App -o src\\StepAnimator.App -f net10.0-windows"] },
+            { "text": "Tests（コンソール）を作る", "lines": ["> dotnet new console -n StepAnimator.Tests -o tests\\StepAnimator.Tests"] },
+            { "text": "ソリューションに 3 つを足し、参照を付ける", "lines": ["> dotnet sln add src\\StepAnimator.Core src\\StepAnimator.App tests\\StepAnimator.Tests", "> dotnet add src\\StepAnimator.App reference src\\StepAnimator.Core", "> dotnet add tests\\StepAnimator.Tests reference src\\StepAnimator.App"], "mark": "App → Core、Tests → App・Core" },
+            { "text": "できたフォルダーの形を確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\procedure-animator" }, "lines": ["procedure-animator/", "  StepAnimator.slnx", "  src/", "    StepAnimator.Core/", "    StepAnimator.App/", "  tests/", "    StepAnimator.Tests/"], "stamp": "3 プロジェクト" }
+          ],
+          "ok": ["StepAnimator.slnx に 3 つのプロジェクトが入っている", "dotnet build で 3 正常終了"],
+          "pit": ["App のターゲットは net10.0-windows。Core は net10.0 のままにして画面に依存させない"],
+          "ref": ["procedure-animator\\StepAnimator.slnx", "procedure-animator\\src\\StepAnimator.App\\StepAnimator.App.csproj"]
+        }
+      ]
+    },
+    {
+      "title": "部品と時間割を作る（Core）",
+      "steps": [
+        {
+          "title": "場面に置く部品を決める",
+          "aim": "窓・箱・矢印・行・表・ポインター・入力欄・判子など、場面に置く部品を Element の子クラスとして用意する。",
+          "screen": { "type": "editor", "title": "src\\StepAnimator.Core\\Model\\Elements.cs" },
+          "ops": [
+            { "text": "どの部品にも共通の情報（何番目の操作で現れ、いつ消えるか）を基底クラスにまとめる", "lines": ["public abstract class Element", "{", "    public int Beat { get; internal set; }   // 何番目の操作で現れるか", "    public int? Until { get; internal set; } // この操作が始まったら消す", "    public double Start { get; internal set; }", "    public abstract double BaseDuration { get; }", "    public abstract RectangleF Bounds { get; }", "}"], "mark": "現れる操作・消える操作" },
+            { "text": "窓・箱・矢印などの部品を足す", "lines": ["public sealed class WindowEl(RectangleF r, string title, WinKind kind) : Element", "public sealed class BoxEl(RectangleF r, string text, Tone tone, string? sub) : Element", "public sealed class LinesEl(RectangleF r, string[] lines, LinesStyle style, float size) : Element", "public sealed class TableEl(...) : Element", "public sealed class ClickEl(PointF from, PointF to, string caption) : Element"] },
+            { "text": "部品ごとに現れる動きの長さを決める（端末は打ち込む行に時間をかける）", "lines": ["// 端末は打ち込む行に時間をかけ、出力行はすばやく出す", "foreach (var l in Lines)", "    d += l.StartsWith(\"> \") ? 0.25 + 0.035 * l.Length : 0.12;"], "stamp": "部品 14 種" }
+          ],
+          "ok": ["部品の種類ごとに BaseDuration と Bounds がある"],
+          "pit": ["色は Core に持たせない（Tone で系統だけ決め、実際の色は App の Palette が決める）"],
+          "ref": ["procedure-animator\\src\\StepAnimator.Core\\Model\\Elements.cs"]
+        },
+        {
+          "title": "時間割（Timeline）を作る",
+          "aim": "絵が「手順の頭からの秒数」だけで決まるようにし、途中からの再生や巻き戻しでも計算が増えないようにする。",
+          "screen": { "type": "editor", "title": "src\\StepAnimator.Core\\Model\\Procedure.cs" },
+          "ops": [
+            { "text": "操作の最後に置く「読む間」と、部品のあいだの間を決める", "lines": ["public const double Hold = 1.6; // 操作の最後に置く間 (秒)", "public const double Gap = 0.15; // 部品と部品のあいだの間 (秒)"] },
+            { "text": "操作ごとに、部品を順に 1 つずつ現れさせる時刻を計算する", "lines": ["foreach (var e in step.Elements.Where(e => e.Beat == b).OrderBy(e => e.Order))", "{", "    e.Start = t + local;", "    local += e.Duration + Gap;", "}"] },
+            { "text": "長い操作文ほど長く待つ", "lines": ["var read = Math.Min(3.0, step.Beats[b].Text.Length * 0.03);", "t += local + Hold + read;"], "mark": "読む時間を見込む" },
+            { "text": "時刻 t の部品の出来上がり具合（0〜1、消えていれば -1）を返す", "lines": ["public double Progress(Element e, double t)", "{", "    if (e.Until is int u && t >= BeatStart(u)) return -1;", "    if (t < e.Start) return -1;", "    return Math.Clamp((t - e.Start) / e.Duration, 0, 1);", "}"], "stamp": "時刻だけで決まる" }
+          ],
+          "ok": ["どの部品も自分の操作の時間の中で現れる（テストで確かめる）"],
+          "pit": ["時間を「前のコマからの差分」で進めると、巻き戻しで絵がずれる"],
+          "ref": ["procedure-animator\\src\\StepAnimator.Core\\Model\\Procedure.cs"]
+        },
+        {
+          "title": "再生の状態（Player）を作る",
+          "aim": "進める・戻す・1 操作ずつ止める・次の手順へ自動で進む、を画面から切り離して作り、テストから直接動かせるようにする。",
+          "screen": { "type": "editor", "title": "src\\StepAnimator.Core\\Player.cs" },
+          "ops": [
+            { "text": "どの手順の何秒目か、と再生中かどうかを持つ", "lines": ["public int StepIndex { get; private set; }", "public double Time { get; private set; }", "public bool Playing { get; private set; }"] },
+            { "text": "設定（速さ・1 操作ずつ止める・自動で次へ）を持つ", "lines": ["public double Speed { get; set; } = 1.0;", "public bool PauseEachBeat { get; set; }", "public bool AutoNext { get; set; }"] },
+            { "text": "画面から呼ぶ操作を用意する", "boxes": [ { "title": "Play / Pause", "tone": "blue" }, { "title": "NextBeat / PrevBeat", "tone": "green" }, { "title": "NextStep / PrevStep", "tone": "orange" }, { "title": "ShowAll", "text": "手順の全体を見る", "tone": "gray" } ], "stamp": "画面に依存しない" }
+          ],
+          "ok": ["Player だけで再生・停止・前後の移動ができる"],
+          "pit": ["「1 操作ずつ止める」で止まったあとの再生は、次の操作の頭から始める"],
+          "ref": ["procedure-animator\\src\\StepAnimator.Core\\Player.cs"]
+        }
+      ]
+    },
+    {
+      "title": "場面を描く（App）",
+      "steps": [
+        {
+          "title": "部品を描く StageRenderer を作る",
+          "aim": "部品を種類ごとに描き分け、960×540 の座標を窓の大きさに合わせて拡大・縮小する。",
+          "screen": { "type": "editor", "title": "src\\StepAnimator.App\\Rendering\\StageRenderer.cs" },
+          "ops": [
+            { "text": "描く先の大きさから倍率と位置を決める", "lines": ["var scale = Math.Min(bounds.Width / W, bounds.Height / H);", "g.TranslateTransform(ox, oy);", "g.ScaleTransform(scale, scale);"] },
+            { "text": "部品の種類ごとに描き分ける", "lines": ["case WindowEl w: DrawWindow(g, w, p); break;", "case BoxEl b: DrawBox(g, b, p); break;", "case LinesEl l: DrawLines(g, l, p); break;", "case TableEl tb: DrawTable(g, tb, p); break;"] },
+            { "text": "現れ終わった部品は画像にしておき、毎コマ描くのは動いている部品だけにする", "lines": ["// 現れ終わった部品は画像にしておき (部品が 1 つ現れ終わるたびに作り直す)、", "// 毎コマ描くのは「いま動いている部品」とポインターだけにする"], "mark": "1 コマ平均 約 2.5 ms", "note": { "title": "全部を描き直すと", "text": "1280×720 で 1 コマ約 16 ms。使い回すと約 2.5 ms", "tone": "orange" } }
+          ],
+          "ok": ["縮めても広げても場面の縦横比が保たれる"],
+          "pit": ["半透明のぼかしや画像は使わない（低スペックの PC で重くなる）"],
+          "ref": ["procedure-animator\\src\\StepAnimator.App\\Rendering\\StageRenderer.cs"]
+        },
+        {
+          "title": "主画面（MainForm）を組み立てる",
+          "aim": "決めた割り付けどおりに部品を並べ、再生中だけタイマーを回して止まっている間は CPU を使わないようにする。",
+          "screen": { "type": "viewer", "title": "手順アニメーション ～開発手順と調査結果の構築手順～" },
+          "ops": [
+            { "text": "上の帯に流れの切り替えと設定を並べる", "checks": ["1 操作ずつ止める", "次の手順へ自動で進む", "-軽量モード（低スペック PC 向け）"] },
+            { "text": "再生ボタンの列を置く", "button": "▶ 再生", "click": "クリック" },
+            { "text": "再生中だけタイマーを回す（標準は毎秒 30 回、軽量モードは 15 回）", "lines": ["_timer.Interval = _light.Checked ? 66 : 33;", "if (_player.Playing && !_timer.Enabled) _timer.Start();"], "style": "code" },
+            { "text": "見ていた位置と設定を settings.json に保存する", "lines": ["%LOCALAPPDATA%\\StepAnimator\\settings.json"], "style": "plain", "stamp": "続きから再開" }
+          ],
+          "ok": ["止めると CPU 使用率が 0 に近くなる", "次に起動すると前回の位置から始まる"],
+          "pit": ["長い手順名を選ぶと木が横にずれる。左端へ戻す処理を入れる"],
+          "ref": ["procedure-animator\\src\\StepAnimator.App\\MainForm.cs", "procedure-animator\\src\\StepAnimator.App\\AppSettings.cs"]
+        }
+      ]
+    },
+    {
+      "title": "台本を書く",
+      "steps": [
+        {
+          "title": "① ② の台本を C# で書く",
+          "aim": "Op() で操作を 1 つ始め、そのあとに置いた部品がその操作のときに現れる、という書き方で台本を組み立てる。",
+          "screen": { "type": "editor", "title": "src\\StepAnimator.Core\\Content\\DevTrack.cs" },
+          "ops": [
+            { "text": "手順の名前・ねらい・中身を Step() で書く", "lines": [".Step(\"手順の名前\", \"ねらい\", s =>", "{", "    s.Op(\"［ビルド］メニュー →［ソリューションのビルド］を選ぶ\");", "    s.Vs();", "    s.VsMenu(\"ビルド\", 0, \"ソリューションのビルド\");", "})"] },
+            { "text": "確認・つまずき・参考を続けて書く", "lines": [".Ok(\"確認すること\")", ".Pit(\"つまずきやすい点\")", ".Ref(\"参考にした実物\")"] },
+            { "text": "よく出る場面（VS の窓・ダイアログ・端末）は Scenes にまとめて使い回す", "files": ["Scenes.cs", "DevTrack.cs", "DevTrack.Core.cs", "DevTrack.Finish.cs", "ResearchTrack.cs"], "stamp": "19 章 + 10 章" }
+          ],
+          "ok": ["開発手順 19 章 53 手順、調査結果の構築手順 10 章 40 手順がそろう"],
+          "pit": ["座標を手で書くので、文字のはみ出しはテストで必ず確かめる"],
+          "ref": ["procedure-animator\\src\\StepAnimator.Core\\Content\\DevTrack.cs", "procedure-animator\\src\\StepAnimator.Core\\Content\\Scenes.cs"]
+        },
+        {
+          "title": "③ フォルダー別の台本を JSON で書けるようにする",
+          "aim": "座標を書かずに「何を見せるか」だけを書いた JSON から、置き場所・折り返し・ページ送りを自動で決めて場面を組み立てる。",
+          "screen": { "type": "editor", "title": "src\\StepAnimator.Core\\Content\\Projects\\entra-ad-spec-sheets.json" },
+          "ops": [
+            { "text": "操作ごとに、見せるもの（行・表・箱・入力欄・ファイル）だけを書く", "style": "code", "lines": ["{ \"text\": \"出典一覧表に 1 行ずつ足す\",", "  \"columns\": [\"出典 ID\", \"文書名\", \"更新日\"],", "  \"rows\": [[\"S-01\", \"Microsoft Entra の制限\", \"2026-09-02\"]],", "  \"stamp\": \"出典を登録\" }"] },
+            { "text": "ScriptLayout が、文字の大きさを測りながら置き場所を決める", "screen": { "type": "stage", "title": "台本 → 場面" }, "boxes": [ { "title": "JSON の台本", "text": "何を見せるかだけ", "tone": "gray" }, { "title": "ScriptLayout", "text": "置き場所・折り返し・ページ送り", "tone": "blue" }, { "title": "手順の流れ", "text": "① ② と同じ形", "tone": "green" } ], "flow": true },
+            { "text": "画面に入りきらないときは、前の操作の中身を消してページを送る", "boxes": [ { "title": "ページ送り", "text": "前の操作の部品を消して上から並べ直す", "tone": "orange" } ] },
+            { "text": "Desktop\\Calude の全フォルダーぶんの台本を埋め込む", "files": ["ab620-exam-guide.json", "entra-ad-spec-sheets.json", "procedure-animator.json", "…"], "stamp": "全フォルダー" }
+          ],
+          "ok": ["--check で、どの台本も問題 0 件になる"],
+          "pit": ["コード・端末・表のセルは長すぎると「…」で切られる。1 行 40 字程度にする"],
+          "ref": ["procedure-animator\\src\\StepAnimator.Core\\Content\\Scripts\\ScriptLayout.cs", "procedure-animator\\src\\StepAnimator.Core\\Content\\Projects\\README.md"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "テストを流す",
+          "aim": "番号の連続・動きの有無・時間割・文字のはみ出し・描画の速さを、外部パッケージなしのテストで確かめる。",
+          "screen": { "type": "terminal" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet run --project tests\\StepAnimator.Tests", "  ✓ [開発手順] 手順番号・章の範囲・…がそろっている", "  ✓ ③ フォルダー別：直下のフォルダーをすべて収録している", "  ✓ 文字が枠や場面からはみ出さない"] },
+            { "text": "1 コマの描画時間を確かめる", "lines": ["  ✓ 再生中の 1 コマは 1280×720 でも 33 ミリ秒より十分短い", "      平均 2.5 ms / コマ"] },
+            { "text": "最後の行で合格と失敗の数を確かめる", "lines": ["+合格 25 / 失敗 0"], "mark": "失敗 0 なら合格", "stamp": "テスト合格" }
+          ],
+          "ok": ["失敗が 0 件"],
+          "pit": ["台本を直したら、そのたびにテストを流す（はみ出しは見た目では気づきにくい）"],
+          "ref": ["procedure-animator\\tests\\StepAnimator.Tests\\Program.cs"]
+        },
+        {
+          "title": "発行して起動用のファイルを用意する",
+          "aim": "dist に発行し、起動.cmd をダブルクリックするだけで動くようにする。アイコンは自前で描いて EXE に埋め込む。",
+          "screen": { "type": "terminal" },
+          "ops": [
+            { "text": "アイコンを生成する", "lines": ["> powershell -ExecutionPolicy Bypass -File build\\make-icon.ps1", "+src\\StepAnimator.App\\app.ico を書き出しました"] },
+            { "text": "dist に発行する", "lines": ["> dotnet publish src\\StepAnimator.App -c Release -o dist"], "progress": "発行" },
+            { "text": "起動.cmd をダブルクリックして起動する", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\procedure-animator" }, "files": ["build/", "dist/", "src/", "tests/", "README.md", "起動.cmd"], "click": "ダブルクリック", "stamp": "起動" }
+          ],
+          "ok": ["dist\\StepAnimator.exe が起動し、前回の続きから始まる"],
+          "pit": ["起動.cmd は dist が無いときだけ発行する。直したあとは dist を消すか発行し直す"],
+          "ref": ["procedure-animator\\起動.cmd", "procedure-animator\\build\\make-icon.ps1"]
+        }
+      ]
+    }
+  ]
+}

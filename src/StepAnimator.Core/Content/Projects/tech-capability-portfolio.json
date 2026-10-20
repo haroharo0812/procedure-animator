@@ -1,0 +1,517 @@
+{
+  "id": "tech-capability-portfolio",
+  "title": "技術力証明資料",
+  "category": "ツール・ポートフォリオ",
+  "kind": "research",
+  "summary": "リース会社の情報システム部門の案件に向けて、経験確認事項 ①〜④ への回答・主要実績・実装構想・継続学習をまとめた技術力証明資料（HTML）と、回答だけを抜き出した経験概要を HTML・Word・PDF で用意した流れ",
+  "tech": [
+    "HTML",
+    "CSS（印刷レイアウト）",
+    "Word",
+    "PDF",
+    "Microsoft Edge（ヘッドレス）"
+  ],
+  "chapters": [
+    {
+      "title": "目的と構成を決める",
+      "steps": [
+        {
+          "title": "提出先と確認事項を整理する",
+          "aim": "誰に何を確かめられているかを書き出し、資料の性質と書かないことを先に決める。",
+          "screen": {
+            "type": "doc",
+            "title": "要件メモ.md - メモ帳"
+          },
+          "ops": [
+            {
+              "text": "対象案件を書く",
+              "lines": [
+                "リース会社 情報システム部門",
+                "Azure OpenAI・Microsoft 365 Copilot・Power Platform による業務効率化"
+              ],
+              "style": "bullets"
+            },
+            {
+              "text": "企業側の確認事項を 4 つに並べる",
+              "columns": [
+                "#",
+                "確認事項"
+              ],
+              "rows": [
+                [
+                  "①",
+                  "SharePoint リストをデータソースとした開発"
+                ],
+                [
+                  "②",
+                  "Power Automate Desktop（PAD）"
+                ],
+                [
+                  "③",
+                  "クラウドフロー＋PAD 連携開発"
+                ],
+                [
+                  "④",
+                  "Office Scripts"
+                ]
+              ]
+            },
+            {
+              "text": "書かないことを決める",
+              "note": {
+                "title": "守秘義務",
+                "text": "現参画先・前職の企業名は業種表記にする",
+                "tone": "orange"
+              },
+              "stamp": "整理完了"
+            }
+          ],
+          "ok": [
+            "確認事項 4 つと資料の性質（派遣元提出用）が決まっている"
+          ],
+          "pit": [
+            "顧客への直接提出を想定しないことを末尾に書いておく"
+          ],
+          "ref": [
+            "tech-capability-portfolio\\index.html（表紙）"
+          ]
+        },
+        {
+          "title": "経験の有無を区分する印を決める",
+          "aim": "誇張しないよう、各確認事項を 3 段階の印で区分して答える形にする。",
+          "screen": {
+            "type": "doc",
+            "title": "要件メモ.md - メモ帳"
+          },
+          "ops": [
+            {
+              "text": "3 段階の印を決める",
+              "columns": [
+                "印",
+                "意味"
+              ],
+              "rows": [
+                [
+                  "+実績あり",
+                  "実務で構築・納品した成果物がある"
+                ],
+                [
+                  "?近接実績＋即応可",
+                  "構成要素の大半に実績がある"
+                ],
+                [
+                  "知識整備済",
+                  "仕様・制限を一次情報で整理済み"
+                ]
+              ]
+            },
+            {
+              "text": "章立てを 5 つにする",
+              "lines": [
+                "01 要約 — 経歴の軸と強み",
+                "02 確認事項①〜④への回答",
+                "03 主要実績（抜粋）",
+                "04 対象業務への実装構想",
+                "05 継続学習と検証環境"
+              ],
+              "style": "plain",
+              "stamp": "構成決定"
+            }
+          ],
+          "ok": [
+            "どの確認事項にも 3 段階のどれかの印が付く"
+          ],
+          "pit": [
+            "実績がない項目は「実績なし」と書き、充足計画で補う"
+          ],
+          "ref": [
+            "tech-capability-portfolio\\index.html（02 確認事項）"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "確認事項への回答を書く",
+      "steps": [
+        {
+          "title": "要約で経歴の軸と強みを示す",
+          "aim": "30 秒で全体が分かるよう、経歴の流れと強み 3 つを冒頭の 1 節にまとめる。",
+          "screen": {
+            "type": "browser",
+            "title": "index.html - 01 要約"
+          },
+          "ops": [
+            {
+              "text": "経歴の流れを 1 行で示す",
+              "boxes": [
+                {
+                  "title": "サポート統括",
+                  "text": "約3,000社・会計/原価管理",
+                  "tone": "gray"
+                },
+                {
+                  "title": "Copilot 全社導入推進",
+                  "text": "上場企業",
+                  "tone": "blue"
+                },
+                {
+                  "title": "Power Platform 実装",
+                  "text": "Copilot Studio と合わせて支援",
+                  "tone": "green"
+                }
+              ],
+              "flow": true
+            },
+            {
+              "text": "強みを 3 つに絞る",
+              "boxes": [
+                {
+                  "title": "①",
+                  "text": "ライセンス境界とコスト設計",
+                  "tone": "blue"
+                },
+                {
+                  "title": "②",
+                  "text": "ヒアリング起点の内製実装",
+                  "tone": "green"
+                },
+                {
+                  "title": "③",
+                  "text": "一次情報での高速キャッチアップ",
+                  "tone": "orange"
+                }
+              ]
+            },
+            {
+              "text": "案件の性質と結び付ける",
+              "lines": [
+                "ヒアリング → 企画 → 設計 → 実装 → 定着支援 → 統制文書化",
+                "を一人で一気通貫できる"
+              ],
+              "style": "bullets",
+              "stamp": "01 要約"
+            }
+          ],
+          "ok": [
+            "要約だけ読めば強みが 3 つ分かる"
+          ],
+          "pit": [
+            "強みは後の章の実績で裏付けられるものだけにする"
+          ],
+          "ref": [
+            "tech-capability-portfolio\\index.html（01 要約）"
+          ]
+        },
+        {
+          "title": "確認事項 ①〜④ に答える",
+          "aim": "確認事項ごとに区分の印を付け、実績・保有知識・充足計画を書く。",
+          "screen": {
+            "type": "browser",
+            "title": "index.html - 02 確認事項①〜④への回答"
+          },
+          "ops": [
+            {
+              "text": "回答に区分の印を付ける",
+              "columns": [
+                "確認事項",
+                "区分"
+              ],
+              "rows": [
+                [
+                  "① SharePoint リスト",
+                  "+実績あり"
+                ],
+                [
+                  "② PAD",
+                  "知識整備済"
+                ],
+                [
+                  "③ クラウド＋PAD 連携",
+                  "?近接実績＋即応可"
+                ],
+                [
+                  "④ Office Scripts",
+                  "知識整備済"
+                ]
+              ]
+            },
+            {
+              "text": "制限値を具体的な数字で書く",
+              "lines": [
+                "リストビューしきい値 5,000 件",
+                "Office Scripts 同期 120 秒・応答 5MB",
+                "PAD 入力変数の上限 2MB"
+              ],
+              "style": "bullets",
+              "stamp": "02 回答"
+            }
+          ],
+          "ok": [
+            "実績のない項目に、検証環境での充足計画が書かれている"
+          ],
+          "pit": [
+            "保有知識は一次情報で確かめた値だけを書く"
+          ],
+          "ref": [
+            "tech-capability-portfolio\\index.html（01・02）"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "実績・構想・学習を書く",
+      "steps": [
+        {
+          "title": "主要実績と実装構想を書く",
+          "aim": "実在の納品物を規模付きで示し、請求書・見積・経費精算への実装構想を費用の境界付きで描く。",
+          "screen": {
+            "type": "browser",
+            "title": "index.html - 03・04"
+          },
+          "ops": [
+            {
+              "text": "主要実績を表にする",
+              "columns": [
+                "成果物",
+                "規模・形式"
+              ],
+              "rows": [
+                [
+                  "M365 Copilot 統制ドキュメント一式",
+                  "18点（3版改訂）"
+                ],
+                [
+                  "保守点検アシスタント",
+                  "設計書33枚＋手順書43頁"
+                ]
+              ]
+            },
+            {
+              "text": "受領請求書の処理の流れを描く",
+              "boxes": [
+                {
+                  "title": "受領",
+                  "text": "メール添付・スキャン",
+                  "tone": "gray"
+                },
+                {
+                  "title": "抽出",
+                  "text": "AI Builder / Document Intelligence",
+                  "tone": "blue"
+                },
+                {
+                  "title": "台帳",
+                  "text": "SharePoint リスト",
+                  "tone": "green"
+                },
+                {
+                  "title": "照合・承認",
+                  "tone": "orange"
+                },
+                {
+                  "title": "会計へ登録",
+                  "text": "API/CSV、無ければ無人 PAD",
+                  "tone": "purple"
+                }
+              ],
+              "flow": true
+            },
+            {
+              "text": "見積と経費精算の構想も書く",
+              "lines": [
+                "B. 見積：LLM 型抽出 → 確認キュー → 登録",
+                "C. 経費精算：内製と市販 SaaS の境界まで設計"
+              ],
+              "style": "bullets",
+              "stamp": "03・04"
+            }
+          ],
+          "ok": [
+            "構想ごとに、どこから追加費用が発生するかが書かれている"
+          ],
+          "pit": [
+            "構想は現場ヒアリングが先行する前提だと明記する"
+          ],
+          "ref": [
+            "tech-capability-portfolio\\index.html（03・04）"
+          ]
+        },
+        {
+          "title": "継続学習と検証環境を書く",
+          "aim": "変化に追随し続ける仕組みとして、自費の検証環境と一次情報での調査手法を示す。",
+          "screen": {
+            "type": "browser",
+            "title": "index.html - 05 継続学習と検証環境"
+          },
+          "ops": [
+            {
+              "text": "検証環境を書く",
+              "lines": [
+                "個人テナント（Business Premium＋M365 Copilot 各1席）",
+                "Windows 11 Pro＋Power Automate 90 日試用"
+              ],
+              "style": "bullets"
+            },
+            {
+              "text": "2026 年時点の動向を抜粋する",
+              "lines": [
+                "Azure OpenAI On Your Data の廃止予定（2026年10月）",
+                "AI Builder クレジットの廃止（2026年11月）",
+                "新リース会計基準（2027年4月強制適用）"
+              ],
+              "style": "bullets"
+            },
+            {
+              "text": "印刷用の CSS を当てる",
+              "screen": {
+                "type": "editor",
+                "title": "index.html"
+              },
+              "lines": [
+                "@media print{",
+                "  body{ background:#fff }",
+                "  section,.lh{ break-inside:avoid }",
+                "}"
+              ],
+              "stamp": "05"
+            }
+          ],
+          "ok": [
+            "技術仕様・価格の基準日（2026年9月3日）が末尾にある"
+          ],
+          "pit": [
+            "動向は日付の付いた事実だけにし、予想を混ぜない"
+          ],
+          "ref": [
+            "tech-capability-portfolio\\index.html（05）"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "回答の詳細を用意する",
+      "steps": [
+        {
+          "title": "経験概要の回答を HTML で書く",
+          "aim": "確認事項 ①〜④ ごとに、アーキテクチャ・工夫した点・トラブル対応の 3 つに絞って答える。",
+          "screen": {
+            "type": "browser",
+            "title": "keiken-kaito.html - ご確認事項への回答（経験概要）"
+          },
+          "ops": [
+            {
+              "text": "項目ごとの型をそろえる",
+              "columns": [
+                "欄",
+                "書くこと"
+              ],
+              "rows": [
+                [
+                  "アーキテクチャ",
+                  "構成と役割分担"
+                ],
+                [
+                  "工夫した点",
+                  "設計上の判断"
+                ],
+                [
+                  "トラブル対応",
+                  "事象 → 原因 → 対処"
+                ]
+              ]
+            },
+            {
+              "text": "トラブル対応を事象から書く",
+              "lines": [
+                "5,000 件超のリストでフィルタが 0 件",
+                "→ ページネーション有効化＋インデックス列で解決",
+                "日次帳票の日付が 1 日ずれる",
+                "→ フロー実行時は UTC 固定。ISO 文字列で受け渡し"
+              ],
+              "style": "bullets"
+            },
+            {
+              "text": "A4 の余白を決める",
+              "lines": [
+                "@page{ size: A4; margin: 13mm 14mm; }"
+              ],
+              "style": "code",
+              "stamp": "経験概要"
+            }
+          ],
+          "ok": [
+            "4 項目とも 3 つの欄がそろっている"
+          ],
+          "pit": [
+            "技術力証明資料の区分（実績・知識）と食い違わないように見直す"
+          ],
+          "ref": [
+            "tech-capability-portfolio\\keiken-kaito.html"
+          ]
+        },
+        {
+          "title": "Word と PDF に仕上げる",
+          "aim": "提出先がそのまま開けるよう、経験概要を Word と PDF にし、README で収録物を示す。",
+          "screen": {
+            "type": "viewer",
+            "title": "keiken-kaito.pdf - Microsoft Edge"
+          },
+          "ops": [
+            {
+              "text": "ヘッドレスの Edge で HTML を PDF に書き出す",
+              "lines": [
+                "keiken-kaito.html → keiken-kaito.pdf",
+                "Creator: HeadlessChrome/152 … Edg/152",
+                "Producer: Skia/PDF m152"
+              ],
+              "progress": "3 ページ",
+              "style": "plain"
+            },
+            {
+              "text": "Word 版から回答詳細の PDF を作る",
+              "screen": {
+                "type": "viewer",
+                "title": "keiken-kaito.docx - Word"
+              },
+              "menu": {
+                "items": [
+                  "名前を付けて保存",
+                  "エクスポート",
+                  "PDF/XPS の作成"
+                ],
+                "selected": 2
+              }
+            },
+            {
+              "text": "収録ファイルをそろえる",
+              "screen": {
+                "type": "explorer",
+                "title": "Desktop\\Calude\\tech-capability-portfolio"
+              },
+              "files": [
+                "index.html",
+                "keiken-kaito.html",
+                "keiken-kaito.docx",
+                "keiken-kaito.pdf",
+                "ご質問事項への回答詳細.pdf",
+                "README.md"
+              ],
+              "stamp": "完成"
+            }
+          ],
+          "ok": [
+            "HTML・Word・PDF の 3 形式で内容が同じになっている"
+          ],
+          "pit": [
+            "氏名欄は「提出時に記入」のまま残し、提出直前に入れる"
+          ],
+          "ref": [
+            "tech-capability-portfolio\\keiken-kaito.pdf",
+            "tech-capability-portfolio\\ご質問事項への回答詳細.pdf",
+            "tech-capability-portfolio\\README.md"
+          ]
+        }
+      ]
+    }
+  ]
+}

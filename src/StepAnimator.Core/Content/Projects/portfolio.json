@@ -1,0 +1,174 @@
+{
+  "id": "portfolio",
+  "title": "ポートフォリオ（プログラム・調査レポート）",
+  "category": "ツール・ポートフォリオ",
+  "kind": "research",
+  "summary": "作ったプログラムと調査資料を A4 印刷用の HTML にまとめて PDF にし、画面付きの紹介版から、実測値を同じ書式で並べる一覧版、1 件 1 ページの最新版（プログラム 65 件・調査レポート 136 件）へと版を重ねた流れ",
+  "tech": ["HTML", "CSS（@page 印刷レイアウト）", "PDF", "JPEG"],
+  "chapters": [
+    {
+      "title": "紹介版（2026-10）を作る",
+      "steps": [
+        {
+          "title": "載せる内容と表紙の数字を決める",
+          "aim": "対象期間に作ったものを分野別に紹介し、表紙で規模がひと目で分かるようにする。",
+          "screen": { "type": "doc", "title": "構成メモ.md - メモ帳" },
+          "ops": [
+            { "text": "章立てを決める", "lines": ["00 プロフィール", "プログラム一覧（業務システム・ツール・エージェント）", "技術仕様書シリーズ / 構築・運用手順書", "仕様・調査・手順書 資料カタログ", "開発の進め方"], "style": "plain" },
+            { "text": "表紙に置く 4 つの数字を決める", "boxes": [{ "title": "51", "text": "プログラム", "tone": "blue" }, { "title": "約5,600", "text": "自動テスト件数", "tone": "green" }, { "title": "130", "text": "調査・手順書の資料", "tone": "orange" }, { "title": "13", "text": "技術仕様書シリーズ", "tone": "purple" }] },
+            { "text": "載せないものを決める", "lines": ["業務の内部情報を含むものは掲載しない"], "style": "bullets", "stamp": "構成決定" }
+          ],
+          "ok": ["表紙の数字が実際のファイルから数えた値になっている"],
+          "pit": ["対象期間（2026年6月〜10月）を表紙に書いておかないと数字の意味がぼやける"],
+          "ref": ["portfolio\\source\\portfolio.html"]
+        },
+        {
+          "title": "A4 印刷用の HTML と CSS を組む",
+          "aim": "ブラウザーで開いてそのまま A4 の PDF になるよう、ページ送りと色を CSS で決める。",
+          "screen": { "type": "editor", "title": "source\\style.css" },
+          "ops": [
+            { "text": "用紙と余白を決める", "lines": ["@page { size: A4; margin: 14mm 14mm 16mm 14mm; }", "body{ -webkit-print-color-adjust:exact;", "      print-color-adjust:exact }"] },
+            { "text": "1 ページずつ区切る", "lines": [".page{ break-after:page }", ".page:last-child{ break-after:auto }"] },
+            { "text": "表紙を左の帯と数字の並びで作る", "lines": [".cover{ border-left:10px solid var(--accent) }", ".cover .kpis{ grid-template-columns:repeat(4,1fr) }"], "mark": "--accent:#0f5e66" },
+            { "text": "画面画像を入れて PDF にする", "screen": { "type": "explorer", "title": "portfolio\\source\\img" }, "files": ["housing.png", "kikan_73.png", "logmon.png", "specview.png", "lq_lab.png", "bq_route.png"], "stamp": "202610 版" }
+          ],
+          "ok": ["ポートフォリオ_荒井秀夫_202610.pdf ができる"],
+          "pit": ["背景色は print-color-adjust を付けないと PDF で消える"],
+          "ref": ["portfolio\\source\\style.css", "portfolio\\source\\portfolio.html"]
+        },
+        {
+          "title": "クエスト系のプログラムを足す",
+          "aim": "あとから作ったビルドクエスト・リナックスクエスト・ブートクエストを同じ版に追記する。",
+          "screen": { "type": "editor", "title": "source\\portfolio.html" },
+          "ops": [
+            { "text": "ツール・シミュレーターの節に足す", "lines": ["ビルドクエスト", "リナックスクエスト", "ブートクエスト（Windows / Linux）"], "style": "bullets" },
+            { "text": "画面画像を足す", "files": ["bq_il.png", "bq_route.png", "lq_lab.png", "lq_nice.png", "lb_chain.png", "lb_ns.png"] },
+            { "text": "PDF を書き出し直す", "files": ["ポートフォリオ_荒井秀夫_202610.pdf"], "stamp": "追記" }
+          ],
+          "ok": ["追記した節も 1 ページに収まって崩れていない"],
+          "pit": ["節がページをまたぐと画面画像が切れる。節ごとに改ページする"],
+          "ref": ["portfolio\\source\\portfolio.html"]
+        }
+      ]
+    },
+    {
+      "title": "実測値の一覧版に作り替える",
+      "steps": [
+        {
+          "title": "掲載項目と数え方を決める",
+          "aim": "プログラムと調査レポートをそれぞれ同じ項目・同じ書式で並べ、数え方を冒頭に書く。",
+          "screen": { "type": "doc", "title": "portfolio_20261011.html - 00 掲載内容と数え方" },
+          "ops": [
+            { "text": "プログラムの項目を決める", "columns": ["#", "項目"], "rows": [["①", "名称"], ["②", "機能概要"], ["③", "開発言語と DB の種類"], ["…", "ソースコード行数・生成ファイル数"]] },
+            { "text": "調査レポートの項目を決める", "columns": ["#", "項目"], "rows": [["①", "対象"], ["②", "確認された内容の概要"], ["③", "ファイル数と各ファイルの量"], ["④", "出典 URL 数"]] },
+            { "text": "数えないものを決める", "lines": ["node_modules・NuGet・Maven", "bin・obj・dist・publish・target", "配布用の複製・ライブラリの縮小版"], "style": "bullets", "mark": "行数から除く" }
+          ],
+          "ok": ["数え方の章を読めば、表の数字を誰でも数え直せる"],
+          "pit": ["Word のページ数は Word で開いて計算した値を使う"],
+          "ref": ["portfolio\\source\\portfolio_20261011.html"]
+        },
+        {
+          "title": "一覧版（10-11）を作る",
+          "aim": "画面を外して、全プログラムと全レポートの実測値を同じ書式のカードで並べる。",
+          "screen": { "type": "browser", "title": "portfolio_20261011.html" },
+          "ops": [
+            { "text": "表紙の数字を実測値に替える", "boxes": [{ "title": "51", "text": "プログラム", "tone": "blue" }, { "title": "748,005", "text": "ソースコード行数", "tone": "green" }, { "title": "130", "text": "調査レポート", "tone": "orange" }, { "title": "4,352", "text": "出典 URL 数", "tone": "purple" }] },
+            { "text": "1 件をカードにする", "screen": { "type": "editor", "title": "source\\portfolio_20261011.html" }, "lines": ["<div class=\"card\"><div class=\"hd\">", "  <span class=\"id\">P01</span>", "  <span class=\"ttl\">…</span></div>", "<table><tr><td class=\"lb\">① 名称</td>…"] },
+            { "text": "PDF にする", "files": ["ポートフォリオ_荒井秀夫_20261011.pdf"], "stamp": "一覧版" }
+          ],
+          "ok": ["数値はすべて 2026年10月11日時点の実測値と表紙に書かれている"],
+          "pit": ["分冊や複数形式のレポートは 1 件にまとめて数える"],
+          "ref": ["portfolio\\source\\portfolio_20261011.html", "portfolio\\README.md"]
+        }
+      ]
+    },
+    {
+      "title": "メイン画面を付ける（10-12）",
+      "steps": [
+        {
+          "title": "プログラムを動かして画面を撮る",
+          "aim": "全プログラムを実際に動かして主画面を撮り、番号付きの画像として並べる。",
+          "screen": { "type": "explorer", "title": "portfolio\\source\\img_20261012" },
+          "ops": [
+            { "text": "番号どおりの名前で保存する", "files": ["P01.jpg", "P02.jpg", "P03.jpg", "…", "P60.jpg"] },
+            { "text": "画面の欄と説明を足す", "screen": { "type": "editor", "title": "source\\portfolio_20261012.html" }, "lines": ["<td class=\"shotcell\">", "  <img class=\"shot\" src=\"img_20261012/P01.jpg\">", "  <div class=\"cap\">業務メニュー（…）</div>"] },
+            { "text": "環境固有の表示を伏せる", "lines": ["利用者名・フォルダーの場所は切り取るか伏せる"], "style": "bullets", "stamp": "60 件" }
+          ],
+          "ok": ["画面はすべて実際に動かしたプログラムのもの"],
+          "pit": ["撮れなかったものは、画面の代わりにその理由を書く"],
+          "ref": ["portfolio\\source\\portfolio_20261012.html"]
+        },
+        {
+          "title": "インストーラーと Android の画面を足す",
+          "aim": "インストーラー 4 種を追記し、Android アプリの画面をエミュレーターで撮って差し替える。",
+          "screen": { "type": "browser", "title": "portfolio_20261012.html" },
+          "ops": [
+            { "text": "インストーラー 4 件を足す", "lines": ["P61〜P64 を追記（64 件）"], "style": "bullets" },
+            { "text": "Android の画面をエミュレーターで撮る", "boxes": [{ "title": "Android 16 エミュレーター", "text": "Pixel Tablet・一覧と編集の 2 画面", "tone": "green" }] },
+            { "text": "消えた 4 件を戻す", "note": { "title": "差し替えの事故", "text": "Android の反映で P61〜P64 が消えたため戻した", "tone": "red" }, "stamp": "64 件" }
+          ],
+          "ok": ["表紙が 64 プログラム・966,217 行・134 レポートになっている"],
+          "pit": ["HTML を差し替えるときは、直前の追記が残っているかを件数で確かめる"],
+          "ref": ["portfolio\\source\\portfolio_20261012.html", "portfolio\\README.md"]
+        },
+        {
+          "title": "PDF を 10MB 未満にする",
+          "aim": "提出先の指定に合わせ、見た目を変えずに PDF の大きさを 10MB 未満に収める。",
+          "screen": { "type": "explorer", "title": "Desktop\\Calude\\portfolio" },
+          "ops": [
+            { "text": "まず 2 分割で出す", "files": ["…_20261012_1of2.pdf（6.4MB）", "…_20261012_2of2.pdf（5.5MB）"] },
+            { "text": "画像を JPEG 品質 80 で再圧縮する", "columns": ["版", "大きさ"], "rows": [["再圧縮前", "!約 12.2MB"], ["再圧縮後", "+約 9.0MB"]], "mark": "大きさ・配置・文字は元のまま" },
+            { "text": "分割版を消して 1 本にする", "files": ["ポートフォリオ_荒井秀夫_20261012.pdf"], "stamp": "10MB 未満" }
+          ],
+          "ok": ["1 本の PDF で 10MB 未満になっている"],
+          "pit": ["分割すると読み手が 2 つ開く手間が増える。圧縮で収まるならそちらを選ぶ"],
+          "ref": ["portfolio\\ポートフォリオ_荒井秀夫_20261012.pdf", "portfolio\\README.md"]
+        }
+      ]
+    },
+    {
+      "title": "1 件 1 ページの最新版（10-18）",
+      "steps": [
+        {
+          "title": "1 件 1 ページの割り付けにする",
+          "aim": "プログラムを 1 件ずつ改ページし、大きな画面と実装した機能を同じページに収める。",
+          "screen": { "type": "editor", "title": "source\\portfolio_20261018.html" },
+          "ops": [
+            { "text": "余白を詰めて画面を大きくする", "lines": ["@page { size: A4; margin: 13mm 13mm 15mm 13mm; }", ".card img.shot{ max-height:92mm }"] },
+            { "text": "1 件ごとに改ページする", "lines": [".pcard{ break-before:page; break-inside:avoid }", ".pcard.first{ break-before:auto }"], "mark": "65 件 = 65 ページ" },
+            { "text": "項目を 6 つにする", "columns": ["#", "項目"], "rows": [["①", "名称"], ["②", "機能概要"], ["③", "作成日（最終更新日）"], ["④", "メイン画面"], ["⑤", "実装した機能"], ["⑥", "言語・DB・規模"]], "stamp": "6 項目" }
+          ],
+          "ok": ["どのプログラムも 1 ページからはみ出さない"],
+          "pit": ["実装した機能は説明書とソースに書かれた内容だけから拾う"],
+          "ref": ["portfolio\\source\\portfolio_20261018.html"]
+        },
+        {
+          "title": "並べ順を決め直す",
+          "aim": "作成日の古い順から、最終更新日の新しい順へ並べ替え、分野はページ右上に出す。",
+          "screen": { "type": "browser", "title": "portfolio_20261018.html - P01" },
+          "ops": [
+            { "text": "1 回目は作成日の古い順にする", "lines": ["③ は作成日だけ・分野はページ右上"], "style": "bullets" },
+            { "text": "2 回目で最終更新日の新しい順に替える", "columns": ["番号", "名称", "最終更新日"], "rows": [["P01", "コードセキュリティ検証ツール", "2026年10月17日"], ["P02", "工房クエスト Power Platform E1 編", "2026年10月15日"]] },
+            { "text": "最終更新日の数え方を書く", "note": { "title": "最終更新日", "text": "依存パッケージの版だけを上げた更新は含めない", "tone": "orange" }, "stamp": "新しい順" }
+          ],
+          "ok": ["P01 から順に最終更新日が新しい順に並んでいる"],
+          "pit": ["並べ替えると番号が振り直しになる。画像の P 番号も合わせて付け直す"],
+          "ref": ["portfolio\\source\\portfolio_20261018.html", "portfolio\\source\\img_20261018\\P01.jpg"]
+        },
+        {
+          "title": "合計を確かめて PDF と README を仕上げる",
+          "aim": "数え方の章の合計値を確かめて PDF にし、README に版ごとの違いを書く。",
+          "screen": { "type": "doc", "title": "portfolio_20261018.html - 00 掲載内容と数え方" },
+          "ops": [
+            { "text": "プログラムの合計を確かめる", "boxes": [{ "title": "65", "text": "プログラム", "tone": "blue" }, { "title": "989,434", "text": "行", "tone": "green" }, { "title": "4,663", "text": "ファイル", "tone": "orange" }] },
+            { "text": "調査レポートの合計を確かめる", "columns": ["形式", "量"], "rows": [["HTML 244 ファイル", "150,497 行"], ["Word 40 ファイル", "2,113 頁"], ["PowerPoint 24 ファイル", "695 枚"], ["Excel 18 ファイル", "177 シート"], ["出典 URL", "5,081 件"]] },
+            { "text": "PDF と README を仕上げる", "screen": { "type": "explorer", "title": "Desktop\\Calude\\portfolio" }, "files": ["ポートフォリオ_荒井秀夫_20261018.pdf", "ポートフォリオ_荒井秀夫_20261012.pdf", "ポートフォリオ_荒井秀夫_20261011.pdf", "ポートフォリオ_荒井秀夫_202610.pdf", "README.md", "source/"], "stamp": "104 頁・7.9MB" }
+          ],
+          "ok": ["最新版 PDF が 104 頁・約 7.9MB で 10MB 未満"],
+          "pit": ["前の版も消さずに残し、README でどれが最新かを示す"],
+          "ref": ["portfolio\\README.md", "portfolio\\ポートフォリオ_荒井秀夫_20261018.pdf"]
+        }
+      ]
+    }
+  ]
+}

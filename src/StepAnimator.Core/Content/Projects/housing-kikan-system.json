@@ -1,0 +1,290 @@
+{
+  "id": "housing-kikan-system",
+  "title": "住宅総合販売企業 基幹システム",
+  "category": "業務システム（C# / .NET）",
+  "kind": "dev",
+  "summary": "戸建販売・モール開発・賃貸・高齢者施設・アフターの 5 事業を 1 つの SQL Server で扱う WinForms の基幹システムを、Core・App・DbSetup・Tests の 4 プロジェクトで作り、テストと画面の自己点検まで行った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "SQL Server", "ADO.NET", "xUnit"],
+  "chapters": [
+    {
+      "title": "要件と設計を決める",
+      "steps": [
+        {
+          "title": "5 事業と共通の土台を決める",
+          "aim": "収益の形が違う 5 事業を、請求・入金・原価・承認の共通の土台に載せる、という構成を決める。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md" },
+          "ops": [
+            { "text": "目的を書く", "heading": "■ 1.1 目的", "lines": ["物件・契約・請求・原価を 1 つの DB で追う"] },
+            { "text": "5 事業の収益の形と管理対象を表にする", "columns": ["事業", "収益の形"], "rows": [["① 戸建住宅販売", "都度売上（契約ごと）"], ["② 大型モール開発", "投資 → 賃料収入"], ["③ 賃貸", "月次の継続収入"], ["④ 高齢者施設管理", "月次 + 介護報酬"], ["⑤ アフター", "保証の無償 + 有償工事"]] },
+            { "text": "設計の方針を 4 つ決める", "boxes": [ { "title": "共通の土台を先に", "text": "請求・承認・監査は 1 つ", "tone": "blue" }, { "title": "違いは税区分と式に", "text": "明細単位で持つ", "tone": "green" }, { "title": "計算はモデルに", "text": "画面に書かない", "tone": "orange" }, { "title": "事業をつなぐ", "text": "① 引渡し → ⑤ 起点", "tone": "purple" } ], "stamp": "方針決定" }
+          ],
+          "ok": ["5 事業の表と方針 4 つが設計書にある"],
+          "pit": ["事業ごとに請求の表を分けると、入金消込と仕訳が 5 通りになる"],
+          "ref": ["housing-kikan-system\\docs\\設計書.md（1. システムの位置づけ）"]
+        },
+        {
+          "title": "承認・税区分・計算式を決める",
+          "aim": "承認の段階、明細ごとの税区分、金額の計算式を先に表にし、あとでテストで押さえられるようにする。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md" },
+          "ops": [
+            { "text": "承認ルートを対象 × 事業 × 金額帯で決める", "heading": "■ 4.1 承認ワークフロー", "columns": ["対象", "金額帯", "段階"], "rows": [["CONTRACT ①", "〜3,000万円", "部門長"], ["CONTRACT ①", "3,000万円〜", "部門長 → 役員"], ["DEVELOP ②", "全額", "事業部長 → 取締役会"], ["REPAIR ⑤", "50万円〜", "課長 → 部長"]] },
+            { "text": "明細ごとの税区分を決める", "heading": "■ 4.2 消費税", "columns": ["明細", "税区分"], "rows": [["① 土地代金", "非課税"], ["③ 家賃・共益費", "非課税"], ["④ 食費", "?軽減税率 8%"], ["④ 介護自己負担", "不課税"]] },
+            { "text": "端数処理は請求ごと・税率ごとに 1 回と決める", "lines": ["*税率単位でまとめてから切り捨てる", "明細ごとに丸めると税額がずれる"], "style": "plain", "mark": "インボイス制度" },
+            { "text": "金額の計算式を表にする", "clear": true, "heading": "■ 4.3 金額計算の要点", "columns": ["対象", "計算"], "rows": [["テナント賃料", "max(固定, 売上 × 歩合率)"], ["介護自己負担", "単位数 × 10 円 × 割合"], ["敷金精算", "敷金 - 原状回復 - 未収"], ["家賃負担率", "月額 × 12 ÷ 年収"]], "stamp": "設計確定" }
+          ],
+          "ok": ["承認・税区分・計算式の 3 つの表がそろっている"],
+          "pit": ["住宅家賃は非課税、駐車場は課税。同じ請求でも明細で税区分が変わる"],
+          "ref": ["housing-kikan-system\\docs\\設計書.md（4. 業務設計）"]
+        }
+      ]
+    },
+    {
+      "title": "ソリューションを作る",
+      "steps": [
+        {
+          "title": "4 つのプロジェクトを作る",
+          "aim": "業務処理の Core、画面の App、DB 構築の DbSetup、xUnit の Tests に分け、App・DbSetup・Tests から Core を参照する。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（housing-kikan-system）" },
+          "ops": [
+            { "text": "前提の .NET 10 SDK を確かめる", "lines": ["> dotnet --version"] },
+            { "text": "ソリューション（.slnx）を作る", "lines": ["> dotnet new sln -n HousingErp --format slnx"] },
+            { "text": "Core・App・DbSetup・Tests を作る", "lines": ["> dotnet new classlib -o src\\HousingErp.Core", "> dotnet new winforms -o src\\HousingErp.App", "> dotnet new console -o src\\HousingErp.DbSetup", "> dotnet new xunit -o tests\\HousingErp.Tests"] },
+            { "text": "Core に SQL Server のクライアントを入れる", "lines": ["> dotnet add src\\HousingErp.Core package", "    Microsoft.Data.SqlClient -v 7.0.2"], "mark": "外部パッケージはこれだけ" },
+            { "text": "ソリューションのフォルダー分けを確かめる", "screen": { "type": "editor", "title": "HousingErp.slnx" }, "lines": ["<Solution>", "  <Folder Name=\"/src/\">", "    <Project Path=\"src/HousingErp.App/…\" />", "    <Project Path=\"src/HousingErp.Core/…\" />", "    <Project Path=\"src/HousingErp.DbSetup/…\" />", "  </Folder>", "  <Folder Name=\"/tests/\">", "    <Project Path=\"tests/HousingErp.Tests/…\" />", "  </Folder>", "</Solution>"], "stamp": "4 プロジェクト" }
+          ],
+          "ok": ["HousingErp.slnx に src 3 つと tests 1 つが入っている"],
+          "pit": ["Core も net10.0-windows にそろえる。Tests と DbSetup が同じ Core を使う"],
+          "ref": ["housing-kikan-system\\HousingErp.slnx", "housing-kikan-system\\src\\HousingErp.Core\\HousingErp.Core.csproj"]
+        },
+        {
+          "title": "App の csproj を整える",
+          "aim": "既定のフォント・高 DPI・製品名を決め、画面のファイルから共通の名前空間を using なしで使えるようにする。",
+          "screen": { "type": "editor", "title": "src\\HousingErp.App\\HousingErp.App.csproj" },
+          "ops": [
+            { "text": "WinExe と net10.0-windows にする", "lines": ["<OutputType>WinExe</OutputType>", "<TargetFramework>net10.0-windows", "<UseWindowsForms>true</UseWindowsForms>"] },
+            { "text": "既定のフォントと高 DPI の扱いを決める", "lines": ["<ApplicationDefaultFont>", "  Meiryo UI, 9pt", "<ApplicationHighDpiMode>", "  PerMonitorV2"] },
+            { "text": "共通の名前空間をまとめて using する", "lines": ["<Using Include=\"HousingErp.App.Forms\" />", "<Using Include=\"HousingErp.Core.Models\" />", "<Using Include=\"HousingErp.Core.Services\" />"], "mark": "全画面で using 不要" },
+            { "text": "Core を参照する", "lines": ["<ProjectReference", "  Include=\"..\\HousingErp.Core\\…csproj\" />"], "stamp": "設定完了" }
+          ],
+          "ok": ["製品名「住宅総合販売基幹システム」・版 1.0.0 が入っている"],
+          "pit": ["既定のフォントを決めないと、画面ごとに日本語の見た目がばらつく"],
+          "ref": ["housing-kikan-system\\src\\HousingErp.App\\HousingErp.App.csproj"]
+        }
+      ]
+    },
+    {
+      "title": "データベースを作る",
+      "steps": [
+        {
+          "title": "テーブルとビューを定義する",
+          "aim": "照合順序・金額の型・命名を決めて 67 テーブル / 7 ビューを書き、何度流しても作り直せるスクリプトにする。",
+          "screen": { "type": "editor", "title": "db\\01_schema.sql" },
+          "ops": [
+            { "text": "日本語の照合順序で DB を作る", "lines": ["IF DB_ID(N'HousingErpDb') IS NULL", "  CREATE DATABASE [HousingErpDb]", "    COLLATE Japanese_CI_AS;", "GO"] },
+            { "text": "一覧の参照が更新を待たないようにする", "lines": ["ALTER DATABASE [HousingErpDb]", "  SET READ_COMMITTED_SNAPSHOT ON", "  WITH ROLLBACK IMMEDIATE;"], "mark": "RCSI" },
+            { "text": "作り直せるよう、外部キーを外してから落とす", "lines": ["-- 相互参照があるため先に外部キーを外す", "SELECT @dropFk = @dropFk", "  + N'ALTER TABLE ' + … + N' DROP …'", "EXEC sp_executesql @dropFk;"] },
+            { "text": "命名と型の決まりでテーブルを並べる", "clear": true, "columns": ["項目", "決まり"], "rows": [["マスタ", "m_（m_partner など）"], ["トランザクション", "t_（t_invoice など）"], ["ビュー", "v_（v_arrears など）"], ["金額", "DECIMAL(18,2) 円単位"], ["主キー", "INT IDENTITY + UNIQUE"]] },
+            { "text": "規模を確かめる", "boxes": [ { "title": "67 テーブル", "text": "共通 31 + 事業 36", "tone": "blue" }, { "title": "7 ビュー", "text": "採算・稼働率・滞納", "tone": "green" }, { "title": "外部キー 162", "text": "索引 142", "tone": "gray" } ], "stamp": "スキーマ完成" }
+          ],
+          "ok": ["CREATE TABLE が 67、CREATE VIEW が 7 ある"],
+          "pit": ["LINENO は予約語。明細の番号の列は LineNumber にする"],
+          "ref": ["housing-kikan-system\\db\\01_schema.sql", "housing-kikan-system\\docs\\設計書.md（3. データベース設計）"]
+        },
+        {
+          "title": "マスタとデモデータを書く",
+          "aim": "5 事業・8 名の利用者・保証種別・点検計画などのマスタと、いつ流しても「進行中」になるデモ業務データを用意する。",
+          "screen": { "type": "editor", "title": "db\\02_master_seed.sql" },
+          "ops": [
+            { "text": "事業セグメントを 5 つ入れる", "lines": ["INSERT INTO dbo.m_segment … VALUES", " (N'01', N'戸建住宅販売事業', …),", " (N'02', N'大型モール開発事業', …),", " (N'03', N'賃貸事業', …),", " (N'04', N'高齢者施設管理事業', …),", " (N'05', N'アフター定期メンテナンス事業', …);"] },
+            { "text": "利用者 8 名をハッシュ済みのパスワードで入れる", "columns": ["ログインID", "権限", "決裁限度額"], "rows": [["admin", "管理者", "999,999,999"], ["buchou", "管理職", "1 億円"], ["kaigo", "管理職", "1,000 万円"], ["kodate ほか 5 名", "一般 / 管理職", ""]] },
+            { "text": "保証種別と点検計画を入れる", "clear": true, "columns": ["保証", "月数"], "rows": [["構造耐力上主要な部分", "+120"], ["雨水の浸入を防止する部分", "+120"], ["住宅設備機器", "24"], ["防蟻（シロアリ）", "60"]], "note": { "title": "点検計画", "text": "3か月・6か月・1年・2年・5年・10年", "tone": "green" } },
+            { "text": "デモデータは実行日を基準に相対で作る", "screen": { "type": "editor", "title": "db\\03_demo_seed.sql" }, "lines": ["/* 二重投入を避けるため業務データだけ消す */", "DELETE FROM dbo.t_payment_detail;", "DELETE FROM dbo.t_payment;", "…", "DECLARE @today DATE =", "  CAST(SYSDATETIME() AS DATE);"], "mark": "いつ流しても進行中", "stamp": "データ準備" }
+          ],
+          "ok": ["admin / Password1! でログインできる利用者が入っている"],
+          "pit": ["デモの金額・名称は架空にする。実在の会社名や人名を使わない"],
+          "ref": ["housing-kikan-system\\db\\02_master_seed.sql", "housing-kikan-system\\db\\03_demo_seed.sql"]
+        },
+        {
+          "title": "DbSetup で DB を構築する",
+          "aim": "SQL スクリプトを GO で区切って流し、デモの月次請求と入金はアプリと同じサービスで作る。",
+          "screen": { "type": "editor", "title": "src\\HousingErp.DbSetup\\Program.cs" },
+          "ops": [
+            { "text": "引数で動きを切り替える", "columns": ["引数", "動き"], "rows": [["（なし）", "スキーマとマスタを作る"], ["--demo", "デモデータと月次請求も作る"], ["--check", "接続確認だけ"], ["--billing", "当月・前月の請求を作り直す"]] },
+            { "text": "GO はクライアント側の区切りなので自前で分ける", "clear": true, "lines": ["var batches = Regex.Split(sql,", "    @\"^\\s*GO\\s*$\",", "    RegexOptions.Multiline", "    | RegexOptions.IgnoreCase)", "  .Where(b => !IsNullOrWhiteSpace(b));"], "mark": "GO は T-SQL ではない" },
+            { "text": "期日を過ぎた請求の 5 件に 1 件は滞納で残す", "lines": ["if (index % 5 == 0) continue;", "receipts.Create(receipt, …, adminId);"] },
+            { "text": "setup-database.cmd を流す", "screen": { "type": "terminal", "title": "データベース構築 - 住宅総合販売基幹システム" }, "lines": ["> setup-database.cmd", "デモ業務データも投入しますか? [Y/n] : Y", " 01_schema.sql を実行中 ... 完了", " 02_master_seed.sql を実行中 ... 完了", " 03_demo_seed.sql を実行中 ... 完了", " 月次請求を作成しています ...", " 入金を消し込んでいます ...", "+ 完了しました。"], "stamp": "DB 構築" }
+          ],
+          "ok": ["SSMS で HousingErpDb に 67 テーブルがある"],
+          "pit": ["既存の HousingErpDb があると、テーブルは作り直される"],
+          "ref": ["housing-kikan-system\\src\\HousingErp.DbSetup\\Program.cs", "housing-kikan-system\\setup-database.cmd"]
+        }
+      ]
+    },
+    {
+      "title": "業務処理を作る（Core）",
+      "steps": [
+        {
+          "title": "データアクセスと設定を作る",
+          "aim": "パラメータ化クエリしか受け付けない ADO.NET の薄いラッパーと、接続先を持つ appsettings.json を用意する。",
+          "screen": { "type": "editor", "title": "src\\HousingErp.Core\\Data\\Database.cs" },
+          "ops": [
+            { "text": "値は必ずパラメータで渡す形にする", "lines": ["public List<T> Query<T>(string sql,", "    Func<SqlDataReader, T> map,", "    params (string, object?)[] parameters)"], "mark": "文字列連結しない" },
+            { "text": "1 つのトランザクションでまとめる口を作る", "lines": ["public T InTransaction<T>(", "    Func<SqlConnection, SqlTransaction, T> a)"] },
+            { "text": "接続確認は理由を文字で返す", "lines": ["// つながれば null、だめなら理由", "public string? TestConnection()"] },
+            { "text": "既定の接続先を決める", "screen": { "type": "editor", "title": "src\\HousingErp.Core\\Data\\AppSettings.cs" }, "lines": ["[JsonPropertyName(\"connectionString\")]", "Server=.\\SQLEXPRESS;", "Database=HousingErpDb;", "Integrated Security=True;"], "stamp": "Data 層" }
+          ],
+          "ok": ["SQL を組み立てる箇所に値の文字列連結がない"],
+          "pit": ["appsettings.json は実行フォルダーに置かれる。.gitignore に入れる"],
+          "ref": ["housing-kikan-system\\src\\HousingErp.Core\\Data\\Database.cs", "housing-kikan-system\\src\\HousingErp.Core\\Data\\AppSettings.cs"]
+        },
+        {
+          "title": "税・パスワード・採番の部品を作る",
+          "aim": "5 事業で共通に使う消費税の計算、パスワードのハッシュ、伝票番号の採番を静的な部品にする。",
+          "screen": { "type": "editor", "title": "src\\HousingErp.Core\\Services\\TaxCalculator.cs" },
+          "ops": [
+            { "text": "税率ごとにまとめてから 1 回だけ切り捨てる", "lines": ["var groups = lines.GroupBy(l =>", "  l.Tax is null || l.Tax.IsNonTaxable", "    ? 0m : l.Tax.TaxRate);", "var tax = Round(taxable * g.Key, true);"], "mark": "請求 × 税率で 1 回" },
+            { "text": "PBKDF2 でハッシュし、1 列に自己記述で保存する", "screen": { "type": "editor", "title": "src\\HousingErp.Core\\Services\\PasswordHasher.cs" }, "lines": ["public const int Iterations = 100_000;", "public const int SaltSize = 16;", "// pbkdf2$反復$ソルト$ハッシュ", "CryptographicOperations", "    .FixedTimeEquals(actual, expected);"] },
+            { "text": "伝票番号は行を UPDLOCK で取ってから進める", "screen": { "type": "editor", "title": "src\\HousingErp.Core\\Services\\NumberGenerator.cs" }, "lines": ["SELECT LastNumber", "  FROM dbo.t_number_sequence", "  WITH (UPDLOCK, HOLDLOCK)", "  WHERE SequenceKey = @key", "return $\"{prefix}-{year}-{next:000}\";"], "note": { "title": "番号の形", "text": "SC-2026-014（接頭辞-年-連番）", "tone": "blue" }, "stamp": "共通部品" }
+          ],
+          "ok": ["同じ接頭辞・同じ年で番号が重複しない"],
+          "pit": ["MERGE は同時実行で癖がある。SELECT と INSERT/UPDATE に分けて書く"],
+          "ref": ["housing-kikan-system\\src\\HousingErp.Core\\Services\\TaxCalculator.cs", "housing-kikan-system\\src\\HousingErp.Core\\Services\\PasswordHasher.cs", "housing-kikan-system\\src\\HousingErp.Core\\Services\\NumberGenerator.cs"]
+        },
+        {
+          "title": "承認と仕訳を作る",
+          "aim": "承認ルートを金額で引いて 1 段ずつ回し、貸借が一致しない仕訳は登録できないようにする。",
+          "screen": { "type": "editor", "title": "src\\HousingErp.Core\\Services\\ApprovalService.cs" },
+          "ops": [
+            { "text": "対象 × 事業 × 金額でルートを引く", "lines": ["public List<ApprovalRule> GetRoute(", "    string targetType,", "    string? segmentCode, decimal amount)"] },
+            { "text": "申請・承認・差戻しを用意する", "boxes": [ { "title": "Submit", "text": "1 段目のタスクを作る", "tone": "blue" }, { "title": "Approve", "text": "次段を作る / Completed", "tone": "green" }, { "title": "Reject", "text": "差戻し", "tone": "red" } ], "flow": true },
+            { "text": "決裁限度額を超える金額は承認させない", "screen": { "type": "editor", "title": "src\\HousingErp.Core\\Services\\AuthService.cs" }, "lines": ["return u.RoleCode == \"MANAGER\"", "    && u.ApprovalLimit >= amount;"] },
+            { "text": "仕訳は登録時に貸借の一致を確かめる", "screen": { "type": "editor", "title": "src\\HousingErp.Core\\Services\\JournalService.cs" }, "lines": ["if (debit != credit)", "  throw new InvalidOperationException(", "    $\"貸借が一致していません。…\");"], "stamp": "共通の土台" }
+          ],
+          "ok": ["承認結果が契約・発注・補修などの状態に反映される"],
+          "pit": ["承認タスクを全段まとめて作ると、差戻しの後始末が複雑になる"],
+          "ref": ["housing-kikan-system\\src\\HousingErp.Core\\Services\\ApprovalService.cs", "housing-kikan-system\\src\\HousingErp.Core\\Services\\JournalService.cs"]
+        },
+        {
+          "title": "5 事業の業務サービスを作る",
+          "aim": "事業ごとのサービスに金額の計算と状態の遷移を持たせ、① の引渡しから ⑤ の台帳・保証・点検を作るところまでつなぐ。",
+          "screen": { "type": "editor", "title": "src\\HousingErp.Core\\Services\\SalesContractService.cs" },
+          "ops": [
+            { "text": "契約総額は建物とオプションにだけ課税する", "lines": ["var taxable = c.BuildingPrice + c.OptionPrice;", "c.TaxAmount = TaxOf(taxable, 0.10m);", "c.TotalAmount = c.LandPrice + taxable", "    + c.TaxAmount;"] },
+            { "text": "資金計画は 4 回、端数は最終金へ寄せる", "columns": ["回", "割合", "契約日から"], "rows": [["手付金", "10%", "0 日"], ["着工金", "30%", "45 日"], ["上棟金", "30%", "105 日"], ["最終金", "30%（残り）", "170 日"]] },
+            { "text": "工事は標準 8 工程、モールは 7 フェーズ", "clear": true, "screen": { "type": "editor", "title": "src\\HousingErp.Core\\Services\\ConstructionService.cs" }, "lines": ["(1, \"地盤調査・改良\",  0, 10.0m),", "(2, \"基礎工事\",       10, 25.0m),", "(3, \"建方・上棟\",     35, 45.0m),", "…", "(8, \"完了検査・引渡準備\", 118, 100.0m),"] },
+            { "text": "引渡しから ⑤ の台帳・保証・点検を作る", "screen": { "type": "stage", "title": "事業をまたぐ結びつき" }, "boxes": [ { "title": "① t_handover", "text": "引渡し", "tone": "blue" }, { "title": "⑤ 物件台帳", "text": "t_delivered_property", "tone": "green" }, { "title": "保証 6 種", "text": "引渡し日 + 期間", "tone": "orange" }, { "title": "定期点検 6 回", "text": "引渡し日 + 経過月", "tone": "purple" } ], "flow": true, "stamp": "5 事業" }
+          ],
+          "ok": ["用地原価の按分で、端数が最後の区画に寄る"],
+          "pit": ["明細ごとに比率で丸めると合計がずれる。最後の 1 件に残りを寄せる"],
+          "ref": ["housing-kikan-system\\src\\HousingErp.Core\\Services\\SalesContractService.cs", "housing-kikan-system\\src\\HousingErp.Core\\Services\\ConstructionService.cs", "housing-kikan-system\\src\\HousingErp.Core\\Services\\AfterService.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "一覧と入力の土台を作る",
+          "aim": "どの画面も「絞り込み → 一覧 → 選んで編集」なので、一覧の ListFormBase と入力の EditDialog を土台にする。",
+          "screen": { "type": "editor", "title": "src\\HousingErp.App\\Forms\\ListFormBase.cs" },
+          "ops": [
+            { "text": "ツールバー・検索条件・一覧・件数をまとめて持つ", "lines": ["public abstract class ListFormBase : Form", "{", "  protected DataGridView Grid { get; }", "  protected bool CanEdit =>", "    App.Auth.CanEdit(FeatureCode);", "  protected abstract void LoadData();", "}"] },
+            { "text": "各画面は列の定義と読み込みだけを書く", "screen": { "type": "editor", "title": "src\\HousingErp.App\\Forms\\HousingForms.cs" }, "lines": ["AddButton(\"区画へ原価按分\", …);", "AddStandardButtons();", "AddColumn(\"用地番号\", …, 130);", "AddMoneyColumn(\"取得原価\", …);", "protected override void LoadData()", "  => Bind(App.Housing.GetLands(…));"], "mark": "Designer ファイルなし" },
+            { "text": "入力は EditDialog に項目を足して組み立てる", "screen": { "type": "dialog", "title": "用地仕入の登録" }, "fields": [ { "label": "用地名", "value": "" }, { "label": "面積 (m2)", "value": "" }, { "label": "土地代金", "value": "" } ], "button": "OK" }
+          ],
+          "ok": ["一覧はどれも CSV 出力（UTF-8 BOM 付き）ができる"],
+          "pit": ["編集権限が無いときは、登録系のボタンを無効にする（requireEdit）"],
+          "ref": ["housing-kikan-system\\src\\HousingErp.App\\Forms\\ListFormBase.cs", "housing-kikan-system\\src\\HousingErp.App\\Forms\\EditDialog.cs"]
+        },
+        {
+          "title": "ログインとメニューを作る",
+          "aim": "ログインで権限を決め、参照できる機能だけを事業ごとの木に並べる主画面を作る。",
+          "screen": { "type": "dialog", "title": "ログイン - 住宅総合販売基幹システム" },
+          "ops": [
+            { "text": "ログイン ID とパスワードを入れる", "fields": [ { "label": "ログインID", "value": "buchou" }, { "label": "パスワード", "value": "**********" } ] },
+            { "text": "接続先を変えるときは「接続設定」から", "lines": ["接続先 : .\\SQLEXPRESS / HousingErpDb"], "button": "ログイン" },
+            { "text": "左の業務メニューを事業ごとの木にする", "screen": { "type": "viewer", "title": "住宅総合販売基幹システム" }, "lines": ["ホーム", "① 戸建住宅販売事業", "② 大型モール開発事業", "③ 賃貸事業", "④ 高齢者施設管理事業", "⑤ アフター定期メンテナンス事業", "会計・帳票", "マスタ管理"], "style": "tree" },
+            { "text": "上のメニューにパスワード変更と接続先の確認を置く", "menu": { "items": ["パスワード変更", "接続先の確認"], "selected": 0 } },
+            { "text": "一度開いた画面は保持し、次からは読み直すだけにする", "lines": ["_opened[featureCode] = form;", "_app.Audit.Log(\"OPEN\", featureCode);"], "style": "code", "stamp": "主画面" }
+          ],
+          "ok": ["権限の無い機能はメニューに出ない"],
+          "pit": ["DB につながらないまま進むと全画面がエラーになる。起動時に止める"],
+          "ref": ["housing-kikan-system\\src\\HousingErp.App\\Forms\\LoginForm.cs", "housing-kikan-system\\src\\HousingErp.App\\Forms\\MainForm.cs", "housing-kikan-system\\src\\HousingErp.App\\Program.cs"]
+        },
+        {
+          "title": "業務画面とダッシュボードを作る",
+          "aim": "5 事業・会計・マスタの 43 画面を作り、事業別の指標と「今日やること」を 1 画面にまとめる。",
+          "screen": { "type": "stage", "title": "画面一覧（43）" },
+          "ops": [
+            { "text": "区分ごとに画面を作る", "boxes": [ { "title": "ホーム", "text": "2 画面", "tone": "gray" }, { "title": "① 戸建", "text": "9 画面", "tone": "blue" }, { "title": "② モール", "text": "5 画面", "tone": "purple" }, { "title": "③ 賃貸", "text": "5 画面", "tone": "green" }, { "title": "④ 施設", "text": "6 画面", "tone": "orange" }, { "title": "⑤ アフター", "text": "5 画面", "tone": "red" }, { "title": "会計・帳票", "text": "5 画面", "tone": "neutral" }, { "title": "マスタ", "text": "6 画面", "tone": "gray" } ] },
+            { "text": "ダッシュボードに事業別の指標を並べる", "screen": { "type": "viewer", "title": "住宅総合販売基幹システム - ダッシュボード" }, "columns": ["指標", "値"], "rows": [["① 販売中の区画", "5 区画"], ["② テナント区画の稼働", "!25.0%"], ["③ 入居率", "!77.8%"], ["④ 入居率", "!84.3%"], ["滞納（期日超過）", "!17 件"]] },
+            { "text": "「今日やること」を期日順に出す", "clear": true, "columns": ["区分", "件名"], "rows": [["滞納督促", "期日を過ぎた未入金"], ["⑤ 定期点検", "3か月点検"], ["⑤ 不具合対応", "緊急度つき"], ["③ 更新案内", "90 日以内の更新"]] },
+            { "text": "行をダブルクリックで該当の業務画面へ移る", "click": "ダブルクリック", "lines": ["→ 入金・消込（RECEIPT）を開く"], "style": "plain", "stamp": "43 画面" }
+          ],
+          "ok": ["期限超過・予算超過・空室の行に背景色が付く"],
+          "pit": ["画面に計算を書かない。金額はサービスの結果を表示するだけにする"],
+          "ref": ["housing-kikan-system\\src\\HousingErp.App\\Forms\\DashboardForm.cs", "housing-kikan-system\\src\\HousingErp.Core\\Services\\DashboardService.cs", "housing-kikan-system\\selftest\\01_DASHBOARD.png"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "xUnit のテストを流す",
+          "aim": "計算ロジックと 5 事業の業務フローを 100 件のテストで確かめ、DB が無い環境ではスキップさせる。",
+          "screen": { "type": "editor", "title": "tests\\HousingErp.Tests\\DatabaseFixture.cs" },
+          "ops": [
+            { "text": "DB を使うテストは、つながらなければスキップする", "lines": ["public string? SkipReason =>", "  ConnectionError is not null", "    ? \"SQL Server に接続できないため…\"", "    : !HasMaster", "      ? \"データベースが未構築のため…\"", "      : null;"], "mark": "Xunit.SkippableFact" },
+            { "text": "テストを 4 つに分ける", "columns": ["分類", "件数"], "rows": [["計算ロジック", "48"], ["CSV 出力", "5"], ["マスタ・認証", "14"], ["業務フロー", "33"]] },
+            { "text": "run-tests.cmd でまとめて流す", "screen": { "type": "terminal", "title": "テスト実行 - 住宅総合販売基幹システム" }, "lines": ["> run-tests.cmd", "> dotnet test tests\\HousingErp.Tests\\", "    HousingErp.Tests.csproj -v q --nologo"], "progress": "テスト", "stamp": "100 件" }
+          ],
+          "ok": ["失敗が 0 件"],
+          "pit": ["業務フローのテストは HousingErpDb に実データを書く。戻すときは DB を作り直す"],
+          "ref": ["housing-kikan-system\\tests\\HousingErp.Tests\\DatabaseFixture.cs", "housing-kikan-system\\tests\\HousingErp.Tests\\CalculationTests.cs", "housing-kikan-system\\run-tests.cmd"]
+        },
+        {
+          "title": "全画面を自己点検する",
+          "aim": "--selftest で全画面を順に開いて例外が出ないかを確かめ、画面ごとのスクリーンショットを保存する。",
+          "screen": { "type": "terminal", "title": "画面の自己点検 - 住宅総合販売基幹システム" },
+          "ops": [
+            { "text": "selftest.cmd を流す（既定は admin）", "lines": ["> selftest.cmd", "> HousingErp.App.exe --selftest …", "    --user admin --password …"] },
+            { "text": "画面ごとの結果を確かめる", "lines": ["  OK   DASHBOARD        ダッシュボード", "  OK   APPROVAL         承認一覧", "  OK   LAND             用地仕入", "  …", "  OK   AUDIT            監査ログ"] },
+            { "text": "「今日やること」からの移動も確かめる", "lines": ["  OK   「今日やること」から RECEIPT へ", "+ すべての画面が開けました (43 画面)"], "mark": "43 画面 OK" },
+            { "text": "保存されたスクリーンショットを見る", "screen": { "type": "explorer", "title": "housing-kikan-system\\selftest" }, "files": ["00_main.png", "01_DASHBOARD.png", "02_APPROVAL.png", "11_LAND.png", "…", "76_AUDIT.png", "selftest.log"], "stamp": "自己点検合格" }
+          ],
+          "ok": ["selftest.log の最後が「すべての画面が開けました (43 画面)」"],
+          "pit": ["パスワードを変えた後は selftest.cmd ログインID パスワード で指定する"],
+          "ref": ["housing-kikan-system\\src\\HousingErp.App\\SelfTest.cs", "housing-kikan-system\\selftest.cmd", "housing-kikan-system\\selftest\\selftest.log"]
+        },
+        {
+          "title": "起動用のコマンドと文書を整える",
+          "aim": "start.cmd でビルド → 接続確認 → 起動を 1 回で行えるようにし、README と設計書に動かし方と設計を残す。",
+          "screen": { "type": "editor", "title": "start.cmd" },
+          "ops": [
+            { "text": "ビルド → 接続確認 → 起動の 3 段にする", "lines": ["echo [1/3] ビルドしています...", "dotnet build -c Release -v q --nologo", "echo [2/3] データベース接続を確認…", "dotnet run … DbSetup --no-build -- --check", "echo [3/3] アプリケーションを起動…"] },
+            { "text": "失敗した段ごとに、直し方を表示する", "boxes": [ { "title": ":nodotnet", "text": ".NET 10 SDK を入れる", "tone": "orange" }, { "title": ":buildfail", "text": "上のメッセージを見る", "tone": "red" }, { "title": ":nodb", "text": "SQLEXPRESS と setup を確認", "tone": "orange" } ] },
+            { "text": "README に動かすまでと確認用コマンドを書く", "screen": { "type": "doc", "title": "README.md" }, "heading": "■ 1. 動かすまで", "lines": ["1. setup-database.cmd … DB 作成と投入", "2. start.cmd … ビルドして起動", "初期ログイン 8 名（Password1!）"] },
+            { "text": "設計書に DB・業務・画面・非機能・テストを書く", "files": ["README.md", "docs/設計書.md", "start.cmd", "setup-database.cmd", "run-tests.cmd", "selftest.cmd"], "stamp": "文書完成" }
+          ],
+          "ok": ["start.cmd のダブルクリックだけで主画面まで起動する"],
+          "pit": ["初期パスワードのまま運用しない。初回ログイン後に変更する"],
+          "ref": ["housing-kikan-system\\start.cmd", "housing-kikan-system\\README.md", "housing-kikan-system\\docs\\設計書.md"]
+        },
+        {
+          "title": "依存パッケージの脆弱性を塞ぐ",
+          "aim": "Microsoft.Data.SqlClient が引き込む古い System.Security.Cryptography.Pkcs を、修正版の直接指定で上書きする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（housing-kikan-system）" },
+          "ops": [
+            { "text": "推移的な依存に既知の脆弱性があると分かる", "lines": ["Pkcs 9.0.x : GHSA-846f-f764-76mx", "Pkcs 9.0.x : GHSA-2fmv-rv2c-59x7"], "style": "plain", "mark": "2026-10 公開" },
+            { "text": "Core に修正版を直接指定する", "screen": { "type": "editor", "title": "src\\HousingErp.Core\\HousingErp.Core.csproj" }, "lines": ["<PackageReference", "  Include=\"Microsoft.Data.SqlClient\"", "  Version=\"7.0.2\" />", "<PackageReference", "  Include=\"System.Security.Cryptography.Pkcs\"", "  Version=\"10.0.13\" />"] },
+            { "text": "理由をコメントに残しておく", "lines": ["<!-- SqlClient が推移的に引き込む", "     Pkcs 9.0.x の脆弱性を上書きする -->"], "stamp": "修正済み" }
+          ],
+          "ok": ["Core の csproj に Pkcs 10.0.13 の指定がある"],
+          "pit": ["推移的な依存は csproj に出てこない。直接指定しないと上書きされない"],
+          "ref": ["housing-kikan-system\\src\\HousingErp.Core\\HousingErp.Core.csproj"]
+        }
+      ]
+    }
+  ]
+}

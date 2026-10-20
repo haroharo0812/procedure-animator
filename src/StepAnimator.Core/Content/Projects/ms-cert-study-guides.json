@@ -1,0 +1,148 @@
+{
+  "id": "ms-cert-study-guides",
+  "title": "Microsoft 資格 学習ガイド集（AI・C#・Azure）",
+  "category": "学習ガイド・試験対策",
+  "kind": "research",
+  "summary": "優先度の高い 6 つの Microsoft 資格について、公式ページを一次情報に試験ごとの学習ガイドを書き、架空企業の構築事例ページを対で付け、カードで選べるハブページから相互リンクした流れ",
+  "tech": ["HTML", "CSS", "Microsoft Learn", "PowerShell", "Azure CLI"],
+  "chapters": [
+    {
+      "title": "対象と範囲を決める",
+      "steps": [
+        {
+          "title": "学ぶ資格に優先順位を付ける",
+          "aim": "同時並行で学ぶ第 1 優先の 6 件と、状況次第の第 2 優先を分けて、作る範囲を決める。",
+          "screen": { "type": "doc", "title": "資格リスト.md - メモ帳" },
+          "ops": [
+            { "text": "第 1 優先の 6 件を順に並べる", "columns": ["#", "試験", "区分"], "rows": [["01", "AB-900", "AI 基礎/管理"], ["02", "AB-100", "AI 上級/建築"], ["03", "Foundational C#", "C# 入門・無料"], ["04", "AZ-104", "Azure Associate"], ["05", "AZ-700", "Azure Associate"], ["06", "DP-300", "Azure Associate"]] },
+            { "text": "第 2 優先は試験名だけ控える", "lines": ["AI-200 / AZ-204 / AZ-900 / AB-731 / AI-103", "AI-300 / GH-300 / AB-730 / DP-700 / AZ-500", "AZ-305 / AZ-400 / SC-100"], "mark": "今回は作らない" },
+            { "text": "作成基準日と情報源を決める", "lines": ["作成基準日：2026-07-14", "Microsoft Learn 公式ページ + 公式スタディガイド"], "stamp": "範囲決定" }
+          ],
+          "ok": ["第 1 優先 6 件と第 2 優先が分けてある"],
+          "pit": ["資格体系の刷新で試験が変わる。基準日を全ページに書く"],
+          "ref": ["ms-cert-study-guides\\index.html（TIER 1・TIER 2）"]
+        },
+        {
+          "title": "1 試験 2 ページの形を決める",
+          "aim": "試験ごとに「学習ガイド」と「構築事例」の 2 ページを対で作り、番号付きのファイル名でそろえる。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\ms-cert-study-guides" },
+          "ops": [
+            { "text": "学習ガイドのファイル名を決める", "files": ["01-ab-900.html", "02-ab-100.html", "03-foundational-csharp.html", "04-az-104.html", "05-az-700.html", "06-dp-300.html"] },
+            { "text": "構築事例は -build-example を付ける", "files": ["01-ab-900-build-example.html", "…", "06-dp-300-build-example.html"], "mark": "番号で対になる" },
+            { "text": "ハブは index.html にする", "files": ["index.html"], "stamp": "13 ページ" }
+          ],
+          "ok": ["番号順に並べると学習の優先順になる"],
+          "pit": ["ファイル名を途中で変えると、ハブと相互リンクが切れる"],
+          "ref": ["ms-cert-study-guides\\README.md"]
+        }
+      ]
+    },
+    {
+      "title": "学習ガイドを書く",
+      "steps": [
+        {
+          "title": "共通の章立てで書く",
+          "aim": "6 試験のガイドを同じ章立てにそろえ、どの試験でも同じ場所に同じ情報があるようにする。",
+          "screen": { "type": "doc", "title": "04-az-104.html の章立て" },
+          "ops": [
+            { "text": "章立てを決める", "style": "tree", "lines": ["概要・前提知識", "試験概要", "出題範囲（スキル項目・改訂日）", "Microsoft Learn 学習パス", "公式リソース / 関連資格", "関連トピック / 外部の学習リソース", "2026年の更新情報"] },
+            { "text": "出題範囲は改訂日つきで書く", "columns": ["試験", "出題範囲の改訂"], "rows": [["AB-100", "2026-07-22 改訂版"], ["AZ-104", "2026-04-17 改訂版"], ["AZ-700", "2026-07-27 改訂後"], ["DP-300", "2026-04-24 改訂版"]] },
+            { "text": "学習パスの数を書く", "lines": ["AZ-104：全 6 パス・28 モジュール", "DP-300：全 6 パス・20 モジュール", "Foundational C#：全 6 パート"], "stamp": "章立て統一" }
+          ],
+          "ok": ["6 ページで章の並びがそろっている"],
+          "pit": ["Foundational C# は試験コードがない。章立てを「試験形式」などに置き換える"],
+          "ref": ["ms-cert-study-guides\\04-az-104.html", "ms-cert-study-guides\\03-foundational-csharp.html"]
+        },
+        {
+          "title": "試験概要の表を埋める",
+          "aim": "試験時間・合格ライン・言語・費用・更新を表にし、公式に無い値には「未確認」などの印を付ける。",
+          "screen": { "type": "browser", "title": "01-ab-900.html" },
+          "ops": [
+            { "text": "試験ごとの概要を表に埋める", "columns": ["試験", "時間", "合格", "費用目安"], "rows": [["AB-900", "45 分", "700", "?$99"], ["AB-100", "100 分", "700", "?$165"], ["AZ-104", "100 分", "700", "?$165"], ["DP-300", "100 分", "700", "?$165"]] },
+            { "text": "言語の違いを書く", "lines": ["AB-900・AB-100：現在は英語のみ", "AZ-104・AZ-700・DP-300：日本語あり"] },
+            { "text": "公式に無い値に印を付ける", "note": { "title": "未確認・公式に明記なし", "text": "出題形式の推定や費用の目安には印を付けて区別する", "tone": "orange" }, "stamp": "概要完成" }
+          ],
+          "ok": ["費用など公式に無い値に、必ず印が付いている"],
+          "pit": ["Fundamentals は原則失効なし、Associate は 12 か月ごとの無料更新。混同しない"],
+          "ref": ["ms-cert-study-guides\\01-ab-900.html（試験概要）", "ms-cert-study-guides\\06-dp-300.html（試験概要）"]
+        },
+        {
+          "title": "出題範囲と関連トピックを書く",
+          "aim": "スキル項目を比率つきで並べ、範囲外でも知っておくべき背景を関連トピックとして分けて書く。",
+          "screen": { "type": "browser", "title": "04-az-104.html" },
+          "ops": [
+            { "text": "ドメインと比率を並べる", "columns": ["ドメイン", "比率"], "rows": [["1 ID とガバナンス", "20–25%"], ["2 ストレージ", "15–20%"], ["3 コンピューティング", "20–25%"]] },
+            { "text": "ドメインの中にスキル項目を書く", "lines": ["Microsoft Entra ユーザー・グループの管理", "Azure リソースへのアクセス管理", "サブスクリプションとガバナンスの管理"] },
+            { "text": "関連トピックと 2026年の更新情報を足す", "boxes": [ { "title": "関連トピック", "text": "範囲外の背景知識", "tone": "gray" }, { "title": "2026年の更新情報", "text": "改訂・新試験", "tone": "blue" } ], "stamp": "ガイド 6 本" }
+          ],
+          "ok": ["出題範囲と範囲外の背景が分けて書かれている"],
+          "pit": ["改訂前後の範囲を混ぜない。改訂日を見出しに入れる"],
+          "ref": ["ms-cert-study-guides\\04-az-104.html（出題範囲）"]
+        }
+      ]
+    },
+    {
+      "title": "構築事例を書く",
+      "steps": [
+        {
+          "title": "架空企業のプロフィールを決める",
+          "aim": "6 つの構築事例で共通に使う架空企業を 1 社決め、試験ごとに違う業務課題を割り当てる。",
+          "screen": { "type": "doc", "title": "企業プロフィール.md - メモ帳" },
+          "ops": [
+            { "text": "企業の基本情報を決める", "columns": ["項目", "内容"], "rows": [["社名", "サンライズ空調メンテナンス"], ["業種", "空調設備メンテナンス・保守"], ["規模", "従業員 1,000 名 / 全国 50 拠点"], ["IT 部門", "情報システム部 12 名"]] },
+            { "text": "試験ごとの題材を割り当てる", "columns": ["試験", "題材"], "rows": [["AB-900", "Copilot ガバナンス実装"], ["AB-100", "マルチエージェント基盤設計"], ["C#", "新人研修の点検ツール開発"], ["AZ-104", "基幹システム Azure 移行"], ["AZ-700", "全国 50 拠点ネットワーク統合"], ["DP-300", "工事管理 DB の運用基盤"]], "stamp": "題材決定" }
+          ],
+          "ok": ["6 事例が同じ会社の別の業務課題になっている"],
+          "pit": ["架空・想定シナリオであることを、プロフィール欄に明記する"],
+          "ref": ["ms-cert-study-guides\\01-ab-900-build-example.html（企業プロフィール）"]
+        },
+        {
+          "title": "フェーズごとの手順とコードを書く",
+          "aim": "出題範囲との対応表を先に置き、フェーズ（C# は Day）ごとに管理者操作とコード例を書く。",
+          "screen": { "type": "browser", "title": "01-ab-900-build-example.html" },
+          "ops": [
+            { "text": "出題範囲との対応表を置く", "columns": ["スキル項目", "本事例の実装"], "rows": [["1. 中核機能", "Phase1 ライセンス・PIM"], ["2. データ保護", "Phase2 ラベル・DLP"], ["3. Copilot 管理", "Phase3 承認・監視"]] },
+            { "text": "事例ごとにフェーズを分ける", "columns": ["事例", "区切り"], "rows": [["AB-900 / AB-100", "Phase1〜3"], ["AZ-104 / AZ-700 / DP-300", "Phase1〜5"], ["Foundational C#", "Day1〜7"]] },
+            { "text": "コード例を載せる", "screen": { "type": "editor", "title": "01-ab-900-build-example.html（PowerShell）" }, "lines": ["New-MgGroup -DisplayName \"GRP-Copilot-工事部門\" `", "  -SecurityEnabled `", "  -GroupTypes @(\"DynamicMembership\") `", "  -MembershipRule \"(user.department …)\""], "style": "code" },
+            { "text": "最後に振り返りを書く", "lines": ["振り返り: この構築事例から学べること"], "style": "plain", "stamp": "事例 6 本" }
+          ],
+          "ok": ["どのフェーズも出題範囲の項目に対応している"],
+          "pit": ["コード例の数は事例で差がある（AB-100 は 1、AZ-104 は 11）。偏りを見直す"],
+          "ref": ["ms-cert-study-guides\\01-ab-900-build-example.html", "ms-cert-study-guides\\04-az-104-build-example.html"]
+        }
+      ]
+    },
+    {
+      "title": "ハブページでつなぐ",
+      "steps": [
+        {
+          "title": "カード型のハブを作る",
+          "aim": "12 ページをカードで並べ、分類の色・番号・試験コードで選べる index.html を作る。",
+          "screen": { "type": "editor", "title": "index.html" },
+          "ops": [
+            { "text": "カードを格子に並べる", "style": "code", "lines": [".card-grid{display:grid;", "  grid-template-columns:", "    repeat(auto-fill,minmax(280px,1fr));}"] },
+            { "text": "分類の色を 3 つ用意する", "boxes": [ { "title": "ai", "text": "AI 系", "tone": "purple" }, { "title": "cs", "text": "C# 系", "tone": "green" }, { "title": "az", "text": "Azure 系", "tone": "blue" } ] },
+            { "text": "番号 01〜06 と 01B〜06B のカードを置く", "screen": { "type": "browser", "title": "index.html" }, "heading": "Microsoft資格 学習ガイド ハブ", "lines": ["01 AB-900  Copilot and Agent Admin…", "01B 構築事例: Copilotガバナンス基盤構築", "…", "06B 構築事例: 工事管理DBの運用基盤構築"] },
+            { "text": "第 2 優先は試験名だけの札にする", "lines": ["AI-200 Applied Skills / AZ-204 / AZ-900 …"], "style": "plain", "stamp": "ハブ完成" }
+          ],
+          "ok": ["12 枚のカードがそれぞれのページへ移動する"],
+          "pit": ["未作成の試験はリンクにしない（プレースホルダーにする）"],
+          "ref": ["ms-cert-study-guides\\index.html"]
+        },
+        {
+          "title": "相互リンクを確かめて取り込む",
+          "aim": "全ページからハブへ戻れることと、事例からガイドへ移動できることを確かめ、README と一緒に取り込む。",
+          "screen": { "type": "browser", "title": "04-az-104-build-example.html" },
+          "ops": [
+            { "text": "事例の上部リンクを確かめる", "lines": ["← 学習ガイド一覧（./index.html）", "AZ-104 学習ガイド（./04-az-104.html）"], "click": "クリック" },
+            { "text": "ガイド同士の関連リンクを確かめる", "columns": ["ページ", "関連先"], "rows": [["01-ab-900", "02-ab-100"], ["04-az-104", "05-az-700"], ["06-dp-300", "04-az-104"]] },
+            { "text": "README を書いてコミットを確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> git log --oneline", "f89ca9f README を追加（概要・収録ファイル・補足）", "acc671d 初期取り込み"], "stamp": "完了" }
+          ],
+          "ok": ["どのページからも index.html に戻れる"],
+          "pit": ["フォルダーごと保管・共有する。1 枚だけ渡すとリンクが切れる"],
+          "ref": ["ms-cert-study-guides\\README.md", "ms-cert-study-guides\\index.html（使い方）"]
+        }
+      ]
+    }
+  ]
+}

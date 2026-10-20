@@ -1,0 +1,158 @@
+{
+  "id": "power-automate-d365-license-warning",
+  "title": "Power Automate「Dynamics 365 ライセンス超過警告」調査報告書",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "管理センターの棚卸で出た D365 ライセンス超過警告について、仕組みを Microsoft Learn で解き、素人でも追える確認手順 Step 1〜6・判定フローチャート・ケース A/B/C の対処を 10 章の HTML にまとめた流れ",
+  "tech": ["HTML", "CSS", "Power Automate", "Power Platform 管理センター", "PowerShell"],
+  "chapters": [
+    {
+      "title": "問いを立てて結論の型を決める",
+      "steps": [
+        {
+          "title": "警告の中身と調べる範囲を決める",
+          "aim": "棚卸で出た警告文と経緯を控え、「何が起きているか・何を確認するか・どれを選ぶか」の 3 つに問いを分ける。",
+          "screen": { "type": "doc", "title": "調査メモ.md - メモ帳" },
+          "ops": [
+            { "text": "警告と経緯を書き出す", "heading": "■ 発端", "lines": ["棚卸で「D365 Premium のフローを含むため追加割り当てが必要」", "D365 は Forms で作れない入力フォームの代わりに導入"] },
+            { "text": "問いを 3 つに分ける", "heading": "■ 問い", "lines": ["① そもそも何が起きているのか", "② 何をどう確認すればよいか", "③ 問題なし／ライセンス追加／改修のどれか"] },
+            { "text": "前提権限を確かめる", "checks": ["Power Platform 管理者", "当該フローの共同所有者"], "stamp": "範囲決定" }
+          ],
+          "ok": ["問いが 3 つに分かれ、権限が両方そろっている"],
+          "pit": ["本数不足と決めつけない。「使い方の条件」の問題かもしれない"],
+          "ref": ["power-automate-d365-license-warning\\d365-license-warning-investigation.html（表紙・§1）"]
+        },
+        {
+          "title": "結末を 3 ケースに分けて結論に置く",
+          "aim": "調査の結末が必ずどれかに落ちるように 3 ケースを先に定義し、費用と一緒に冒頭へ置く。",
+          "screen": { "type": "doc", "title": "§1 結論サマリー" },
+          "ops": [
+            { "text": "警告の正体を 1 行で書く", "lines": ["*D365 の Power Automate 権利は「アプリ コンテキスト内」に限る条件付き"] },
+            { "text": "3 ケースを表にする", "columns": ["ケース", "必要な対応", "費用"], "rows": [["A 問題なし", "再保存などのみ", "+0円"], ["B 関連付けで解消", "フローとアプリを関連付け", "+0円"], ["C 要対応", "ライセンス追加 or 改修", "?選択肢による"]] },
+            { "text": "焦らなくてよい理由と、別の論点を添える", "note": { "title": "今すぐ止まらない", "text": "通知から 90 日は是正期間。ただしフォーム利用者のライセンスは早めに確認", "tone": "orange" }, "stamp": "結論" }
+          ],
+          "ok": ["3 ケースそれぞれに「状態・対応・費用」がある"],
+          "pit": ["推測の部分は「推測」と書き、Step で確定させる"],
+          "ref": ["power-automate-d365-license-warning\\d365-license-warning-investigation.html（§1）"]
+        }
+      ]
+    },
+    {
+      "title": "仕組みを Microsoft Learn で解く",
+      "steps": [
+        {
+          "title": "コネクタ区分とコンテキスト判定を説明する",
+          "aim": "標準とプレミアムの違いから始め、公式 FAQ の 3 つの自問と適用除外ルールを原文要旨で載せる。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/power-platform/admin/power-automate-licensing/faqs" },
+          "ops": [
+            { "text": "コネクタの 2 種類を表にする", "columns": ["種別", "代表例", "必要なライセンス"], "rows": [["標準", "Forms・SharePoint・Teams", "+M365（E3 等）"], ["プレミアム", "Dataverse・SQL・HTTP", "!Premium／D365（条件付き）"]] },
+            { "text": "公式の 3 つの自問を書く", "lines": ["1 D365 アプリを支えるために作られたか", "2 アプリを消したらフローも消してよいか", "3 アプリと同じデータソースと通信しているか"], "mark": "3 つとも「はい」で内側" },
+            { "text": "自動で適用除外になる救済ルールを書く", "note": { "title": "適用除外", "text": "Dataverse コネクタで環境の Dynamics エンティティと通信するフロー", "tone": "green" } }
+          ],
+          "ok": ["判断の分かれ目が「環境」と「データ」の 2 点にまとまっている"],
+          "pit": ["カスタム テーブルだけ使う場合の扱いは公式に明言が無い"],
+          "ref": ["power-automate-d365-license-warning\\d365-license-warning-investigation.html（§2-1〜2-4）"]
+        },
+        {
+          "title": "誰のライセンスで評価されるかを整理する",
+          "aim": "フローの種類ごとに、ライセンスを持つべき人が変わることを表にする。",
+          "screen": { "type": "doc", "title": "§2-5 フローの種類と評価されるライセンス" },
+          "ops": [
+            { "text": "フローの種類ごとに表にする", "columns": ["フローの種類", "持つべき人"], "rows": [["自動化／スケジュール", "フロー所有者だけ"], ["インスタント", "!実行する全ユーザー"], ["プロセス ライセンス割当済み", "+誰も不要"]] },
+            { "text": "プロセス ライセンスの上限を書く", "lines": ["実行ユーザー数 無制限", "250,000 アクション/日"], "style": "plain", "stamp": "評価の主体" }
+          ],
+          "ok": ["インスタント フローの注意（全員分）が書いてある"],
+          "pit": ["自動化フローを誰が起動しても、評価されるのは所有者だけ"],
+          "ref": ["power-automate-d365-license-warning\\d365-license-warning-investigation.html（§2-5）"]
+        },
+        {
+          "title": "「要注意」レポートと適用のタイムラインを書く",
+          "aim": "管理センターの要注意 3 分類と、通知から 90 日・180 日で何が起きるかを示す。",
+          "screen": { "type": "browser", "title": "Power Platform 管理センター - ライセンス > Power Automate" },
+          "ops": [
+            { "text": "要注意の 3 分類を書く", "columns": ["#", "分類"], "rows": [["①", "所有者が存在しないフロー"], ["②", "標準・期限切れライセンスのプレミアム"], ["③", "コンテキスト外フロー"]] },
+            { "text": "適用のタイムラインを書く", "columns": ["経過", "影響"], "rows": [["通知時", "管理者へメール通知"], ["90 日", "?環境の作成・コピー・復元が無効化"], ["180 日", "!フロー停止を含む措置があり得る"]] },
+            { "text": "レポートはプレビュー機能だと注記する", "note": { "title": "読み違えない", "text": "対処後の反映は最大 24 時間。編集→保存で再評価", "tone": "orange" } }
+          ],
+          "ok": ["通知メールの受信日から期限を逆算できる"],
+          "pit": ["表示仕様はプレビューのため変わる可能性がある"],
+          "ref": ["power-automate-d365-license-warning\\d365-license-warning-investigation.html（§3・§7）"]
+        }
+      ]
+    },
+    {
+      "title": "確認手順と判定フローを書く",
+      "steps": [
+        {
+          "title": "確認手順 Step 1〜6 を画面の道順で書く",
+          "aim": "各 Step に目的と画面の道順を付け、詳しくない人でも順に控えていけるようにする。",
+          "screen": { "type": "doc", "title": "§4 確認手順 Step 1〜6" },
+          "ops": [
+            { "text": "Step 1〜3 の道順を書く", "lines": ["1 管理センター → ライセンス → Power Automate → 要注意", "2 make.powerautomate.com → 自分と共有 → 編集", "3 管理センター → 環境 → D365 アプリが有効か"] },
+            { "text": "Step 4〜6 を書く", "lines": ["4 M365 管理センター → ユーザー → ライセンスとアプリ", "5 作成者ヒアリングで 3 つの自問に答える", "6 判定フローチャートに当てはめる"] },
+            { "text": "Step 2 で最重要の見分け方を強調する", "lines": ["*Dataverse の対象テーブルを控える", "標準エンティティ（Account 等）か、cr○○○_ の自作か"], "mark": "判定の中心" }
+          ],
+          "ok": ["6 つの Step すべてに「目的」が付いている"],
+          "pit": ["Team Members だとアクション上限が 1 日 6,000 と小さい"],
+          "ref": ["power-automate-d365-license-warning\\d365-license-warning-investigation.html（§4）"]
+        },
+        {
+          "title": "一括棚卸しの PowerShell を載せる",
+          "aim": "今後の定期棚卸し用に、公式 FAQ の「停止リスクのあるフロー」一括抽出を載せる。",
+          "screen": { "type": "editor", "title": "§4 参考: 一括棚卸し（PowerShell）" },
+          "ops": [
+            { "text": "全環境を回してフローを集める", "lines": ["$environments = Get-AdminPowerAppEnvironment", "$allFlows = @()", "foreach ($env in $environments) {", "  $flows = Get-AdminFlowAtRiskOfSuspension `", "    -EnvironmentName $env.EnvironmentName", "  $allFlows += $flows", "}"], "style": "code" },
+            { "text": "CSV に書き出す", "lines": ["$allFlows | Export-Csv -Path \"flows_at_risk.csv\" -NoTypeInformation"], "style": "code", "stamp": "任意" }
+          ],
+          "ok": ["Power Apps 管理者用モジュールが要ると書いてある"],
+          "pit": ["反映まで最大 24 時間。すぐ再実行しても結果は変わらない"],
+          "ref": ["power-automate-d365-license-warning\\d365-license-warning-investigation.html（§4 参考）"]
+        },
+        {
+          "title": "判定フローチャートとケース別の対処を書く",
+          "aim": "Step の結果を流し込めば機械的にケースが決まるチャートを作り、ケースごとの対処と費用を並べる。",
+          "screen": { "type": "stage", "title": "§5 判定フローチャート / §6 対処" },
+          "ops": [
+            { "text": "チャートの分かれ目を置く", "boxes": [{ "title": "Q1 プレミアムを使う？", "text": "いいえ → 別要因", "tone": "gray" }, { "title": "Dynamics 環境＋エンティティ？", "text": "はい → ケースA", "tone": "green" }, { "title": "アプリを支えている？", "text": "はい → B／いいえ → C", "tone": "orange" }], "flow": true },
+            { "text": "ケースB の関連付け手順を書く", "screen": { "type": "doc", "title": "§6-2 ケースB 関連付け" }, "lines": ["関連アプリ タイル → 編集 → 関連付けの追加", "管理者は Add-AdminFlowPowerAppContext で一括"] },
+            { "text": "ケースC の選択肢を費用で比べる", "columns": ["選択肢", "費用の目安"], "rows": [["① Premium（ユーザー単位）", "約 ¥2,248/ユーザー/月"], ["② Process（フロー単位）", "!約 ¥22,488/フロー/月"], ["③ 従量課金", "実行量次第"], ["④ 標準コネクタへ改修", "+ライセンス費 0"]], "stamp": "A/B/C" }
+          ],
+          "ok": ["ケースC の 4 つの選択肢に「向いている状況」がある"],
+          "pit": ["アプリが一覧に出ない＝ケースC の可能性が高い、という診断材料になる"],
+          "ref": ["power-automate-d365-license-warning\\d365-license-warning-investigation.html（§5・§6）"]
+        }
+      ]
+    },
+    {
+      "title": "チェックリストと不明事項で仕上げる",
+      "steps": [
+        {
+          "title": "印刷用チェックリストと不明事項を書く",
+          "aim": "自分で確認する項目と作成者に聞く項目を ☐ 付きの表にし、確定できなかったことを明示する。",
+          "screen": { "type": "doc", "title": "§8 チェックリスト / §9 不明事項" },
+          "ops": [
+            { "text": "A. 自分で画面確認する項目を並べる", "checks": ["-要注意の理由分類", "-フローの種類", "-使用コネクタと PREMIUM バッジ", "-環境の D365 アプリ有効化"] },
+            { "text": "B. 作成者に聞く項目を並べる", "checks": ["-D365 で作ったのは何か", "-必要だった入力チェックの内容", "-入力するのは誰か・何人か"] },
+            { "text": "不明事項を書く", "lines": ["?警告メッセージの正確な文言", "?カスタム テーブルのみの扱い", "?価格（¥2,248/¥22,488 は参考値）"], "stamp": "不明を明示" }
+          ],
+          "ok": ["チェックリストが A（画面）と B（ヒアリング）に分かれている"],
+          "pit": ["価格は契約形態（EA/CSP）と為替で変わる。正式見積が要る"],
+          "ref": ["power-automate-d365-license-warning\\d365-license-warning-investigation.html（§8・§9）"]
+        },
+        {
+          "title": "出典一覧を付けて HTML に仕上げる",
+          "aim": "Microsoft Learn の出典を何の根拠かと一緒に並べ、作成日入りの 1 ファイルの HTML にする。",
+          "screen": { "type": "browser", "title": "d365-license-warning-investigation.html" },
+          "ops": [
+            { "text": "出典に「何の根拠か」を添える", "lines": ["プレミアム フローがライセンス適用の対象となる場合", "ライセンス使用量を表示する（プレビュー）", "ライセンスに関するよくあるご質問", "フローをアプリに関連付ける"] },
+            { "text": "外部リンクの内訳を確かめる", "boxes": [{ "title": "learn.microsoft.com", "text": "12 件", "tone": "blue" }, { "title": "その他", "text": "価格の参考記事など 5 件", "tone": "gray" }] },
+            { "text": "表紙に作成日とシリーズ名を入れる", "lines": ["Power Platform ガバナンス調査シリーズ", "作成日: 2026年7月30日"], "style": "plain", "stamp": "10 章" }
+          ],
+          "ok": ["価格の参考記事以外はすべて Microsoft Learn になっている"],
+          "pit": ["画面手順は 2026 年 7 月時点。レポートの表示が変わったら更新する"],
+          "ref": ["power-automate-d365-license-warning\\d365-license-warning-investigation.html（§10）", "power-automate-d365-license-warning\\README.md"]
+        }
+      ]
+    }
+  ]
+}

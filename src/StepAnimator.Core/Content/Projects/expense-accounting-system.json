@@ -1,0 +1,295 @@
+{
+  "id": "expense-accounting-system",
+  "title": "ワークフロー型基幹システム",
+  "category": "業務システム（C# / .NET）",
+  "kind": "dev",
+  "summary": "申請・承認から購買・販売・仕訳・支払・決算までを 1 つで扱う WinForms + SQL Server の基幹システムを作り、グループ会社・ASP.NET 版・セットアップ EXE・画面の自動テストまで広げた流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "ASP.NET Core", "SQL Server", "xUnit", ".NET Framework 4.8"],
+  "chapters": [
+    {
+      "title": "要件と土台を作る",
+      "steps": [
+        {
+          "title": "業務の流れと動作環境を決める",
+          "aim": "申請を起点に、決算までを 1 つのシステムで完結させる範囲と、動かす環境を最初に決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "申請から決算までの流れを書く", "heading": "■ 業務の流れ", "lines": ["申請 → 承認", "→ 購買（見積・発注・検収）/ 販売 / 経費精算", "→ 仕訳 → 支払・回収 → 月次締め → 決算"] },
+            { "text": "扱う業種と業務を並べる", "boxes": [ { "title": "購買・販売", "text": "見積・発注・請求・入金", "tone": "blue" }, { "title": "工事", "text": "実行予算・出来高", "tone": "orange" }, { "title": "製造", "text": "工程・ロット・在庫", "tone": "green" }, { "title": "経理・人事", "text": "仕訳・決算・給与", "tone": "purple" } ] },
+            { "text": "動作環境を決める", "columns": ["項目", "内容"], "rows": [["OS", "Windows 10 / 11 (x64)"], ["ビルド", ".NET 10 SDK"], ["DB", "SQL Server 2019 以降"], ["照合順序", "Japanese_CI_AS"]] },
+            { "text": "承認は金額に応じた多段階にすると決める", "lines": ["部門長 → 経理 → 経理部長 → 役員"], "mark": "金額帯で段数が変わる", "stamp": "方針決定" }
+          ],
+          "ok": ["業務の流れ・業種・動作環境・承認の段数がメモにある"],
+          "pit": ["経費だけで考えると、購買・販売の仕訳と債務が別管理になる"],
+          "ref": ["expense-accounting-system\\README.md（冒頭の流れ図・1. 動作環境）"]
+        },
+        {
+          "title": "ソリューションとプロジェクトを作る",
+          "aim": "業務ロジックの Core を画面から切り離し、WinForms・DB 初期化・EDI 実行の各 EXE から共有できるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-accounting-system）" },
+          "ops": [
+            { "text": "ソリューション（.slnx）を作る", "lines": ["> dotnet new sln -n ExpenseAccounting --format slnx"] },
+            { "text": "Core（業務ロジック）と App（画面）を作る", "lines": ["> dotnet new classlib -n ExpenseAccounting.Core", "> dotnet new winforms -n ExpenseAccounting.App"] },
+            { "text": "DB 初期化と EDI 実行のコンソールを作る", "lines": ["> dotnet new console -n ExpenseAccounting.DbSetup", "> dotnet new console -n ExpenseAccounting.EdiRunner"] },
+            { "text": "Core に SQL Server と Entra ID の部品を入れる", "lines": ["> dotnet add package Microsoft.Data.SqlClient", "> dotnet add package Microsoft.Identity.Client"], "mark": "7.0.2 / 4.88.0" },
+            { "text": "できたフォルダーの形を確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\expense-accounting-system" }, "lines": ["ExpenseAccounting.slnx", "src/", "  ExpenseAccounting.Core/", "  ExpenseAccounting.App/", "  ExpenseAccounting.DbSetup/", "  ExpenseAccounting.EdiRunner/", "tests/", "  ExpenseAccounting.Tests/"], "stamp": "土台完成" }
+          ],
+          "ok": ["どのプロジェクトも net10.0-windows で、App が Core を参照している"],
+          "pit": ["Core に画面の処理を入れると、あとで Web 版から共有できなくなる"],
+          "ref": ["expense-accounting-system\\ExpenseAccounting.slnx", "expense-accounting-system\\src\\ExpenseAccounting.Core\\ExpenseAccounting.Core.csproj"]
+        },
+        {
+          "title": "テーブルとマスタの初期データを書く",
+          "aim": "マスタ（m_）と取引（t_）に分けてテーブルを定義し、利用者・勘定科目・承認ルートなどの初期データを入れる。",
+          "screen": { "type": "editor", "title": "db\\01_schema.sql" },
+          "ops": [
+            { "text": "マスタは m_、取引は t_ で始めると決める", "files": ["00_control.sql", "01_schema.sql", "02_master_seed.sql"], "boxes": [ { "title": "m_ マスタ", "text": "m_user・m_account など", "tone": "blue" }, { "title": "t_ 取引", "text": "t_journal・t_invoice など", "tone": "green" } ] },
+            { "text": "承認ルートのマスタを金額帯で定義する", "clear": true, "style": "code", "lines": ["CREATE TABLE dbo.m_approval_rule (", "  RuleGroup  NVARCHAR(20) NOT NULL,", "  MinAmount  DECIMAL(18,2) NOT NULL,", "  MaxAmount  DECIMAL(18,2) NOT NULL,", "  StepNo     INT NOT NULL,", "  ApproverType NVARCHAR(20) NOT NULL,", "  CONSTRAINT CK_ar_amount", "    CHECK (MinAmount <= MaxAmount)"] },
+            { "text": "仕訳明細は借方・貸方を 1 文字で持つ", "style": "code", "lines": ["CREATE TABLE dbo.t_journal_line (", "  DrCr        NCHAR(1) NOT NULL, -- D/C", "  AccountCode NVARCHAR(10) NOT NULL,", "  ProjectId   INT NULL, -- 工事別原価", "  Amount      DECIMAL(18,2) NOT NULL,"], "mark": "工事の原価も仕訳から集める" },
+            { "text": "マスタの初期データを書く（パスワードはハッシュで）", "screen": { "type": "editor", "title": "db\\02_master_seed.sql" }, "style": "code", "lines": ["-- PBKDF2-HMAC-SHA256 / 反復 100,000", "--   admin     : Admin#2026", "--   その他全員 : Pass#2026", "USE [ExpenseAccountingDb];"], "stamp": "94 テーブル" }
+          ],
+          "ok": ["01_schema.sql に 94 個の CREATE TABLE がある", "初期データにパスワードの平文が入っていない"],
+          "pit": ["照合順序が違う SQL Server では、日本語の並び順・比較が変わる"],
+          "ref": ["expense-accounting-system\\db\\01_schema.sql", "expense-accounting-system\\db\\02_master_seed.sql"]
+        },
+        {
+          "title": "SQL Server を入れ、DB 初期化ツールを作る",
+          "aim": "SQL Server 2022 Express を無人で入れ、スクリプトを順に流して DB を作るツールとバッチを用意する。",
+          "screen": { "type": "terminal", "title": "管理者: コマンド プロンプト" },
+          "ops": [
+            { "text": "SQL Server を管理者として無人インストールする", "lines": ["> db\\install-sqlexpress.cmd", "  インスタンス SQLEXPRESS / Windows 認証", "  照合順序 Japanese_CI_AS / TCP 有効", "+ログ: db\\_setup\\install.log"], "progress": "SQL Server 2022 Express" },
+            { "text": "DbSetup のオプションを決める", "screen": { "type": "doc", "title": "DbSetup のオプション" }, "columns": ["オプション", "動き"], "rows": [["--demo", "デモデータを入れる"], ["--check", "接続確認のみ"], ["--status", "0=済 / 3=未作成 / 2=接続不可"], ["--company <コード>", "その会社だけ作り直す"]] },
+            { "text": "setup-database.cmd から DB を作る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> dotnet run --project src\\ExpenseAccounting.DbSetup -- --demo"], "progress": "DB 作成" },
+            { "text": "start.cmd でビルド → 接続確認 → 起動を 1 回で行う", "lines": ["> start.cmd", "[1/3] ビルドしています...", "[2/3] データベース接続を確認しています...", "[3/3] アプリケーションを起動します..."], "stamp": "起動" }
+          ],
+          "ok": ["--check が 0 で終わり、start.cmd でログイン画面が出る"],
+          "pit": ["setup-database.cmd は初期化ツール。実行すると業務データが消える"],
+          "ref": ["expense-accounting-system\\db\\install-sqlexpress.cmd", "expense-accounting-system\\src\\ExpenseAccounting.DbSetup\\Program.cs", "expense-accounting-system\\start.cmd"]
+        }
+      ]
+    },
+    {
+      "title": "業務ロジックと画面を作る",
+      "steps": [
+        {
+          "title": "接続とログインを作る",
+          "aim": "ADO.NET の薄い包みで DB を読み書きし、パスワードを PBKDF2 で照合してログインできるようにする。",
+          "screen": { "type": "editor", "title": "src\\ExpenseAccounting.Core\\Services\\PasswordHasher.cs" },
+          "ops": [
+            { "text": "接続と設定の読み込みを Data にまとめる", "files": ["AppSettings.cs", "ConnectionStrings.cs", "Database.cs"] },
+            { "text": "パスワードは PBKDF2-HMAC-SHA256 でハッシュにする", "style": "code", "lines": ["public const int Iterations = 100_000;", "public const int SaltSize = 16;", "var salt = RandomNumberGenerator", "    .GetBytes(SaltSize);", "    HashAlgorithmName.SHA256,"] },
+            { "text": "5 回続けて失敗したら 15 分ロックする", "lines": ["管理者がロックを解除できる"], "style": "bullets", "mark": "総当たり対策" },
+            { "text": "監査ログにログイン・承認・仕訳を残す", "files": ["AuthService.cs", "AuditService.cs"], "stamp": "ログイン" }
+          ],
+          "ok": ["admin / Admin#2026 でログインできる", "5 回失敗でロックされる"],
+          "pit": ["反復回数を減らすと速くなるが、総当たりに弱くなる"],
+          "ref": ["expense-accounting-system\\src\\ExpenseAccounting.Core\\Services\\PasswordHasher.cs", "expense-accounting-system\\src\\ExpenseAccounting.Core\\Data\\Database.cs"]
+        },
+        {
+          "title": "承認ルートと経費精算を作る",
+          "aim": "承認ルートをマスタの金額帯から組み立て、経費精算と稟議などの汎用申請で同じ承認エンジンを使う。",
+          "screen": { "type": "editor", "title": "src\\ExpenseAccounting.Core\\Services\\ApprovalRouteBuilder.cs" },
+          "ops": [
+            { "text": "系統と金額でルールを絞り、StepNo 順に並べる", "style": "code", "lines": ["WHERE IsActive = 1", "  AND RuleGroup = @Group", "  AND @Amount >= MinAmount", "  AND @Amount <= MaxAmount", "ORDER BY StepNo;"] },
+            { "text": "ルールが無ければ業務エラーで止める", "style": "code", "lines": ["if (rules.Count == 0)", "  throw new BusinessException(", "    \"承認ルートが定義されていません。\");"] },
+            { "text": "申請者自身が承認者になる段は飛ばす", "lines": ["申請者 = 部門長なら、部門長の段を自動でスキップ"], "style": "bullets", "mark": "自分で承認しない" },
+            { "text": "経費精算の規程チェックを入れる", "screen": { "type": "doc", "title": "経費精算の規程チェック" }, "checks": ["費目別上限", "領収書必須額", "申請期限", "参加者記載必須", "取引先必須"] },
+            { "text": "汎用申請の 5 種類にも同じエンジンを使う", "boxes": [ { "title": "稟議申請", "tone": "blue" }, { "title": "購買申請", "tone": "blue" }, { "title": "出張申請", "tone": "green" }, { "title": "契約書押印申請", "tone": "orange" }, { "title": "休暇届", "tone": "gray" } ], "stamp": "承認エンジン共通" }
+          ],
+          "ok": ["承認・差戻し・却下・取下げが経費と汎用申請の両方で動く"],
+          "pit": ["金額帯に抜けがあると、その金額の申請だけ出せなくなる（DB テストで網羅を確かめる）"],
+          "ref": ["expense-accounting-system\\src\\ExpenseAccounting.Core\\Services\\ApprovalRouteBuilder.cs", "expense-accounting-system\\src\\ExpenseAccounting.Core\\Services\\ExpenseService.cs"]
+        },
+        {
+          "title": "消費税と仕訳の自動起票を作る",
+          "aim": "明細単位で消費税を出し、インボイスの無い仕入には経過措置の控除割合を当てて、承認済みの経費から仕訳を起こす。",
+          "screen": { "type": "editor", "title": "src\\ExpenseAccounting.Core\\Services\\TaxCalculator.cs" },
+          "ops": [
+            { "text": "税込金額から税額を出す（端数は設定で選ぶ）", "style": "code", "lines": ["var taxAmount = RoundYen(", "  amount * tax.TaxRate", "    / (1m + tax.TaxRate), mode);", "var netAmount = amount - taxAmount;"], "note": { "title": "TAX_ROUNDING", "text": "切捨て / 四捨五入 / 切上げ", "tone": "blue" } },
+            { "text": "インボイスが無いときの控除割合を期間で決める", "columns": ["期間", "控除割合"], "rows": [["2023/10/01〜2026/09/30", "80%"], ["2026/10/01〜2029/09/30", "50%"], ["2029/10/01〜", "!0%"]] },
+            { "text": "伝票単位で計算し直すボタンを足す", "screen": { "type": "doc", "title": "明細単位と伝票単位" }, "lines": ["1,005 円 (10%) × 3 明細", "明細単位: 100 + 100 + 100 = 300 円", "伝票単位: floor(3,015 × 10%) = 301 円", "*差 1 円は金額が最も大きい明細に寄せる"] },
+            { "text": "承認済みの経費から仕訳を自動で起こす", "files": ["ExpenseJournalService.cs", "JournalService.cs", "ClosingService.cs"], "stamp": "自動起票" }
+          ],
+          "ok": ["仕訳の貸借が一致する", "伝票単位にした伝票を開き直すと調整額が出る"],
+          "pit": ["取引先の請求書が伝票単位で丸めていると、明細単位の合計と 1 円ずれる"],
+          "ref": ["expense-accounting-system\\src\\ExpenseAccounting.Core\\Services\\TaxCalculator.cs", "expense-accounting-system\\src\\ExpenseAccounting.Core\\Services\\VoucherTaxCalculator.cs"]
+        },
+        {
+          "title": "購買・販売・支払と EDI 連携を作る",
+          "aim": "見積 → 発注 → 検収、請求 → 入金を仕訳と債務・売掛金につなぎ、全銀データと取引先とのファイル連携まで作る。",
+          "screen": { "type": "stage", "title": "購買・販売と仕訳のつながり" },
+          "ops": [
+            { "text": "購買は検収した時点で費用と債務を作る", "boxes": [ { "title": "見積", "text": "相見積から 1 件採用", "tone": "gray" }, { "title": "発注", "tone": "blue" }, { "title": "検収", "text": "費用の仕訳と債務", "tone": "green" } ], "flow": true },
+            { "text": "販売は発行で売上、入金で消し込む", "boxes": [ { "title": "請求", "tone": "gray" }, { "title": "発行", "text": "売掛金 / 売上高", "tone": "blue" }, { "title": "入金", "text": "手数料・過入金も扱う", "tone": "green" } ], "flow": true },
+            { "text": "支払データを全銀協フォーマットで書き出す", "files": ["PaymentService.cs", "ZenginWriter.cs"], "mark": "総合振込" },
+            { "text": "EDI は形式・レイアウト・スケジュールを画面で設定する", "screen": { "type": "doc", "title": "EDI 連携の設定" }, "checks": ["CSV / TSV / 固定長", "UTF-8 / Shift_JIS", "手動 / 一定間隔 / 毎日の時刻", "失敗通知先のメールアドレス"] },
+            { "text": "EdiRunner をタスク スケジューラに 5 分ごとで登録する", "screen": { "type": "terminal", "title": "ターミナル - edi-schedule.cmd" }, "lines": ["> schtasks /Create /TN \"WorkflowCore_EdiRunner\"", "  /SC MINUTE /MO 5 /RL LIMITED /F", "> ExpenseAccounting.EdiRunner --list"], "stamp": "自動取込" }
+          ],
+          "ok": ["検収の仕訳と債務、請求と売上の仕訳がそろう", "同じ伝票番号の EDI 再取込が止まる"],
+          "pit": ["メールが送れない環境でも取込は動く。通知は実行ログに「未送信」で残る"],
+          "ref": ["expense-accounting-system\\src\\ExpenseAccounting.Core\\Services\\PurchaseOrderService.cs", "expense-accounting-system\\src\\ExpenseAccounting.EdiRunner\\Program.cs", "expense-accounting-system\\edi-schedule.cmd"]
+        },
+        {
+          "title": "WinForms の画面とログインを作る",
+          "aim": "各業務の一覧・入力画面を作り、会社を選んでログインし、任意で Entra ID でもサインインできるようにする。",
+          "screen": { "type": "viewer", "title": "ワークフロー型基幹システム - ログイン" },
+          "ops": [
+            { "text": "ログイン画面で会社・ID・パスワードを入れる", "fields": [ { "label": "会社", "value": "C001 サンプル空調設備" }, { "label": "ログインID", "value": "keiri" }, { "label": "パスワード", "value": "••••••••" } ], "button": "ログイン" },
+            { "text": "デモ用のアカウントをロールごとに用意する", "columns": ["ID", "ロール", "部門"], "rows": [["admin", "システム管理者", "管理本部"], ["yamada", "一般", "営業部"], ["suzuki", "部門長", "営業部"], ["keiri", "経理", "経理部"], ["yakuin", "役員", "管理本部"]] },
+            { "text": "画面を Forms に、部品を Controls にまとめる", "screen": { "type": "explorer", "title": "src\\ExpenseAccounting.App" }, "lines": ["Controls/  コード入力・証憑パネル・グラフ", "Forms/     各画面", "app.ico"], "style": "tree" },
+            { "text": "appsettings.json の entraId を有効にすると Microsoft サインインが出る", "screen": { "type": "editor", "title": "appsettings.json" }, "style": "code", "lines": ["\"entraId\": {", "  \"enabled\": false,", "  \"tenantId\": \"\",", "  \"clientId\": \"\",", "  \"allowPasswordLogin\": true,", "  \"autoLinkByEmail\": true", "}"], "mark": "設定しなければ何も出ない", "stamp": "画面完成" }
+          ],
+          "ok": ["ロールごとに出るメニューが変わる", "entraId を無効のままだとログイン画面は従来どおり"],
+          "pit": ["本番では初回ログイン後に必ずパスワードを変える"],
+          "ref": ["expense-accounting-system\\src\\ExpenseAccounting.App\\ExpenseAccounting.App.csproj", "expense-accounting-system\\src\\ExpenseAccounting.Core\\Services\\EntraAuthService.cs"]
+        }
+      ]
+    },
+    {
+      "title": "機能を広げる（v2.0〜v2.4）",
+      "steps": [
+        {
+          "title": "グループ会社を別々の DB で扱う",
+          "aim": "会社の一覧だけを持つ統制 DB と、会社ごとの業務 DB に分け、親会社で連結決算まで行えるようにする。",
+          "screen": { "type": "stage", "title": "統制 DB と会社ごとの DB" },
+          "ops": [
+            { "text": "統制 DB に会社の一覧と分散処理の記録だけを置く", "boxes": [ { "title": "ExpenseAccountingCtlDb", "text": "会社の一覧・分散処理", "tone": "purple" } ] },
+            { "text": "会社ごとに業務 DB を持つ", "boxes": [ { "title": "C001 親会社", "text": "ExpenseAccountingDb", "tone": "blue" }, { "title": "C002 (100%)", "text": "…Db_C002", "tone": "green" }, { "title": "C003 (60%)", "text": "…Db_C003", "tone": "green" } ] },
+            { "text": "会社の DB を作るスクリプトの順番を決める", "screen": { "type": "editor", "title": "src\\ExpenseAccounting.Core\\Services\\CompanyProvisioner.cs" }, "style": "code", "lines": ["\"01_schema.sql\", \"02_master_seed.sql\",", "\"03_group_schema.sql\",", "\"04_industry_schema.sql\",", "\"05_extension_seed.sql\",", "\"06_notes_schema.sql\", …", "\"12_demo_schema.sql\","] },
+            { "text": "画面から会社を足して DB を作る", "screen": { "type": "viewer", "title": "グループ会社" }, "button": "データベースを作成", "click": "クリック", "stamp": "会社を追加" }
+          ],
+          "ok": ["ログイン画面で足した会社を選べる", "連結決算は親会社のときだけメニューに出る"],
+          "pit": ["会社を増やす目的で setup-database.cmd を実行しない（全社が作り直される）"],
+          "ref": ["expense-accounting-system\\db\\00_control.sql", "expense-accounting-system\\src\\ExpenseAccounting.Core\\Services\\CompanyProvisioner.cs"]
+        },
+        {
+          "title": "版ごとに機能を足し、設計書の章を増やす",
+          "aim": "v2.0 から v2.4 まで、機能を足すたびに DB スクリプト・サービス・画面・設計書の章を 1 組で増やす。",
+          "screen": { "type": "doc", "title": "docs\\設計書.html（目次）" },
+          "ops": [
+            { "text": "版ごとに足した機能と章を表にする", "columns": ["版", "章", "主な機能"], "rows": [["v2.0", "39〜47", "グループ会社・連結・生産管理"], ["v2.1", "48〜50", "手形・でんさい・期日管理"], ["v2.2", "51〜53", "帳票の Excel 出力と印刷"], ["v2.3", "54〜58", "EB 取込・DB 使用状況"], ["v2.4", "59〜61", "製造小売・導入残高"]] },
+            { "text": "機能ごとに DB スクリプトを 1 本ずつ足す", "files": ["06_notes_schema.sql", "08_eb_schema.sql", "10_spa_schema.sql", "11_opening_schema.sql", "12_demo_schema.sql"] },
+            { "text": "導入残高は検算してから確定する", "checks": ["貸借が一致する", "科目残高 ≒ 補助明細の合計", "-確定前は試算表に出さない"], "mark": "移行の誤りをその場で見つける" },
+            { "text": "デモデータは決めた語を入力させてから消す", "lines": ["建設業 29 業種から選んで作り直す", "データ無し（本番開始）は伝票だけ消す"], "style": "bullets", "stamp": "全 62 章" }
+          ],
+          "ok": ["設計書の目次が 1〜62 章で続いている", "会社の DB が 01〜12 のスクリプトでそろう"],
+          "pit": ["確認のダイアログだけだと、押し慣れた人ほど中身を読まずに押す"],
+          "ref": ["expense-accounting-system\\docs\\設計書.html", "expense-accounting-system\\db\\11_opening_schema.sql"]
+        },
+        {
+          "title": "ASP.NET Core 版を作る",
+          "aim": "Core を WinForms 版と共有したまま画面だけを Razor Pages で作り直し、同じ DB をブラウザから使えるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - start-web.cmd" },
+          "ops": [
+            { "text": "Web 版のプロジェクトを作り、Core を参照する", "lines": ["> dotnet new webapp -n ExpenseAccounting.Web", "> dotnet add reference ..\\ExpenseAccounting.Core"] },
+            { "text": "業務ごとにページのフォルダーを分ける", "screen": { "type": "explorer", "title": "src\\ExpenseAccounting.Web\\Pages" }, "files": ["Accounting/", "Approval/", "Bi/", "Construction/", "Expense/", "Hr/", "Manufacturing/", "Procurement/", "Sales/", "Spa/", "Menu.cshtml", "Login.cshtml"] },
+            { "text": "WinForms との違いは画面の形だけにそろえる", "screen": { "type": "doc", "title": "PORTING.md" }, "columns": ["WinForms 版", "Web 版"], "rows": [["入力ダイアログ", "別のページ"], ["印刷プレビュー", "印刷用の文書"], ["グラフ (GDI+)", "同じ規則の SVG"], ["アプリ内タイマー", "1 分ごとに実行"]] },
+            { "text": "start-web.cmd で起動してブラウザで開く", "screen": { "type": "browser", "title": "http://localhost:5190/" }, "lines": ["ログインは WinForms 版と同じアカウント", "会社を選んでからログインする"], "stamp": "全 70 機能" }
+          ],
+          "ok": ["どちらの版で登録したデータも、もう一方で扱える", "全 70 機能に画面がある"],
+          "pit": ["appsettings.json はシークレットを含むので Git の管理外にする"],
+          "ref": ["expense-accounting-system\\src\\ExpenseAccounting.Web\\PORTING.md", "expense-accounting-system\\docs\\Web版_設計書.html", "expense-accounting-system\\start-web.cmd"]
+        }
+      ]
+    },
+    {
+      "title": "業務メニューとセットアップ EXE",
+      "steps": [
+        {
+          "title": "ログイン後の画面を業務の流れで並べ直す",
+          "aim": "機能を区分ごとのカードに並べ、流れのあるものは番号と矢印でつなぎ、WinForms 版と ASP.NET 版で同じ構成にする。",
+          "screen": { "type": "editor", "title": "src\\ExpenseAccounting.Core\\Navigation\\MenuLayout.cs" },
+          "ops": [
+            { "text": "流れ（Steps）と独立した機能の集まり（Set）を分ける", "style": "code", "lines": ["public enum LaneFlow", "{", "    Steps,", "    Set,", "}", "public sealed record MenuLane(", "  string Title, LaneFlow Flow,", "  IReadOnlyList<MenuItemDef> Items);"] },
+            { "text": "業種別業務を業務を進める順に並べる", "screen": { "type": "stage", "title": "業務メニュー（工事のレーン）" }, "boxes": [ { "title": "工事マスタ", "tone": "gray" }, { "title": "積算", "tone": "blue" }, { "title": "発注書・請書", "tone": "blue" }, { "title": "工数", "tone": "green" }, { "title": "出来高", "tone": "green" }, { "title": "工事原価", "tone": "orange" } ], "flow": true },
+            { "text": "載せ忘れた機能は「その他」に出す", "lines": ["m_feature の区分名は Web 版と共有するので変えない"], "style": "bullets", "mark": "画面から消えない" },
+            { "text": "ASP.NET 版も同じ CSS で同じ見た目にする", "files": ["shell.css", "MenuLayout.cs", "ShellMenu.cs"], "stamp": "3 つの版で共通" }
+          ],
+          "ok": ["WinForms 版と ASP.NET 版の /Menu が同じ並びになる", "メニュー構成のテストが通る"],
+          "pit": ["m_feature の区分名を変えると、共有している Web 版の表示が崩れる"],
+          "ref": ["expense-accounting-system\\src\\ExpenseAccounting.Core\\Navigation\\MenuLayout.cs", "expense-accounting-system\\tests\\ExpenseAccounting.Tests\\MenuLayoutTests.cs"]
+        },
+        {
+          "title": "セットアップ EXE を作る",
+          "aim": "3 つの版を payload.zip にまとめて .NET Framework 4.8 のインストーラーに埋め込み、何も無い PC から入れられるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - build-setup.cmd" },
+          "ops": [
+            { "text": "payload を版ごとのフォルダーに分ける", "screen": { "type": "stage", "title": "payload.zip の中身" }, "boxes": [ { "title": "core/", "text": "フォーム版・DB 初期化", "tone": "blue" }, { "title": "aspnet/", "text": "ASP.NET 版", "tone": "green" }, { "title": "react/", "text": "ブラウザ版・node.exe", "tone": "orange" } ] },
+            { "text": "build-setup.cmd で 5 段を順に流す", "screen": { "type": "terminal", "title": "ターミナル - build-setup.cmd" }, "lines": ["> build-setup.cmd", "  [1/5] Windows フォーム版・DB 初期化ツール", "  [2/5] ASP.NET 版", "  [3/5] ブラウザ版", "  [4/5] payload.zip に圧縮", "  [5/5] インストーラー本体をビルド"], "progress": "作成" },
+            { "text": "配布物にシークレットが紛れていないかを調べる", "lines": ["開発機の appsettings.json・config.json は配らない", "ASP.NET 版は Entra ID 無効の雛形を置く"], "mark": "シークレット検査" },
+            { "text": "package にできた EXE を確かめる", "screen": { "type": "explorer", "title": "expense-accounting-system\\package" }, "files": ["WorkflowKikan_Setup_v2.6.exe", "WorkflowKikanAspNet_Setup_v1.0.0.exe"], "stamp": "148 MB" }
+          ],
+          "ok": ["EXE 1 つで .NET・Node.js・SQL Server の無い PC に入る", "payload に appsettings.json と db\\_setup が無い"],
+          "pit": ["ブラウザ版は ODBC Driver for SQL Server 17 以上が要る"],
+          "ref": ["expense-accounting-system\\installer\\build-setup.ps1", "expense-accounting-system\\src\\ExpenseAccounting.Setup\\ExpenseAccounting.Setup.csproj", "expense-accounting-system\\build-setup.cmd"]
+        },
+        {
+          "title": "ウィザードと無人インストールを確かめる",
+          "aim": "6 画面のウィザードを最後まで通し、/S の無人インストールの終了コードと、ASP.NET 版だけの EXE も確かめる。",
+          "screen": { "type": "installer", "title": "ワークフロー型基幹システム セットアップ v2.6" },
+          "ops": [
+            { "text": "ウィザードの 6 画面を順に進める", "boxes": [ { "title": "ようこそ", "tone": "gray" }, { "title": "入れるもの", "tone": "blue" }, { "title": "設定", "tone": "blue" }, { "title": "環境の確認", "tone": "orange" }, { "title": "インストール", "tone": "green" }, { "title": "完了", "tone": "green" } ], "flow": true },
+            { "text": "入れるものを選ぶ（フォーム版はいつも入る）", "checks": ["ASP.NET 版", "ブラウザ版 (React + Node.js)", "ODBC Driver の導入"], "button": "次へ >" },
+            { "text": "無人インストールのオプションと終了コードを確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> WorkflowKikan_Setup_v2.6.exe /S --demo", "  0=完了 / 2=一部未完了 / 1=失敗 / 9=引数", "  ログ: %TEMP%\\WorkflowKikan_Setup.log"] },
+            { "text": "確認スクリプトでウィザードを自動で操作して撮る", "lines": ["> powershell -File installer\\setup-check.ps1", "    -OutDir <撮影先>", "+ログイン画面が出るまで確認しました"], "stamp": "導入確認" }
+          ],
+          "ok": ["完了後にフォーム版のログイン画面が出る", "「設定 → アプリ」からアンインストールできる"],
+          "pit": ["--reinit は作成済みの DB を作り直す。既存データが消える"],
+          "ref": ["expense-accounting-system\\src\\ExpenseAccounting.Setup\\SetupForm.cs", "expense-accounting-system\\installer\\setup-check.ps1", "expense-accounting-system\\installer\\aspnet-setup-check.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "テストと不具合の修正",
+      "steps": [
+        {
+          "title": "単体テストと DB 整合性テストを流す",
+          "aim": "計算の規則は単体テストで、仕訳と帳票の整合は本物の DB で確かめ、テストは本番の複製 DB に向けて流す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell" },
+          "ops": [
+            { "text": "テストの種類を分ける", "boxes": [ { "title": "単体", "text": "消費税・全銀・給与など", "tone": "blue" }, { "title": "DB 整合性", "text": "貸借一致・試算表", "tone": "green" }, { "title": "Web", "text": "全メニューを開く", "tone": "purple" } ] },
+            { "text": "環境変数で本番の複製 DB に向ける", "lines": ["> $env:KIKAN_CS_TESTDB = \"ExpenseAccountingDb_CsTest_G1a\"", "  本体・子会社 3 社・統制 DB を複製"], "mark": "本番を書き換えない" },
+            { "text": "dotnet test で全部を流す", "lines": ["> dotnet test"], "progress": "テスト" },
+            { "text": "SQL Server に接続できない環境では DB テストを飛ばす", "lines": ["Xunit.SkippableFact で自動スキップ"], "style": "bullets", "stamp": "テスト合格" }
+          ],
+          "ok": ["失敗が 0 件", "試算表・貸借対照表のバランスが合う"],
+          "pit": ["混んだ SQL Server では複製の接続待ち 15 秒が足りない。60 秒にする"],
+          "ref": ["expense-accounting-system\\tests\\ExpenseAccounting.Tests\\TestDatabases.cs", "expense-accounting-system\\tests\\ExpenseAccounting.Tests\\DatabaseIntegrationTests.cs"]
+        },
+        {
+          "title": "画面の自動テストで不具合を直す",
+          "aim": "全画面を通常と最小の大きさで実際に開いて撮り、重なり・はみ出し・不具合を機能グループごとに直して取り込む。",
+          "screen": { "type": "editor", "title": "tests\\ExpenseAccounting.App.Tests\\UiHarness.cs" },
+          "ops": [
+            { "text": "最小の窓（1180×720）での画面の大きさを決める", "style": "code", "lines": ["public const int MinViewWidth = 890;", "public const int MinViewHeight = 610;"] },
+            { "text": "STA のスレッドで画面を開き、PNG に撮る", "style": "code", "lines": ["t.SetApartmentState(ApartmentState.STA);", "// ui-shots\\名前.png に撮る", "Ui.TestMode = true; // メッセージを記録"] },
+            { "text": "機能グループごとに直すブランチを分ける", "screen": { "type": "doc", "title": "不具合修正の割り振り" }, "columns": ["グループ", "範囲"], "rows": [["G1a", "経費・申請・承認"], ["G2", "帳票の合計・副題"], ["G3", "検収・発行の取消"], ["G4", "EDI・EB"], ["G6", "工事"], ["G7", "給与"], ["G8", "予算・連結精算表"]] },
+            { "text": "直したら画面テストを足して取り込む", "files": ["G1aUiTests.cs", "G2UiTests.cs", "G3UiTests.cs", "G4UiTests.cs", "…", "G9bUiTests.cs"], "stamp": "12 グループ" }
+          ],
+          "ok": ["最小の窓でも、どの画面にもエラーや重なりが無い"],
+          "pit": ["下書き仕訳を消すと FK 違反になることがある（G3 で修正）"],
+          "ref": ["expense-accounting-system\\tests\\ExpenseAccounting.App.Tests\\UiHarness.cs", "expense-accounting-system\\tests\\ExpenseAccounting.App.Tests\\AllScreensSmokeTests.cs"]
+        }
+      ]
+    },
+    {
+      "title": "文書と配布の仕上げ",
+      "steps": [
+        {
+          "title": "文書をそろえて配布する",
+          "aim": "設計書・機能仕様説明書・構築手順書・ソース解説書をそろえ、納品 ZIP と GitHub Releases で配布できるようにする。",
+          "screen": { "type": "explorer", "title": "expense-accounting-system\\docs" },
+          "ops": [
+            { "text": "docs に文書を置く", "files": ["設計書.html", "設計書.pdf", "機能仕様説明書.pptx", "構築手順書.html", "Web版_設計書.html", "ソース逐次解説書.html"] },
+            { "text": "文書ごとの中身を確かめる", "screen": { "type": "doc", "title": "文書の一覧" }, "columns": ["文書", "中身"], "rows": [["設計書", "全 62 章・PDF 125 ページ"], ["機能仕様説明書", "93 スライド・全 70 機能"], ["構築手順書", "OS 要件・事前準備"], ["ソース逐次解説書", "第 1 巻・第 2 巻"]] },
+            { "text": "納品 ZIP を作業ツリーから集め直す", "lines": ["ワークフロー型基幹システム_v2.4_一式.zip", "+932 ファイル / 63.6MB", "!証憑の実ファイル・.csproj.user は入れない"], "style": "plain" },
+            { "text": "README にダウンロード先と SHA-256 の照合を書く", "lines": ["> Get-FileHash WorkflowKikan_Setup_v2.6.exe"], "style": "terminal", "stamp": "配布" }
+          ],
+          "ok": ["ZIP に appsettings.json・bin・obj が入っていない", "README の表と Releases の版がそろっている"],
+          "pit": ["推移的に入る Pkcs 9.0.x に脆弱性。10.0.13 を直接指定して上書きする"],
+          "ref": ["expense-accounting-system\\README.md", "expense-accounting-system\\docs\\設計書.pdf", "expense-accounting-system\\docs\\構築手順書.html"]
+        }
+      ]
+    }
+  ]
+}

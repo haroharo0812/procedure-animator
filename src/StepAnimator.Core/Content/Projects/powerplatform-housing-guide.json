@@ -1,0 +1,191 @@
+{
+  "id": "powerplatform-housing-guide",
+  "title": "住宅販売企業向け Power Platform 開発事例・構築手順 調査報告書",
+  "category": "構築手順書（サーバー・基盤・自動化）",
+  "kind": "mixed",
+  "summary": "住宅販売企業を例に Power Platform の開発事例・構築手順・ライセンスを HTML の本編（全13章）と別紙（全9章）にまとめ、中間 JSON を経由して Word・PDF に、数値は Excel のパラメータシートに仕上げた流れ",
+  "tech": ["HTML", "CSS", "Python", "JavaScript", "docx（npm）", "openpyxl", "PowerShell", "Word", "Excel"],
+  "chapters": [
+    {
+      "title": "目的と範囲を決める",
+      "steps": [
+        {
+          "title": "依頼事項を章に割り当てる",
+          "aim": "依頼された 6 つの事項が、本編と別紙のどの章で扱われるかを先に決める。",
+          "screen": { "type": "doc", "title": "構成メモ.md - メモ帳" },
+          "ops": [
+            { "text": "依頼事項と収録箇所を対応させる", "columns": ["依頼事項", "収録箇所"], "rows": [["Power Apps は SharePoint リスト方式", "本編 第4章"], ["Power Automate クラウド／デスクトップ", "本編 第5・6章"], ["Power Pages とセキュリティ", "本編 第7章"], ["Dynamics 365", "本編 第8章"], ["必要なライセンス", "各章末＋第9章"], ["他製品との連携", "別紙"]] },
+            { "text": "題材の企業を想定モデルとして置く", "lines": ["全国に支店・展示場を持つ住宅販売企業", "実在企業ではない（公開事例は出典付き）"], "style": "bullets", "mark": "提案書ではなく調査報告書" },
+            { "text": "文書番号を決める", "columns": ["文書番号", "文書"], "rows": [["PPHG-RPT-001", "本編"], ["PPHG-RPT-002", "別紙（他製品連携）"], ["PPHG-PRM-001", "パラメータシート"]], "stamp": "構成決定" }
+          ],
+          "ok": ["依頼事項 6 つすべてに収録箇所がある"],
+          "pit": ["他製品連携を本編に混ぜると、本編のライセンス整理がぼやける"],
+          "ref": ["powerplatform-housing-guide\\index.html（依頼事項との対応）", "powerplatform-housing-guide\\tools\\meta_main.json"]
+        },
+        {
+          "title": "確度と価格の扱いを決める",
+          "aim": "記述の確からしさを 3 区分で示し、価格は調査基準日の表示値にそろえる。",
+          "screen": { "type": "browser", "title": "https://www.microsoft.com/ja-jp/power-platform/pricing" },
+          "ops": [
+            { "text": "確度の 3 区分を決める", "columns": ["区分", "意味"], "rows": [["+確定", "一次情報で確認済み"], ["?推測", "一次情報からの合理的な帰結"], ["!未確認", "公開情報で裏取りできない"]] },
+            { "text": "価格の基準を決める", "lines": ["2026年9月17日時点の日本語版価格ページ", "税別・年間契約の月額換算"], "style": "bullets" },
+            { "text": "主な単価を控える", "columns": ["ライセンス", "月額"], "rows": [["Power Automate Premium", "¥2,248"], ["Power Apps Premium", "¥2,998"], ["Power Automate Process", "¥22,488"], ["Power Pages 認証済み", "¥29,985"]], "stamp": "基準日 9/17" }
+          ],
+          "ok": ["本文の価格がすべて同じ基準日の値になっている"],
+          "pit": ["ライセンスは改定が多い。購入前の確認が必須と免責に書く"],
+          "ref": ["powerplatform-housing-guide\\main.html（0 章・9 章）"]
+        }
+      ]
+    },
+    {
+      "title": "本編を HTML で書く",
+      "steps": [
+        {
+          "title": "SharePoint リスト方式の限界を書く",
+          "aim": "追加ライセンスが要らない利点と、件数が増えると誤った結果を返す限界を数値で示す。",
+          "screen": { "type": "browser", "title": "main.html - 4. Power Apps × SharePoint リスト方式" },
+          "ops": [
+            { "text": "SharePoint 側の上限を表にする", "columns": ["項目", "上限"], "rows": [["1 リストのアイテム数", "3,000万"], ["リストビューのしきい値", "!5,000"], ["一意のアクセス許可", "推奨 5,000"], ["添付ファイル", "250MB"]] },
+            { "text": "委任できない数式の挙動を書く", "note": { "title": "最も危険な壊れ方", "text": "先頭 500 件（最大 2,000 件）だけで処理し、エラーにならない", "tone": "red" } },
+            { "text": "関数ごとの委任可否を表にする", "columns": ["操作", "数値", "テキスト"], "rows": [["Filter / LookUp", "+はい", "+はい"], ["IsBlank", "—", "!いいえ"], ["Sort", "+はい", "+はい"]], "stamp": "確定" }
+          ],
+          "ok": ["5,000 件と 500 件の 2 つの壁が区別して書かれている"],
+          "pit": ["テストデータでは動き、本番で件数が増えて初めて結果がずれる"],
+          "ref": ["powerplatform-housing-guide\\main.html（4 章）"]
+        },
+        {
+          "title": "Power Pages のセキュリティを書く",
+          "aim": "社外の人が使うポータルの権限設計を、Dataverse のテーブルと Web ロールで具体化する。",
+          "screen": { "type": "browser", "title": "main.html - 7. Power Pages（顧客ポータル）とセキュリティ" },
+          "ops": [
+            { "text": "SharePoint 方式との違いを比べる", "columns": ["観点", "Power Pages"], "rows": [["利用者", "社外の個人・法人"], ["データ基盤", "Dataverse（必須）"], ["設定ミスの影響", "!インターネットに露出"]] },
+            { "text": "施主マイページのテーブルとアクセスを決める", "columns": ["テーブル", "アクセス"], "rows": [["取引先担当者", "自分のレコードのみ"], ["物件", "自分に紐づく物件のみ"], ["点検予定", "物件の子アクセス許可"]] },
+            { "text": "社内専用の情報は同じ環境に置かない", "note": { "title": "重要", "text": "契約・請求・原価は同一 Dataverse 環境に置かない", "tone": "red" }, "stamp": "権限設計" }
+          ],
+          "ok": ["テーブルごとにポータルからのアクセス範囲が書かれている"],
+          "pit": ["テーブルのアクセス許可を付け忘れると、公開範囲が意図より広がる"],
+          "ref": ["powerplatform-housing-guide\\main.html（7 章）"]
+        },
+        {
+          "title": "費用とロードマップをまとめる",
+          "aim": "やりたいことから必要なライセンスを引ける早見表と、段階導入の順番を示す。",
+          "screen": { "type": "browser", "title": "main.html - 9・10 章" },
+          "ops": [
+            { "text": "やりたいこと → ライセンスの早見表を作る", "columns": ["やりたいこと", "必要ライセンス"], "rows": [["SharePoint＋標準コネクタ", "+追加費用なし"], ["Dataverse を使う", "Power Apps Premium"], ["無人 RPA（自社 VM）", "Premium＋Process"], ["社外のログインサイト", "Power Pages 認証済み"]] },
+            { "text": "導入の段階を並べる", "boxes": [{ "title": "第0段階", "text": "土台整備", "tone": "gray" }, { "title": "第1段階", "text": "現場のデジタル化", "tone": "blue" }, { "title": "第2段階", "text": "基幹との接続", "tone": "green" }, { "title": "第3段階", "text": "社外接点", "tone": "orange" }, { "title": "第4段階", "text": "既製品の判断", "tone": "purple" }], "flow": true },
+            { "text": "未確認事項と出典を最後に置く", "lines": ["11. 未確認事項・注意事項", "12. 出典一覧"], "style": "plain", "stamp": "全13章" }
+          ],
+          "ok": ["0 章〜12 章の 13 章がそろっている"],
+          "pit": ["第0段階を飛ばすと既定環境にアプリが乱立し、後の移行が重くなる"],
+          "ref": ["powerplatform-housing-guide\\main.html（9 章・10 章）"]
+        }
+      ]
+    },
+    {
+      "title": "別紙と表紙ページを作る",
+      "steps": [
+        {
+          "title": "他製品連携の別紙を書く",
+          "aim": "kintone・Microsoft 365 Copilot・Agents Toolkit・Oracle Database との連携を、方式と制限から整理する。",
+          "screen": { "type": "browser", "title": "integration.html - 別紙" },
+          "ops": [
+            { "text": "外部とつながる 9 つの経路を整理する", "columns": ["#", "方式", "ライセンス"], "rows": [["1", "標準コネクタ", "+追加費用なし"], ["2", "プレミアムコネクタ", "Premium"], ["5", "オンプレミスゲートウェイ", "Premium"], ["9", "RPA", "Premium"]] },
+            { "text": "4 製品を同じ観点で比べる", "columns": ["観点", "kintone", "Oracle"], "rows": [["公式コネクタ", "あり（プレビュー）", "あり"], ["リアルタイム", "○ Webhook", "!× ポーリング"], ["追加インフラ", "不要", "ゲートウェイ必須"]] },
+            { "text": "共通の設計原則を書く", "lines": ["正データを 1 つに決める", "差分同期にする（kintone は 10,000 件/日/アプリ）", "並列度を既定の 20 のまま本番に出さない"], "style": "bullets", "stamp": "全9章" }
+          ],
+          "ok": ["未確認事項 14 件が別紙 第7章にまとまっている"],
+          "pit": ["kintone コネクタには参照アクションがない。REST API を併用する"],
+          "ref": ["powerplatform-housing-guide\\integration.html"]
+        },
+        {
+          "title": "入口の index.html と共通 CSS を作る",
+          "aim": "2 つの文書への入口と前提・依頼事項の対応を 1 ページで見せ、見た目を CSS で統一する。",
+          "screen": { "type": "editor", "title": "index.html" },
+          "ops": [
+            { "text": "色を変数で決める", "lines": [":root{", "  --accent:#12486b;", "  --ok:#186a3b;", "  --warn:#8a5a00;", "  --ng:#96271f;", "}"] },
+            { "text": "収録文書を 2 枚のカードで見せる", "screen": { "type": "browser", "title": "index.html" }, "boxes": [{ "title": "本編", "text": "開発事例と構築手順・全13章", "tone": "blue" }, { "title": "別紙", "text": "他製品との連携・全9章", "tone": "green" }] },
+            { "text": "本文の共通の見た目を外に出す", "files": ["index.html", "main.html", "integration.html", "assets/"], "stamp": "入口完成" }
+          ],
+          "ok": ["index.html から本編・別紙へ移動できる"],
+          "pit": ["確度の色（確定・推測・未確認）は Word 側の色とそろえる"],
+          "ref": ["powerplatform-housing-guide\\index.html", "powerplatform-housing-guide\\assets\\style.css"]
+        }
+      ]
+    },
+    {
+      "title": "Word と PDF に変換する",
+      "steps": [
+        {
+          "title": "HTML を中間 JSON に変換する",
+          "aim": "HTML の見出し・表・注記ボックス・手順を、Word 生成用のブロックの並びに変える。",
+          "screen": { "type": "terminal", "title": "ターミナル - powerplatform-housing-guide" },
+          "ops": [
+            { "text": "ブロックの種類を決める", "screen": { "type": "editor", "title": "tools\\html2json.py" }, "lines": ["h1/h2/h3   見出し（HTML の h2/h3/h4）", "table      表", "box        留意事項（div.box.note/warn）", "steps      手順（ol.steps）", "srclist    出典リスト（ul.src）"] },
+            { "text": "本編を変換する", "screen": { "type": "terminal", "title": "ターミナル - powerplatform-housing-guide" }, "lines": ["> python tools\\html2json.py main.html tools\\main.json", "main.html -> tools\\main.json", "  blocks: 240 {'h1': 13, 'table': 29, 'box': 29, …}"] },
+            { "text": "別紙を変換する", "lines": ["> python tools\\html2json.py integration.html tools\\integration.json", "  blocks: 150 {'h1': 9, 'table': 19, …}"], "stamp": "中間 JSON" }
+          ],
+          "ok": ["h1 が本編 13・別紙 9 で、章の数と合う"],
+          "pit": ["nav・header・script は読み飛ばす。目次が本文に紛れ込まないようにする"],
+          "ref": ["powerplatform-housing-guide\\tools\\html2json.py", "powerplatform-housing-guide\\tools\\main.json"]
+        },
+        {
+          "title": "中間 JSON から Word を作る",
+          "aim": "表紙・改訂履歴・目次・本文・奥付を、SIer 標準の調査報告書の体裁で出す。",
+          "screen": { "type": "editor", "title": "tools\\meta_main.json" },
+          "ops": [
+            { "text": "表紙と奥付の情報を別ファイルに書く", "lines": ["\"docNoLabel\": \"文書番号：PPHG-RPT-001　Ver.1.0\",", "\"coverRows\": [[\"作成日\", \"2026年9月20日\"],", "  [\"調査基準日\", \"2026年9月17日\"]],", "\"colophon\": [ … ]"] },
+            { "text": "注記ボックスの色と見出しを決める", "screen": { "type": "editor", "title": "tools\\json2docx.js" }, "columns": ["種類", "ラベル"], "rows": [["note", "参考"], ["warn", "留意事項"], ["ng", "重要"], ["ok", "参考"]] },
+            { "text": "Word を書き出す", "screen": { "type": "terminal", "title": "ターミナル - powerplatform-housing-guide" }, "lines": ["> node tools\\json2docx.js tools\\main.json tools\\meta_main.json PPHG-RPT-001_…_本編_v1.0.docx", "> node tools\\json2docx.js tools\\integration.json tools\\meta_integration.json PPHG-RPT-002_…_別紙_v1.0.docx"], "stamp": "docx 2 本" }
+          ],
+          "ok": ["表に「表 X-N」の番号が付き、ヘッダーに文書番号が出る"],
+          "pit": ["文書ごとに違う値は meta に寄せ、json2docx.js は体裁だけを持つ"],
+          "ref": ["powerplatform-housing-guide\\tools\\json2docx.js", "powerplatform-housing-guide\\tools\\meta_main.json", "powerplatform-housing-guide\\tools\\meta_integration.json"]
+        },
+        {
+          "title": "目次を更新して PDF を出す",
+          "aim": "Word を裏で動かして目次フィールドを確定させ、PDF を書き出して開けるかを検査する。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell" },
+          "ops": [
+            { "text": "目次を更新して PDF を作る", "lines": ["> pwsh -File tools\\finalize_docx.ps1 -File PPHG-RPT-001_…_本編_v1.0.docx -MakePdf"], "progress": "PDF 書き出し" },
+            { "text": "Word で開けるかを検査する", "lines": ["> pwsh -File tools\\word_check.ps1 PPHG-RPT-001_….docx PPHG-RPT-002_….docx", "OK   PPHG-RPT-001_…  pages=… tables=… fields=…", "OK   PPHG-RPT-002_…  pages=… tables=… fields=…"] },
+            { "text": "COM が落ちたときに備えて再試行を入れる", "note": { "title": "RPC エラー対策", "text": "直前の終了直後は Open が落ちる。各フェーズを最大 15 回試す", "tone": "orange" }, "stamp": "PDF 2 本" }
+          ],
+          "ok": ["2 つの docx が OK になり、同じ名前の PDF ができている"],
+          "pit": ["ファイル側の不備ではなく COM の起動直後の問題。待ってから再試行する"],
+          "ref": ["powerplatform-housing-guide\\tools\\finalize_docx.ps1", "powerplatform-housing-guide\\tools\\word_check.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "パラメータシートを作る",
+      "steps": [
+        {
+          "title": "数値をシート別の Excel にする",
+          "aim": "報告書に書いた価格・上限値・ライセンス条件を、シートごとに一覧にした Excel を生成する。",
+          "screen": { "type": "editor", "title": "tools\\build_xlsx.py" },
+          "ops": [
+            { "text": "シートを用途ごとに分ける", "files": ["00_表紙", "03_ライセンス価格", "05_上限値・制限値", "06_委任可否_SharePoint", "07_費用モデル", "08_PowerPagesセキュリティ", "09_連携_kintone", "10_連携_Oracle", "12_未確認事項", "13_出典一覧"] },
+            { "text": "入力欄の色を決める", "lines": ["C_INPUT = \"FFF7CC\"   # 入力セルの塗り", "F_INPUT = Font(name=FONT, size=9, color=\"0000FF\")"], "mark": "費用モデルの入力欄" },
+            { "text": "生成する", "screen": { "type": "terminal", "title": "ターミナル - powerplatform-housing-guide" }, "lines": ["> python tools\\build_xlsx.py PPHG-PRM-001_PowerPlatformパラメータシート_v1.0.xlsx"], "stamp": "xlsx 生成" }
+          ],
+          "ok": ["12_未確認事項に 24 件が並ぶ"],
+          "pit": ["openpyxl は数式の計算結果を持たない。このままでは数式セルが空に見える"],
+          "ref": ["powerplatform-housing-guide\\tools\\build_xlsx.py"]
+        },
+        {
+          "title": "Excel で再計算してまとめて仕上げる",
+          "aim": "数式を再計算して行の高さを整え、docx と xlsx の仕上げを 1 本のスクリプトで流す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell" },
+          "ops": [
+            { "text": "Excel で開いて再計算する", "screen": { "type": "editor", "title": "tools\\finalize_xlsx.ps1" }, "lines": ["$wb = $xl.Workbooks.Open($full)", "$xl.CalculateFullRebuild()", "# xlCellTypeFormulas = -4123 で検査"] },
+            { "text": "まとめて仕上げる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> pwsh -File tools\\finalize_all.ps1", "=== PPHG-RPT-001_…_本編_v1.0.docx", "=== PPHG-RPT-002_…_別紙_v1.0.docx", "=== xlsx"] },
+            { "text": "できた成果物を確かめる", "screen": { "type": "explorer", "title": "Desktop\\Calude\\powerplatform-housing-guide" }, "files": ["index.html", "main.html", "integration.html", "PPHG-PRM-001_…_v1.0.xlsx", "PPHG-RPT-001_…_本編_v1.0.docx", "PPHG-RPT-001_…_本編_v1.0.pdf", "PPHG-RPT-002_…_別紙_v1.0.docx", "PPHG-RPT-002_…_別紙_v1.0.pdf", "README.md"], "stamp": "完成" }
+          ],
+          "ok": ["数式セルにエラーがなく、値が入っている"],
+          "pit": ["HTML を直したら html2json から順に流し直す（Word だけ直さない）"],
+          "ref": ["powerplatform-housing-guide\\tools\\finalize_xlsx.ps1", "powerplatform-housing-guide\\tools\\finalize_all.ps1", "powerplatform-housing-guide\\README.md"]
+        }
+      ]
+    }
+  ]
+}

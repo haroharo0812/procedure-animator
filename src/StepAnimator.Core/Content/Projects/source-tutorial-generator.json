@@ -1,0 +1,244 @@
+{
+  "id": "source-tutorial-generator",
+  "title": "ソースコード解説手順書ジェネレーター",
+  "category": "ビューアー・開発支援ツール",
+  "kind": "dev",
+  "summary": "指定フォルダーのソースを読んで SQL Server に登録し、Roslyn を使わない自前の解析で作る順番を決めて、そのプログラムをゼロから作り直す手順書（VS の操作・逐条解説つき）を生成する WinForms アプリを作った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "SQL Server 2022 Express", "xUnit", "PowerShell"],
+  "chapters": [
+    {
+      "title": "目的と土台を決める",
+      "steps": [
+        {
+          "title": "手順書に入れるものを決める",
+          "aim": "ゼロベースの初心者がもう一度ゼロから作れるよう、環境準備から 1 ファイル 1 手順の解説まで入れる、と決める。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md" },
+          "ops": [
+            { "text": "手順書に含めるものを並べる", "heading": "■ 1. このシステムは何をするものか", "lines": ["環境準備（VS Community・ワークロード・SQL Server）", "ソリューション・プロジェクト作成", "NuGet／参照・フォルダー作成・DB 構築", "1 ファイル 1 手順（追加 → 全文 → 逐条解説 → 確認）", "ビルド・実行・用語集"] },
+            { "text": "IDE が作るファイルは「手で作らない」と明示する", "lines": [".sln / .csproj / *.Designer.cs / *.resx / obj・bin"], "style": "plain", "mark": "自動生成と明示" },
+            { "text": "進め方を 3 段階にする", "boxes": [ { "title": "① 取り込む", "tone": "blue" }, { "title": "④ 手順書を作る", "tone": "green" }, { "title": "⑥ ファイルにする", "tone": "orange" } ], "flow": true, "stamp": "目的決定" }
+          ],
+          "ok": ["手順書の 1 手順に入る 5 つの項目が決まっている"],
+          "pit": ["登録しただけでは手順書はできない。3 段階を画面で案内する必要がある"],
+          "ref": ["source-tutorial-generator\\docs\\設計書.md", "source-tutorial-generator\\README.md"]
+        },
+        {
+          "title": "ソリューションとデータベースを作る",
+          "aim": "画面は SQL を書かず Services だけを呼ぶ層構成にし、16 表のデータベースを冪等なスクリプトで作る。",
+          "screen": { "type": "stage", "title": "レイヤーと依存の向き" },
+          "ops": [
+            { "text": "依存の向きを決める", "boxes": [ { "title": "SourceTutor.App", "text": "画面（net10.0-windows）", "tone": "purple" }, { "title": "SourceTutor.Core", "text": "解析・生成・DB（net10.0）", "tone": "blue" }, { "title": "SQL Server 2022 Express", "text": "SourceTutorDb", "tone": "gray" } ], "flow": true },
+            { "text": "表を作る", "screen": { "type": "editor", "title": "db\\01_schema.sql" }, "lines": ["CREATE TABLE dbo.t_project", "CREATE TABLE dbo.t_source_file", "CREATE TABLE dbo.t_code_element", "CREATE TABLE dbo.t_file_dependency", "CREATE TABLE dbo.t_tutorial", "CREATE TABLE dbo.t_tutorial_step", "CREATE TABLE dbo.m_language_keyword"] },
+            { "text": "マスタの初期データを入れる", "screen": { "type": "editor", "title": "db\\02_seed_master.sql" }, "lines": ["m_setting・m_item_template・m_glossary", "m_definition_source（⑦ の取得元）"], "style": "bullets" },
+            { "text": "スクリプトで DB を作る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（source-tutorial-generator）" }, "lines": ["> powershell -ExecutionPolicy Bypass -File build\\setup-database.ps1"], "stamp": "16 表" }
+          ],
+          "ok": ["SourceTutorDb に 16 表ができる"],
+          "pit": ["checkpoint は T-SQL の予約語。列名は check_point にする", "sqlcmd には -f 65001 を付ける（BOM なし UTF-8）"],
+          "ref": ["source-tutorial-generator\\db\\01_schema.sql", "source-tutorial-generator\\db\\02_seed_master.sql", "source-tutorial-generator\\build\\setup-database.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "ソースを読んで解析する（Core）",
+      "steps": [
+        {
+          "title": "フォルダーを走査して読み込む",
+          "aim": "bin や obj を除いてファイルを集め、文字コードを自動判定して本文と SHA-256 を持つ。",
+          "screen": { "type": "editor", "title": "src\\SourceTutor.Core\\Analysis\\SourceScanner.cs" },
+          "ops": [
+            { "text": "走査して対象外のフォルダーを除く", "lines": ["bin / obj / node_modules / dist などは除外"], "style": "bullets" },
+            { "text": "文字コードを判定し、SHA-256 を取る", "lines": ["文字コード自動判定・SHA-256"], "style": "plain" },
+            { "text": "1 ファイルずつ解析器に渡す", "screen": { "type": "editor", "title": "src\\SourceTutor.Core\\Analysis\\SolutionAnalyzer.cs" }, "boxes": [ { "title": "CSharpParser", "tone": "blue" }, { "title": "SqlScriptParser", "tone": "gray" }, { "title": "ProjectFileParser", "tone": "gray" }, { "title": "FileClassifier", "tone": "green" }, { "title": "DependencyAnalyzer", "tone": "orange" } ] },
+            { "text": "1 トランザクションで全件を登録する", "lines": ["ProjectRepository.Save"], "style": "plain", "stamp": "取り込み" }
+          ],
+          "ok": ["一覧表示では本文（nvarchar(max)）を読まない"],
+          "pit": ["SET NOCOUNT ON の文では ExecuteNonQuery が -1 を返す。件数を見る DELETE に付けない"],
+          "ref": ["source-tutorial-generator\\src\\SourceTutor.Core\\Analysis\\SourceScanner.cs", "source-tutorial-generator\\src\\SourceTutor.Core\\Analysis\\SolutionAnalyzer.cs"]
+        },
+        {
+          "title": "Roslyn を使わずに C# の構造を取り出す",
+          "aim": "コメントと文字列を空白に置き換えてから波かっこと ; だけを見て、名前空間・型・メンバーを拾う。",
+          "screen": { "type": "editor", "title": "src\\SourceTutor.Core\\Analysis\\CSharpParser.cs" },
+          "ops": [
+            { "text": "コメント・文字列・プリプロセッサ行を空白にする", "screen": { "type": "editor", "title": "src\\SourceTutor.Core\\Analysis\\CodeMasker.cs" }, "lines": ["CodeMasker.MaskCSharp(text)", "// 文字列の中の { をブロック開始と誤認しない"] },
+            { "text": "{ の直前のヘッダーを分類する", "screen": { "type": "editor", "title": "src\\SourceTutor.Core\\Analysis\\CSharpParser.cs" }, "columns": ["ヘッダー", "分類"], "rows": [["namespace X", "名前空間"], ["class / record / struct …", "型宣言"], ["外側に ( がある", "メソッド"], ["それ以外", "プロパティ"]] },
+            { "text": "名前空間と型の直下でしか分類しない", "lines": ["メソッドの中の if・foreach は数えるだけ"], "style": "bullets" },
+            { "text": "補助の関数を用意する", "lines": ["FindTopLevelChar: 入れ子の外側の文字", "FindAssignmentIndex: == => <= != += を除く ="], "style": "bullets", "stamp": "自前の解析" }
+          ],
+          "ok": ["CSharpParserTests で誤検出しない"],
+          "pit": ["where T : class は型キーワード判定の前に切り落とす"],
+          "ref": ["source-tutorial-generator\\src\\SourceTutor.Core\\Analysis\\CSharpParser.cs", "source-tutorial-generator\\src\\SourceTutor.Core\\Analysis\\CodeMasker.cs"]
+        },
+        {
+          "title": "役割と層を決め、教える順番を作る",
+          "aim": "ファイルの言語・役割・層を判定し、層を優先したうえで依存先が先に来るように並べる。",
+          "screen": { "type": "editor", "title": "src\\SourceTutor.Core\\Analysis\\DependencyAnalyzer.cs" },
+          "ops": [
+            { "text": "層の順番を決める", "boxes": [ { "title": "ソリューション", "tone": "gray" }, { "title": "設定・DB", "tone": "gray" }, { "title": "モデル", "tone": "blue" }, { "title": "リポジトリ", "tone": "blue" }, { "title": "サービス", "tone": "green" }, { "title": "画面", "tone": "purple" }, { "title": "起動", "tone": "orange" }, { "title": "テスト", "tone": "red" } ], "flow": true },
+            { "text": "同じ層の中は依存先が先に来るようトポロジカルソートする", "lines": ["循環していたらログに残し、パス順に並べる"], "style": "bullets" },
+            { "text": "型名・partial の分割ファイルで層を判定する", "screen": { "type": "editor", "title": "src\\SourceTutor.Core\\Analysis\\FileClassifier.cs" }, "lines": ["補間文字列の誤認を防ぐ", "型名による層判定", "partial 分割ファイルを同じ層へ"], "style": "bullets", "stamp": "TeachOrder" }
+          ],
+          "ok": ["章の順番と手順番号がねじれない"],
+          "pit": ["全体で 1 回だけソートすると章と手順番号がねじれる。必ず層を優先する"],
+          "ref": ["source-tutorial-generator\\src\\SourceTutor.Core\\Analysis\\DependencyAnalyzer.cs", "source-tutorial-generator\\src\\SourceTutor.Core\\Analysis\\FileClassifier.cs", "source-tutorial-generator\\tests\\SourceTutor.Tests\\ChapterAssignmentTests.cs"]
+        },
+        {
+          "title": "JavaScript と Razor も読めるようにする",
+          "aim": "React・Vue・Node.js と ASP.NET Core（.cshtml）も、同じく「マスクしてから行と波かっこを見る」方針で読む。",
+          "screen": { "type": "editor", "title": "src\\SourceTutor.Core\\Analysis\\JavaScriptParser.cs" },
+          "ops": [
+            { "text": "JavaScript 固有の 4 つの事情に対応する", "lines": ["テンプレートリテラルの ${ } の中だけが式", "正規表現リテラルと割り算を見分ける", "引数の分割代入の { } を本文と取り違えない", "複数行の宣言は最大 8 行までつなぐ"], "style": "bullets" },
+            { "text": ".vue は script の中だけを解析する", "files": ["JsCodeMasker.cs", "PackageJsonParser.cs"] },
+            { "text": "Razor からディレクティブ・セクション・タグヘルパーを拾う", "screen": { "type": "editor", "title": "src\\SourceTutor.Core\\Analysis\\RazorParser.cs" }, "lines": ["@page / @model / @inject / @using", "@section Scripts { … }", "asp- で始まる属性・<partial>"] },
+            { "text": "launchSettings.json からポートを読み、ページの URL を出す", "files": ["LaunchSettingsParser.cs"], "stamp": "3 系統" }
+          ],
+          "ok": [".cshtml の直後に .cshtml.cs が 2 枚 1 組で並ぶ"],
+          "pit": ["バッククォートの閉じを開始と取り違えると、後ろが全部文字列として消える", "@* … *@ の中の @page は指示ではない。先にマスクする"],
+          "ref": ["source-tutorial-generator\\src\\SourceTutor.Core\\Analysis\\JavaScriptParser.cs", "source-tutorial-generator\\src\\SourceTutor.Core\\Analysis\\RazorParser.cs", "source-tutorial-generator\\src\\SourceTutor.Core\\Analysis\\LaunchSettingsParser.cs"]
+        }
+      ]
+    },
+    {
+      "title": "手順書を組み立てて書き出す",
+      "steps": [
+        {
+          "title": "章立てと手順を組み立てる",
+          "aim": "保存した本文から解析をやり直し、VS の操作文・項目テンプレート・日本語の解説文を組み合わせて手順にする。",
+          "screen": { "type": "editor", "title": "src\\SourceTutor.Core\\Generation\\TutorialBuilder.cs" },
+          "ops": [
+            { "text": "保存した本文から解析をやり直す", "lines": ["RegistrationService.RebuildFromDatabase"], "style": "plain" },
+            { "text": "3 つの部品で手順を組み立てる", "boxes": [ { "title": "VisualStudioGuide", "text": "VS の操作文", "tone": "purple" }, { "title": "ItemTemplateResolver", "text": "どのテンプレートで追加", "tone": "gray" }, { "title": "CodeExplainer", "text": "日本語の解説", "tone": "blue" } ] },
+            { "text": "技術ごとの章を分けて持つ", "files": ["TutorialBuilder.AspNet.cs", "TutorialBuilder.JavaScript.cs", "AspNetGuide.cs", "NodeGuide.cs"] },
+            { "text": "前方参照が残るときは確認欄に書く", "lines": ["この時点ではこの型がまだ無いのでエラーになる"], "style": "plain", "stamp": "生成" }
+          ],
+          "ok": ["JavaScript は npm create vite → npm install → npm run dev の手順になる"],
+          "pit": ["ソースで使っている文法だけを用語集に載せる（全部載せると読まれない）"],
+          "ref": ["source-tutorial-generator\\src\\SourceTutor.Core\\Generation\\TutorialBuilder.cs", "source-tutorial-generator\\src\\SourceTutor.Core\\Generation\\VisualStudioGuide.cs", "source-tutorial-generator\\src\\SourceTutor.Core\\Generation\\CodeExplainer.cs"]
+        },
+        {
+          "title": "Markdown・HTML・テキストで書き出す",
+          "aim": "同じ手順書を 3 形式で書き出し、HTML は目次・検索・進捗チェック付きの 1 枚完結にする。",
+          "screen": { "type": "editor", "title": "src\\SourceTutor.Core\\Export\\HtmlExporter.cs" },
+          "ops": [
+            { "text": "書き出しを 3 つ用意する", "files": ["MarkdownExporter.cs", "HtmlExporter.cs", "TextExporter.cs"] },
+            { "text": "HTML に目次・検索・進捗チェックを付ける", "lines": ["1 枚完結（外部ファイルなし）"], "style": "plain" },
+            { "text": "⑥ で書き出す", "screen": { "type": "viewer", "title": "⑥ 書き出し" }, "checks": ["Markdown", "HTML", "テキスト"], "button": "書き出す", "stamp": "3 形式" }
+          ],
+          "ok": ["ExporterTests で 3 形式の体裁がそろう"],
+          "pit": ["手順書が無いときは帯の文言を「④ で生成してください」に変える"],
+          "ref": ["source-tutorial-generator\\src\\SourceTutor.Core\\Export\\HtmlExporter.cs", "source-tutorial-generator\\src\\SourceTutor.App\\Views\\ExportView.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "7 つのタブと「次にやること」の帯を作る",
+          "aim": "タブごとに一番下へ同じ帯を置き、次の段階へ進むボタンで迷わず ① → ④ → ⑥ と進めるようにする。",
+          "screen": { "type": "viewer", "title": "ソースコード解説手順書ジェネレーター" },
+          "ops": [
+            { "text": "タブを並べる", "boxes": [ { "title": "① ソース登録", "tone": "blue" }, { "title": "② ソース閲覧", "tone": "gray" }, { "title": "③ 解析結果", "tone": "gray" }, { "title": "④ 手順書を作る", "tone": "green" }, { "title": "⑤ 手順書を読む", "tone": "green" }, { "title": "⑥ 書き出し", "tone": "orange" }, { "title": "⑦ 定義の更新", "tone": "purple" } ] },
+            { "text": "① でフォルダーを読み込んで登録する", "screen": { "type": "viewer", "title": "① ソース登録" }, "button": "読み込んで解析" },
+            { "text": "内容を確かめてデータベースへ登録する", "button": "データベースへ登録", "click": "クリック" },
+            { "text": "一番下の帯から ④ へ進む", "lines": ["次にやること"], "style": "plain", "button": "選んだプロジェクトの手順書を作る（④へ）" },
+            { "text": "タブの移動は AppState を通す", "screen": { "type": "editor", "title": "src\\SourceTutor.App\\UiTheme.cs" }, "lines": ["UiTheme.NextStepBar", "AppState.RequestTab(AppTab) → MainForm.ShowTab", "ViewBase.OnNavigatedTo でフォーカスを移す"], "stamp": "迷わない導線" }
+          ],
+          "ok": ["登録の完了メッセージが「④ へ進みますか？」の はい／いいえ になっている"],
+          "pit": ["同じタブを選んでも SelectedIndexChanged は起きない。明示的に読み直す"],
+          "ref": ["source-tutorial-generator\\src\\SourceTutor.App\\Forms\\MainForm.cs", "source-tutorial-generator\\src\\SourceTutor.App\\UiTheme.cs", "source-tutorial-generator\\src\\SourceTutor.App\\Views\\RegisterView.cs"]
+        },
+        {
+          "title": "一括登録の画面を作る",
+          "aim": "親フォルダーの下からプロジェクトを探し、1 件ずつ独立したトランザクションで続けて登録する。",
+          "screen": { "type": "dialog", "title": "一括登録" },
+          "ops": [
+            { "text": "候補を判定する（子を先に見る）", "lines": ["直下に .sln か .csproj → 1 プロジェクト", "無ければ子フォルダーを先に調べる", "子から見つからなければ「ソースのみ」"], "style": "bullets" },
+            { "text": "親フォルダーと深さを入れる", "fields": [ { "label": "親フォルダー", "value": "C:\\Users\\…\\Desktop\\Calude" }, { "label": "探索の深さ", "value": "1" } ], "checks": ["登録済みのフォルダーは飛ばす"] },
+            { "text": "進み具合を表示しながら登録する", "button": "選択したものを一括登録", "progress": "[3/12] 登録中" },
+            { "text": "--bulk で一括登録の画面だけを開く", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> SourceTutor.App.exe --bulk"], "stamp": "一括登録" }
+          ],
+          "ok": ["1 件失敗しても止まらず、理由が結果に残る"],
+          "pit": ["子を先に見ないと、clientA のような親を 1 プロジェクトとして登録してしまう"],
+          "ref": ["source-tutorial-generator\\src\\SourceTutor.Core\\Services\\BulkRegistrationService.cs", "source-tutorial-generator\\src\\SourceTutor.App\\Forms\\BulkRegisterForm.cs"]
+        },
+        {
+          "title": "登録データを消して初期状態に戻す",
+          "aim": "試した登録をまとめて消し、マスタは残して setup-database.ps1 の直後と同じ状態に戻せるようにする。",
+          "screen": { "type": "dialog", "title": "すべて消して初期状態に戻す" },
+          "ops": [
+            { "text": "いまの件数と、消えるもの・残るものを出す", "columns": ["対象", "扱い"], "rows": [["t_project・t_tutorial・t_scan_log", "!消す"], ["設定・テンプレート・用語集", "+残す"], ["⑦ で取り込んだ定義", "?選べる"]] },
+            { "text": "チェックを入れるまで実行ボタンを押せなくする", "checks": ["元に戻せないことを理解しました", "-⑦ の定義も消す"], "button": "すべて消して初期状態に戻す" },
+            { "text": "1 トランザクションで消して採番を戻す", "screen": { "type": "editor", "title": "src\\SourceTutor.Core\\Services\\MaintenanceService.cs" }, "lines": ["DBCC CHECKIDENT (…, RESEED, 0)"], "style": "code", "stamp": "初期状態" }
+          ],
+          "ok": ["消したあと採番が 1 から始まる"],
+          "pit": ["子表は ON DELETE CASCADE で一緒に消える。親だけ消せば足りる"],
+          "ref": ["source-tutorial-generator\\src\\SourceTutor.Core\\Services\\MaintenanceService.cs", "source-tutorial-generator\\src\\SourceTutor.App\\Forms\\ResetDatabaseForm.cs"]
+        }
+      ]
+    },
+    {
+      "title": "言語の定義を公式から取り込む（⑦）",
+      "steps": [
+        {
+          "title": "公式の原典からキーワードと機能を取り込む",
+          "aim": "HTML ではなく元の Markdown / JSON を読み、C#・JavaScript・ASP.NET Core などの語と機能を、差分を見てから反映する。",
+          "screen": { "type": "editor", "title": "src\\SourceTutor.Core\\Definitions\\DefinitionDownloader.cs" },
+          "ops": [
+            { "text": "取得元を技術ごとに決める", "columns": ["技術", "取得元"], "rows": [["C#", "dotnet/docs・dotnet/csharplang"], ["JavaScript", "mdn/content・tc39/proposals"], ["Node.js", "nodejs/node・nodejs/Release"], ["React / Vue", "reactjs/react.dev・vuejs/docs"], ["ASP.NET Core", "dotnet/AspNetCore.Docs"]] },
+            { "text": "技術ごとに解析器を当てる", "files": ["MicrosoftDocsParser.cs", "JsDocsParser.cs", "AspNetDocsParser.cs"] },
+            { "text": "取得 → 差分の提示 と 反映 を分ける", "screen": { "type": "viewer", "title": "⑦ 定義の更新" }, "button": "公式から取得して差分を確認", "lines": ["語 587 件 / 機能 286 件"], "style": "plain" },
+            { "text": "差分を確かめてから反映する", "button": "差分を反映する", "stamp": "定義を更新" }
+          ],
+          "ok": ["前回と同じ本文なら「変更なし」と出る（SHA-256）"],
+          "pit": ["解析結果が 0 件なら失敗として扱う（記事の構成が変わった可能性）", "取得に失敗した取得元の定義は触らない"],
+          "ref": ["source-tutorial-generator\\src\\SourceTutor.Core\\Definitions\\DefinitionDownloader.cs", "source-tutorial-generator\\src\\SourceTutor.Core\\Services\\LanguageDefinitionService.cs", "source-tutorial-generator\\src\\SourceTutor.App\\Views\\DefinitionView.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "テストを流す",
+          "aim": "マスク・解析・分類・順番・生成・書き出し・DB・一括登録・定義の取り込みを 489 件で確かめ、自分自身も通しで処理する。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（source-tutorial-generator）" },
+          "ops": [
+            { "text": "テストを流す（DB は SourceTutorDb_Test を自動作成）", "lines": ["> dotnet test"], "progress": "テスト 489 件" },
+            { "text": "主なテストを確かめる", "columns": ["テスト", "確かめること"], "rows": [["CodeMaskerTests", "コメント・文字列のマスク"], ["CSharpParserTests", "型・メンバー・行番号"], ["DependencyAnalyzerTests", "教える順番"], ["BulkCandidateTests", "親をまとめない"], ["SelfScanTests", "自分自身を通しで処理"]] },
+            { "text": "合格を確かめる", "lines": ["+成功! -失敗: 0、合格: 489"], "stamp": "テスト合格" }
+          ],
+          "ok": ["本番の SourceTutorDb に触れずに終わる"],
+          "pit": ["通信が要るテストは差し替えて、ネットワークなしで流す"],
+          "ref": ["source-tutorial-generator\\tests\\SourceTutor.Tests\\CodeMaskerTests.cs", "source-tutorial-generator\\tests\\SourceTutor.Tests\\ChapterAssignmentTests.cs", "source-tutorial-generator\\tests\\SourceTutor.Tests\\DatabaseFixture.cs"]
+        },
+        {
+          "title": "実物のサンプルを生成して確かめる",
+          "aim": "このアプリ自身・React・Vue・ASP.NET Core の 4 種で手順書を作り、samples に 3 形式ずつ残す。",
+          "screen": { "type": "explorer", "title": "source-tutorial-generator\\samples" },
+          "ops": [
+            { "text": "4 種のソースで手順書を作る", "columns": ["元にしたソース", "章 / 手順"], "rows": [["このアプリ自身（C#）", "20 / 144"], ["React + Vite", "14 / 130"], ["Vue 3 + Vite", "14 / 44"], ["ASP.NET Core（Razor Pages）", "13 / 335"]] },
+            { "text": "3 形式で書き出す", "files": ["サンプル_SourceTutorialGenerator.html", "サンプル_ReactBrowserApp.md", "サンプル_VueBrowserApp.txt", "サンプル_AspNetCoreWebApp.html"] },
+            { "text": "Vue の手順書どおりに動くかを確かめる", "screen": { "type": "terminal", "title": "ターミナル - vue-task-sample" }, "lines": ["> npm install", "> npm run dev"], "stamp": "サンプル 4 種" }
+          ],
+          "ok": ["Vue の元ソースがブラウザーで動く"],
+          "pit": ["章の振り分けを直したら、サンプルも作り直して README の数値を合わせる"],
+          "ref": ["source-tutorial-generator\\samples\\サンプル_SourceTutorialGenerator.md", "source-tutorial-generator\\samples\\サンプル_AspNetCoreWebApp.md", "source-tutorial-generator\\docs\\利用手順書.md"]
+        },
+        {
+          "title": "画面を撮影し、ショートカットを作る",
+          "aim": "全タブを撮影して動作を確かめ、デスクトップのショートカットから起動できるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（source-tutorial-generator）" },
+          "ops": [
+            { "text": "全画面を撮影する", "lines": ["> powershell -ExecutionPolicy Bypass -File build\\capture-screens.ps1"] },
+            { "text": "撮った画面を確かめる", "screen": { "type": "explorer", "title": "build\\screenshots" }, "files": ["01_① ソース登録.png", "04_④ 手順書を作る.png", "05_⑤ 手順書を読む.png", "08_一括登録.png", "11_⑦ 定義の更新（差分あり）.png", "13_登録データの全消去（確認画面）.png"] },
+            { "text": "ショートカットを作る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> powershell -ExecutionPolicy Bypass -File build\\create-shortcut.ps1"], "stamp": "配布" }
+          ],
+          "ok": ["ショートカットにアプリのアイコン（AppIcon.ico）が出る"],
+          "pit": ["DB が無い PC では先に setup-database.ps1 を流す"],
+          "ref": ["source-tutorial-generator\\build\\capture-screens.ps1", "source-tutorial-generator\\build\\create-shortcut.ps1", "source-tutorial-generator\\src\\SourceTutor.App\\AppIcon.ico"]
+        }
+      ]
+    }
+  ]
+}

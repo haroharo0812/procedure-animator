@@ -1,0 +1,270 @@
+{
+  "id": "nocode-studio",
+  "title": "ノーコード開発スタジオ（nocode-studio）",
+  "category": "ビューアー・開発支援ツール",
+  "kind": "dev",
+  "summary": "画面・DB 設計・レポート・BI・通知をドラッグ＆ドロップで作り、差分 SQL で SQL Server に反映して実行まで行う業務アプリ開発ツールを、C# / .NET 10 の WinForms で作り、テスト・画面の自動確認・機能説明書・依存の脆弱性対応まで行った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "SQL Server 2022 Express", "Microsoft.Data.SqlClient", "xUnit"],
+  "chapters": [
+    {
+      "title": "要件と構成を決める",
+      "steps": [
+        {
+          "title": "作れるものを 6 つに決める",
+          "aim": "DB 設計・データ・画面・レポート・BI・通知を、コードを書かずにドラッグ＆ドロップで作れるようにすると決める。",
+          "screen": { "type": "doc", "title": "README.md - メモ帳" },
+          "ops": [
+            { "text": "機能を並べる", "heading": "■ できること", "columns": ["機能", "内容"], "rows": [["DB設計", "ER 図・型 11 種・差分 SQL"], ["データ", "表で編集・CSV 取込/書出"], ["画面", "ドロップで入力欄・ボタン 9 種"], ["レポート", "7 バンド・小計・PDF"], ["BI", "KPI・グラフ 4 種・集計表"], ["通知", "センター・メール・Teams/Slack"]] },
+            { "text": "動かす環境を決める", "boxes": [{ "title": "Windows 11", "tone": "gray" }, { "title": ".NET 10 SDK", "tone": "blue" }, { "title": "SQL Server 2022 Express", "text": ".\\SQLEXPRESS", "tone": "green" }] },
+            { "text": "設計と実行を分ける", "boxes": [{ "title": "スタジオ", "text": "設計画面", "tone": "purple" }, { "title": "実行画面", "text": "作ったアプリを使う", "tone": "orange" }], "flow": true, "stamp": "要件決定" }
+          ],
+          "ok": ["6 つの機能ごとに作るものと保存先が決まっている"],
+          "pit": ["設計（メタデータ）と業務データの置き場所を最初に分けておく"],
+          "ref": ["nocode-studio\\README.md"]
+        },
+        {
+          "title": "ソリューションを作る",
+          "aim": "定義の保存・DDL・データ・レポート・BI・通知を持つ Core と、スタジオと実行画面の App、xUnit の Tests に分ける。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（nocode-studio）" },
+          "ops": [
+            { "text": "ソリューションとプロジェクトを作る", "lines": ["> dotnet new sln -n NoCodeStudio --format slnx", "> dotnet new classlib -o src\\NoCodeStudio.Core", "> dotnet new winforms -o src\\NoCodeStudio.App", "> dotnet new xunit -o tests\\NoCodeStudio.Tests"] },
+            { "text": "SQL Server の接続部品を入れる", "lines": ["> dotnet add src\\NoCodeStudio.Core package Microsoft.Data.SqlClient", "+PackageReference 'Microsoft.Data.SqlClient' 7.0.2"] },
+            { "text": "Core をフォルダーで分ける", "screen": { "type": "explorer", "title": "src\\NoCodeStudio.Core" }, "files": ["Model/", "Data/", "Schema/", "Query/", "Reporting/", "Bi/", "Notify/"], "stamp": "3 プロジェクト" }
+          ],
+          "ok": ["NoCodeStudio.slnx に Core・App・Tests が入っている"],
+          "pit": ["Core も Windows 専用（net10.0-windows）。DPAPI で設定を暗号化するため"],
+          "ref": ["nocode-studio\\NoCodeStudio.slnx", "nocode-studio\\src\\NoCodeStudio.Core\\NoCodeStudio.Core.csproj"]
+        }
+      ]
+    },
+    {
+      "title": "定義の置き場所を作る",
+      "steps": [
+        {
+          "title": "meta スキーマを作る",
+          "aim": "作ったアプリの定義（テーブル・項目・画面などの設計）を、SQL Server の meta スキーマに保存する。",
+          "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\Data\\Schema.sql" },
+          "ops": [
+            { "text": "定義を入れるテーブルを作る", "lines": ["IF OBJECT_ID('meta.Apps') IS NULL", "CREATE TABLE meta.Apps (", "CREATE TABLE meta.Tables (", "CREATE TABLE meta.Columns (", "CREATE TABLE meta.Designs (", "  CONSTRAINT UQ_meta_Designs", "    UNIQUE (AppId, Kind, Name)", "CREATE TABLE meta.DdlHistory (", "CREATE TABLE meta.Settings (", "CREATE TABLE meta.Notifications ("], "style": "code" },
+            { "text": "Schema.sql を埋め込みリソースにする", "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\NoCodeStudio.Core.csproj" }, "lines": ["<EmbeddedResource Include=\"Data\\Schema.sql\" />"], "style": "code" },
+            { "text": "接続先を appsettings.json に持つ", "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\Data\\AppSettings.cs" }, "lines": ["Server=.\\SQLEXPRESS;Database=NoCodeStudioDb;", "Integrated Security=True;", "TrustServerCertificate=True;Encrypt=False;"], "style": "code", "mark": "無ければ既定値で作る", "stamp": "meta 7 表" }
+          ],
+          "ok": ["初回起動で DB NoCodeStudioDb と meta の表ができる"],
+          "pit": ["アプリを消すと ON DELETE CASCADE で定義もまとめて消える"],
+          "ref": ["nocode-studio\\src\\NoCodeStudio.Core\\Data\\Schema.sql", "nocode-studio\\src\\NoCodeStudio.Core\\Data\\DbInitializer.cs", "nocode-studio\\src\\NoCodeStudio.Core\\Data\\AppSettings.cs"]
+        },
+        {
+          "title": "設計のモデルを決める",
+          "aim": "項目の型・画面の部品・ボタンの動作・レポートのバンドを列挙型にし、日本語の名前で PropertyGrid に出す。",
+          "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\Model\\Enums.cs" },
+          "ops": [
+            { "text": "項目の型を 11 種にする", "files": ["テキスト", "長文", "整数", "小数", "金額", "日付", "日時", "はい/いいえ", "選択肢", "参照", "計算式"] },
+            { "text": "ボタンの動作を 9 種にする", "boxes": [{ "title": "保存・新規・削除", "tone": "blue" }, { "title": "前・次のレコード", "tone": "gray" }, { "title": "画面などを開く", "text": "画面・レポート・ダッシュボード", "tone": "green" }, { "title": "閉じる", "tone": "gray" }] },
+            { "text": "レポートのバンドを 7 つにする", "columns": ["バンド"], "rows": [["レポートヘッダー"], ["ページヘッダー"], ["グループヘッダー"], ["明細"], ["グループフッター"], ["レポートフッター"], ["ページフッター"]] },
+            { "text": "列挙値を日本語で出す", "lines": ["[Description(\"参照(リレーション)\")] Lookup,", "[Description(\"計算式\")] Formula,", "/// enum を [Description] の日本語で PropertyGrid に出す"], "style": "code", "stamp": "モデル" }
+          ],
+          "ok": ["PropertyGrid のドロップダウンが日本語で並ぶ"],
+          "pit": ["物理型との対応は Schema.SqlTypes 1 か所にまとめる"],
+          "ref": ["nocode-studio\\src\\NoCodeStudio.Core\\Model\\Enums.cs", "nocode-studio\\src\\NoCodeStudio.Core\\Model\\AppModel.cs", "nocode-studio\\src\\NoCodeStudio.Core\\Model\\Designs.cs"]
+        }
+      ]
+    },
+    {
+      "title": "DB 設計を安全に反映する",
+      "steps": [
+        {
+          "title": "差分 SQL を組み立てる",
+          "aim": "テーブル定義と DB の物理状態を比べ、追いつかせる DDL を正しい順番で作り、確認してから反映する。",
+          "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\Schema\\DdlPlanner.cs" },
+          "ops": [
+            { "text": "DDL の順番を決める", "boxes": [{ "title": "不要な FK 削除", "tone": "red" }, { "title": "表の改名・作成", "tone": "blue" }, { "title": "列の変更", "text": "削除・改名・変更・追加", "tone": "blue" }, { "title": "表の削除", "tone": "orange" }, { "title": "FK 追加", "tone": "green" }], "flow": true },
+            { "text": "計算列は外して最後に付け直す", "lines": ["/// 計算列は依存関係で ALTER できないため、", "/// 変更のある表では一度外して最後に付け直す。"], "style": "code" },
+            { "text": "差分 SQL を見てから反映する", "screen": { "type": "dialog", "title": "DB への反映内容" }, "lines": ["ALTER TABLE … ADD …", "!⚠ 赤い行はデータが消える・変わる可能性"], "style": "code", "button": "DBに反映して保存" },
+            { "text": "失敗したら全部取り消す", "note": { "title": "トランザクション", "text": "失敗時は全取り消し。改名はデータを保持する", "tone": "green" }, "stamp": "差分反映" }
+          ],
+          "ok": ["列を改名してもデータが残る（結合テストで確かめる）"],
+          "pit": ["改名を「削除＋追加」として扱うとデータが消える"],
+          "ref": ["nocode-studio\\src\\NoCodeStudio.Core\\Schema\\DdlPlanner.cs", "nocode-studio\\src\\NoCodeStudio.Core\\Schema\\SqlNames.cs"]
+        },
+        {
+          "title": "計算式と改名の後始末を作る",
+          "aim": "計算式型を安全な計算列の式に変換し、列を改名したら画面・レポート・ダッシュボードの中の参照も書き換える。",
+          "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\Schema\\FormulaTranslator.cs" },
+          "ops": [
+            { "text": "許可したものだけを通して変換する", "lines": ["/// [数量] * [単価] などを計算列の式に変換する。", "/// 列参照・数値・文字列・演算子・許可した関数", "/// だけを通し、それ以外はエラーにする。"], "style": "code", "mark": "SQL インジェクション対策" },
+            { "text": "式の例を試す", "fields": [{ "label": "計算式", "value": "[数量] * [単価]" }] },
+            { "text": "改名したら項目パスを書き換える", "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\Data\\RenameRefs.cs" }, "lines": ["/// 列の物理名を変えたとき、画面・レポート・", "/// ダッシュボードの中の項目パスを書き換える。"], "style": "code", "stamp": "参照も追従" }
+          ],
+          "ok": ["許可していない関数を書くとエラー文が返る"],
+          "pit": ["式を文字列のまま SQL に入れない。必ず変換を通す"],
+          "ref": ["nocode-studio\\src\\NoCodeStudio.Core\\Schema\\FormulaTranslator.cs", "nocode-studio\\src\\NoCodeStudio.Core\\Data\\RenameRefs.cs"]
+        }
+      ]
+    },
+    {
+      "title": "データを読み書きする",
+      "steps": [
+        {
+          "title": "保存の検査と CSV 取り込みを作る",
+          "aim": "1 件ごとの保存で必須・型・選択肢・参照先を検査し、CSV は 1 件でもエラーなら何も入れずに行番号つきで返す。",
+          "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\Data\\DataService.cs" },
+          "ops": [
+            { "text": "保存の前に検査する", "lines": ["/// id が null なら追加、あれば更新。", "/// 必須・型・選択肢・参照先の存在を検査し、", "/// 問題があれば ValidationException。"], "style": "code" },
+            { "text": "CSV は全件そろってから入れる", "lines": ["/// 1 行目は見出し(物理名か表示名)。", "/// 参照列は ID か参照先の表示文字のどちらでもよい。", "/// 1 件でもエラーがあれば何も入れない。"], "style": "code", "mark": "UTF-8 / Shift_JIS 自動判別" },
+            { "text": "データ画面で表を直接編集する", "screen": { "type": "viewer", "title": "ノーコード開発スタジオ - データ" }, "columns": ["顧客", "地域", "ランク"], "rows": [["…", "…", "…"]], "button": "CSV 取り込み" },
+            { "text": "保存を通知へ知らせる", "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\Data\\DataService.cs" }, "lines": ["/// 見張り側の失敗は保存を止めない。", "/// CSV 取込・アプリの読み込みでは呼ばない。"], "style": "code", "stamp": "データ" }
+          ],
+          "ok": ["CSV にエラーが 1 行あると 0 件のまま行番号が出る"],
+          "pit": ["CSV 取り込みで通知を鳴らすと大量に届く。取り込みでは呼ばない"],
+          "ref": ["nocode-studio\\src\\NoCodeStudio.Core\\Data\\DataService.cs", "nocode-studio\\src\\NoCodeStudio.Core\\Data\\Csv.cs", "nocode-studio\\src\\NoCodeStudio.App\\Runtime\\DataBrowserView.cs"]
+        }
+      ]
+    },
+    {
+      "title": "設計画面を作る",
+      "steps": [
+        {
+          "title": "共通のキャンバスとツールボックスを作る",
+          "aim": "画面・レポート・ダッシュボード・DB 設計で、部品を置いて動かす操作を 1 つのキャンバスで共通にする。",
+          "screen": { "type": "editor", "title": "src\\NoCodeStudio.App\\Controls\\DesignCanvas.cs" },
+          "ops": [
+            { "text": "キャンバスでできる操作を決める", "lines": ["/// クリック選択 / Ctrl+クリックで追加選択 /", "/// 範囲選択 / ドラッグ移動 / 8 方向ハンドル /", "/// 矢印キーで微調整(Shift で 1px) / Delete /", "/// ツールボックスや項目一覧からのドロップ。"], "style": "code" },
+            { "text": "部品は持たず委譲で受け取る", "screen": { "type": "explorer", "title": "src\\NoCodeStudio.App" }, "files": ["Controls/DesignCanvas.cs", "Controls/Toolbox.cs", "Designers/DesignerBase.cs"] },
+            { "text": "スタジオの左に設計の木を置く", "screen": { "type": "viewer", "title": "ノーコード開発スタジオ" }, "lines": ["🗄  DB設計(テーブル・項目)", "📋  データ", "画面 / レポート / ダッシュボード / 通知", "  ＋ 新規作成…"], "style": "tree", "stamp": "共通キャンバス" }
+          ],
+          "ok": ["4 つの設計画面で同じ操作が使える"],
+          "pit": ["移動の直前に記録しないと「元に戻す」ができない"],
+          "ref": ["nocode-studio\\src\\NoCodeStudio.App\\Controls\\DesignCanvas.cs", "nocode-studio\\src\\NoCodeStudio.App\\MainForm.cs"]
+        },
+        {
+          "title": "DB 設計と画面設計を作る",
+          "aim": "ER 図にテーブルを置いて型をドロップし、画面設計では項目をドロップするとラベルと入力欄ができるようにする。",
+          "screen": { "type": "viewer", "title": "ノーコード開発スタジオ - DB設計" },
+          "ops": [
+            { "text": "ER 図にテーブルを置き、型をドロップする", "boxes": [{ "title": "顧客", "text": "Customer", "tone": "blue" }, { "title": "受注", "text": "SalesOrder", "tone": "blue" }, { "title": "受注明細", "text": "OrderLine", "tone": "blue" }, { "title": "商品", "text": "Product", "tone": "blue" }], "flow": true },
+            { "text": "画面設計で項目をドロップする", "screen": { "type": "viewer", "title": "ノーコード開発スタジオ - 画面設計" }, "fields": [{ "label": "受注番号", "value": "" }, { "label": "顧客", "value": "" }] },
+            { "text": "明細一覧（子テーブル）とボタンを置く", "boxes": [{ "title": "明細一覧(子テーブル)", "tone": "green" }, { "title": "保存", "tone": "blue" }, { "title": "閉じる", "tone": "gray" }], "stamp": "画面" }
+          ],
+          "ok": ["項目を 1 つドロップするとラベルと入力欄が対で並ぶ"],
+          "pit": ["参照型はドロップダウンになる。参照先の表示項目を決めておく"],
+          "ref": ["nocode-studio\\src\\NoCodeStudio.App\\Designers\\DbDesignerView.cs", "nocode-studio\\src\\NoCodeStudio.App\\Designers\\FormDesignerView.cs"]
+        },
+        {
+          "title": "レポートの割り付けを作る",
+          "aim": "バンド形式のレポートを、描画と分けてページに割り付け、印刷・PDF・PNG・CSV に出す。",
+          "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\Reporting\\ReportEngine.cs" },
+          "ops": [
+            { "text": "割り付けの順番を決める", "lines": ["/// レポートヘッダー → (グループヘッダー →", "/// 明細… → グループフッター)… → レポートフッター。", "/// ページヘッダー/フッターは毎ページ。", "/// 入らないバンドは次のページへ送る。"], "style": "code" },
+            { "text": "座標は 1/100 インチで持つ", "note": { "title": "描画と分ける", "text": "ページ数や集計値を単体テストで確かめられる", "tone": "blue" } },
+            { "text": "プレビューから PDF に保存する", "screen": { "type": "viewer", "title": "レポート - 顧客別 受注明細一覧" }, "button": "PDFに保存", "lines": ["Microsoft Print to PDF で保存"], "style": "plain", "stamp": "帳票" }
+          ],
+          "ok": ["サンプルのレポートが 5 ページ / 194 行になる"],
+          "pit": ["「Microsoft Print to PDF」が無いと PDF 保存できない（プリンター追加を案内）"],
+          "ref": ["nocode-studio\\src\\NoCodeStudio.Core\\Reporting\\ReportEngine.cs", "nocode-studio\\src\\NoCodeStudio.App\\Runtime\\ReportPreviewForm.cs"]
+        },
+        {
+          "title": "BI のダッシュボードを作る",
+          "aim": "ウィジェットの定義から集計 SQL を作り、KPI・グラフ・集計表として並べる。",
+          "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\Bi\\BiEngine.cs" },
+          "ops": [
+            { "text": "定義から集計 SQL を作る", "lines": ["/// ウィジェットの定義から集計 SQL を作り、", "/// 結果を整える。", "/// 日付はまとめ方に応じた文字列にする。", "/// 並べ替え・上位 N 件・系列の上限をかける。"], "style": "code" },
+            { "text": "部品の種類を用意する", "boxes": [{ "title": "KPI", "tone": "green" }, { "title": "縦棒", "tone": "blue" }, { "title": "横棒", "tone": "blue" }, { "title": "折れ線", "tone": "blue" }, { "title": "円", "tone": "orange" }, { "title": "集計表", "tone": "gray" }] },
+            { "text": "項目をグラフへドロップして集計する", "screen": { "type": "viewer", "title": "ダッシュボード - 売上ダッシュボード" }, "columns": ["ウィジェット", "種類"], "rows": [["売上合計(キャンセル除く)", "KPI"], ["月別売上", "縦棒"], ["商品分類別 売上構成", "円"], ["顧客別 売上 上位 8 社", "横棒"]], "stamp": "BI" }
+          ],
+          "ok": ["KPI の値がデータ一覧の合計と一致する"],
+          "pit": ["系列が多すぎると読めない。系列の上限をかける"],
+          "ref": ["nocode-studio\\src\\NoCodeStudio.Core\\Bi\\BiEngine.cs", "nocode-studio\\src\\NoCodeStudio.App\\Controls\\ChartRenderer.cs", "nocode-studio\\src\\NoCodeStudio.App\\Designers\\DashboardDesignerView.cs"]
+        }
+      ]
+    },
+    {
+      "title": "実行と通知を作る",
+      "steps": [
+        {
+          "title": "通知のルールを作る",
+          "aim": "追加・更新・削除・毎日の定期チェックをきっかけに、通知センター・デスクトップ・メール・Webhook へ知らせる。",
+          "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\Model\\Notify.cs" },
+          "ops": [
+            { "text": "きっかけを 5 つ用意する", "columns": ["きっかけ"], "rows": [["レコードを追加したとき"], ["レコードを更新したとき"], ["追加・更新したとき"], ["レコードを削除したとき"], ["毎日決まった時刻にチェック"]] },
+            { "text": "送り先を決める", "boxes": [{ "title": "通知センター", "text": "meta.Notifications に必ず残す", "tone": "green" }, { "title": "デスクトップ", "tone": "blue" }, { "title": "メール", "text": "SMTP・パスワードは DPAPI", "tone": "orange" }, { "title": "Teams / Slack", "text": "Webhook", "tone": "purple" }] },
+            { "text": "定期チェックは同じ日に 1 回だけにする", "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\Notify\\NotificationService.cs" }, "lines": ["/// 同じ日・同じルールは DB 上で 1 回だけ実行", "/// (複数の画面が開いていても重複しない)。", "/// メール・Webhook は裏で送って結果を記録する。"], "style": "code", "stamp": "通知" }
+          ],
+          "ok": ["複数の画面を開いても定期チェックの通知が重複しない"],
+          "pit": ["メール送信を待つと画面が止まる。裏で送って結果だけ記録する"],
+          "ref": ["nocode-studio\\src\\NoCodeStudio.Core\\Model\\Notify.cs", "nocode-studio\\src\\NoCodeStudio.Core\\Notify\\NotificationService.cs"]
+        },
+        {
+          "title": "実行画面とサンプルアプリを作る",
+          "aim": "作ったアプリを実行画面で使えるようにし、初回起動で「顧客・受注管理」のサンプルを自動で入れる。",
+          "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\Data\\SampleApp.cs" },
+          "ops": [
+            { "text": "サンプルの中身を決める", "lines": ["/// 初回起動時に入れるサンプル「顧客・受注管理」。", "/// テーブル 4 つ・画面 4 つ・レポート 2 つ・", "/// ダッシュボード 1 つ。"], "style": "code" },
+            { "text": "サンプルの通知ルールを 3 つ入れる", "boxes": [{ "title": "納期が近い受注", "text": "毎日 08:30", "tone": "orange" }, { "title": "新しい受注", "text": "追加したとき", "tone": "blue" }, { "title": "キャンセル発生", "text": "Status の更新", "tone": "red" }] },
+            { "text": "実行画面で入力して保存する", "screen": { "type": "viewer", "title": "顧客・受注管理(サンプル) - 受注" }, "fields": [{ "label": "受注番号", "value": "" }], "button": "保存" },
+            { "text": "必須が空ならエラーを出す", "note": { "title": "必須エラー", "text": "保存前の検査で止め、どの項目かを示す", "tone": "red" }, "stamp": "実行" }
+          ],
+          "ok": ["--run <アプリID> で作ったアプリだけを開ける"],
+          "pit": ["サンプルの通知ルールは 1 度だけ足す（削除されたら足し直さない）"],
+          "ref": ["nocode-studio\\src\\NoCodeStudio.Core\\Data\\SampleApp.cs", "nocode-studio\\src\\NoCodeStudio.App\\Runtime\\RuntimeFormWindow.cs", "nocode-studio\\src\\NoCodeStudio.App\\Runtime\\AppRunnerForm.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "テストを流す",
+          "aim": "単体テストに加え、SQL Server を使う結合テストと通知のテストを xUnit で流す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（nocode-studio）" },
+          "ops": [
+            { "text": "テストを 3 つに分ける", "files": ["UnitTests.cs", "SqlIntegrationTests.cs", "NotifyTests.cs"] },
+            { "text": "テストを流す", "lines": ["> dotnet test tests/NoCodeStudio.Tests", "+合格 59 / 失敗 0"], "mark": "テスト用 DB を毎回作り直す" },
+            { "text": "テスト用の DB を分ける", "note": { "title": "NoCodeStudioDb_Test", "text": "本番の NoCodeStudioDb を汚さない", "tone": "blue" }, "stamp": "テスト合格" }
+          ],
+          "ok": ["59 件すべて合格"],
+          "pit": ["SQL Server Express（.\\SQLEXPRESS）が動いていないと結合テストが落ちる"],
+          "ref": ["nocode-studio\\tests\\NoCodeStudio.Tests\\SqlIntegrationTests.cs", "nocode-studio\\tests\\NoCodeStudio.Tests\\UnitTests.cs"]
+        },
+        {
+          "title": "全画面を自動で開いて確かめる",
+          "aim": "--shots で設計画面と実行画面をすべて開いて PNG に保存し、結果を result.txt に残す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（nocode-studio）" },
+          "ops": [
+            { "text": "画面の自動確認を動かす", "lines": ["> NoCodeStudio.App.exe --shots shots"] },
+            { "text": "結果を確かめる", "screen": { "type": "editor", "title": "shots\\result.txt" }, "lines": ["failures=0", "OK  スタジオ", "OK  DB設計", "OK  レポート設計", "OK  実行_必須エラー", "    レポート 5 ページ / 194 行", "OK  実行_レポート", "OK  通知センター"], "style": "plain" },
+            { "text": "定期チェックだけを動かす", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（nocode-studio）" }, "lines": ["> NoCodeStudio.App.exe --notify-check"], "stamp": "failures=0" }
+          ],
+          "ok": ["result.txt が failures=0 になる"],
+          "pit": ["画面を直したら --shots を流し直して説明書の画像もそろえる"],
+          "ref": ["nocode-studio\\src\\NoCodeStudio.App\\ScreenShots.cs", "nocode-studio\\shots\\result.txt", "nocode-studio\\src\\NoCodeStudio.App\\Program.cs"]
+        },
+        {
+          "title": "機能説明書を作る",
+          "aim": "画面の画像を入れた A4 の HTML を書き、20 ページの PDF の機能説明書にする。",
+          "screen": { "type": "editor", "title": "docs\\manual\\manual.html" },
+          "ops": [
+            { "text": "A4 で組む", "lines": ["@page { size: A4; margin: 14mm 14mm 16mm 14mm; }"], "style": "code" },
+            { "text": "章立てを決める", "screen": { "type": "doc", "title": "機能説明書 - 目次" }, "lines": ["0 はじめに / 1 全体像と作る流れ", "2 スタジオ / 3 DB設計", "4 データ / 5 画面 / 6 レポート", "7 BI / 8 通知", "9 アプリの実行・配布・持ち運び", "10 活用シナリオ集", "11 品質と動作確認・前提と制約"] },
+            { "text": "PDF にして docs\\manual に置く", "screen": { "type": "explorer", "title": "nocode-studio\\docs\\manual" }, "files": ["img/", "manual.html", "ノーコード開発スタジオ_機能説明書.pdf"], "stamp": "A4 20 ページ" }
+          ],
+          "ok": ["README から機能説明書の PDF に飛べる"],
+          "pit": ["未確認の事項は「前提と制約」に分けて書く"],
+          "ref": ["nocode-studio\\docs\\manual\\manual.html", "nocode-studio\\docs\\manual\\ノーコード開発スタジオ_機能説明書.pdf"]
+        },
+        {
+          "title": "依存パッケージの脆弱性を直す",
+          "aim": "SqlClient が推移的に引き込む System.Security.Cryptography.Pkcs 9.0.x の既知の脆弱性を、修正版の直接指定で上書きする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（nocode-studio）" },
+          "ops": [
+            { "text": "公開された脆弱性を確かめる", "lines": ["System.Security.Cryptography.Pkcs 9.0.x", "!GHSA-846f-f764-76mx", "!GHSA-2fmv-rv2c-59x7", "（2026-10 公開。SqlClient が推移的に引き込む）"] },
+            { "text": "修正版を直接指定する", "screen": { "type": "editor", "title": "src\\NoCodeStudio.Core\\NoCodeStudio.Core.csproj" }, "lines": ["<!-- GHSA-846f-f764-76mx / GHSA-2fmv-rv2c-59x7 -->", "<PackageReference", "  Include=\"System.Security.Cryptography.Pkcs\"", "  Version=\"10.0.13\" />"], "style": "code", "mark": "推移的な依存を上書き" },
+            { "text": "テストを流し直す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（nocode-studio）" }, "lines": ["> dotnet test tests/NoCodeStudio.Tests"], "stamp": "修正済み" }
+          ],
+          "ok": ["Pkcs が 10.0.13 に上がり、テストが通る"],
+          "pit": ["推移的な依存は csproj に出ない。直接指定した理由をコメントに残す"],
+          "ref": ["nocode-studio\\src\\NoCodeStudio.Core\\NoCodeStudio.Core.csproj"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,195 @@
+{
+  "id": "mde-spec-sheets",
+  "title": "Microsoft Defender for Endpoint 技術仕様書・パラメータシート",
+  "category": "技術仕様書・パラメータシート",
+  "kind": "mixed",
+  "summary": "Defender for Endpoint の仕様を Learn 61 件だけを根拠に、技術仕様書 26 章・パラメータ 607 行（21 区分）・出典一覧表にまとめ、生成と検証のスクリプトで Word・Excel にし、出典 7 件の更新を反映した流れ",
+  "tech": ["HTML", "CSS", "Python（BeautifulSoup・openpyxl）", "Node.js（docx）", "PowerShell（Word COM）", "Microsoft Learn"],
+  "chapters": [
+    {
+      "title": "調査の範囲と方針を決める",
+      "steps": [
+        {
+          "title": "対象と文書体系を決める",
+          "aim": "Plan 1／Plan 2 と各 OS を対象にし、3 文書の番号・版・参照日を先にそろえる。",
+          "screen": { "type": "doc", "title": "調査メモ.md - メモ帳" },
+          "ops": [
+            { "text": "対象を書く", "heading": "■ 対象", "lines": ["MDE Plan 1／Plan 2・Defender Vulnerability Management", "Defender Antivirus・ASR・EDR・応答アクション", "Windows／Server／macOS／Linux／iOS／Android"] },
+            { "text": "3 文書の番号を決める", "columns": ["文書", "文書番号"], "rows": [["第I編 技術仕様書", "MDE-SPEC-2026-01"], ["第II編 パラメータシート", "MDE-PARAM-2026-01"], ["別冊 出典一覧表", "MDE-SRC-2026-01"]] },
+            { "text": "版と参照日を決める", "boxes": [ { "title": "v1.0", "text": "作成日 2026-09-19", "tone": "blue" }, { "title": "参照日 2026-09-19", "text": "全 URL の本文を同日に取得", "tone": "orange" } ], "stamp": "方針決定" }
+          ],
+          "ok": ["対象と 3 文書の番号・版・参照日が決まっている"],
+          "pit": ["Defender XDR や Sentinel まで広げると終わらない。MDE 単体の仕様に絞る"],
+          "ref": ["mde-spec-sheets\\index.html", "mde-spec-sheets\\01_technical_spec.html（文書情報）"]
+        },
+        {
+          "title": "出典の採用方針を 5 項目で決める",
+          "aim": "一次情報だけを使い、見つからない値・食い違う値・プレビュー・更新日の扱いを先に決める。",
+          "screen": { "type": "doc", "title": "調査メモ.md - メモ帳" },
+          "ops": [
+            { "text": "採用方針の 5 項目を書く", "lines": ["1.1 一次情報（Learn）のみを採用", "1.2 記載が無い値は「未確認」", "1.3 ページで記述が違えば併記", "1.4 プレビュー機能は（プレビュー）と付記", "1.5 各ページの ms.date を記録"], "style": "plain" },
+            { "text": "食い違いの例を控える", "columns": ["出典", "SSLOptions（オフライン時）"], "rows": [["S-12 合理化接続", "?0"], ["S-13 プロキシ構成", "?2"]], "mark": "両方を併記する" },
+            { "text": "扱わない領域を理由付きで挙げる", "lines": ["Defender XDR の相関・Sentinel 統合", "Defender for Business・Defender for Cloud", "価格・見積り（Learn に記載が無い）"], "style": "plain", "stamp": "方針" }
+          ],
+          "ok": ["出典一覧表の第 1 節（1.1〜1.5）と第 5 節に書ける形になっている"],
+          "pit": ["「実装上そうなるはず」で値を埋めない。原文が無ければ未確認にする"],
+          "ref": ["mde-spec-sheets\\03_source_list.html（1. 出典の採用方針・5. 本調査で扱わなかった領域）"]
+        }
+      ]
+    },
+    {
+      "title": "出典を集めて一覧表にする",
+      "steps": [
+        {
+          "title": "Learn から 61 件を集めて 10 分野に並べる",
+          "aim": "英語の原文ページから本文を取得し、S-01〜S-61 を振って分野ごとに並べる。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/en-us/defender-endpoint/…" },
+          "ops": [
+            { "text": "製品概要とライセンスの記事から集める", "columns": ["ID", "原題", "文書更新日"], "rows": [["S-01", "Minimum requirements for MDE", "2025-11-17"], ["S-02", "MDE（製品概要）", "2026-07-28"], ["S-03", "Overview of MDE Plan 1", "2026-07-28"]] },
+            { "text": "出典の表に 10 分野の見出し行を入れる", "screen": { "type": "editor", "title": "03_source_list.html" }, "lines": ["製品概要・ライセンス・要件", "展開・オンボーディング", "次世代保護（Defender Antivirus）", "攻撃面の減少", "macOS・Linux・モバイル・政府クラウド"], "style": "plain" },
+            { "text": "URL はリダイレクト後の正規 URL で書く", "lines": ["/microsoft-365/security/defender-endpoint/…", "→ /defender-endpoint/…"], "style": "plain", "stamp": "61 件" }
+          ],
+          "ok": ["61 件すべてに ID・原題・文書更新日・URL と参照箇所がある"],
+          "pit": ["日本語版は古い版のことがある。取得は英語の原文で行う"],
+          "ref": ["mde-spec-sheets\\03_source_list.html（2. 出典一覧）"]
+        },
+        {
+          "title": "取得方法と更新時の確認手順を書く",
+          "aim": "どの範囲を読んだかと、資料を保つための確認の周期を別冊の第 3・4 節に書く。",
+          "screen": { "type": "editor", "title": "03_source_list.html" },
+          "ops": [
+            { "text": "第 3 節に取得方法と検証を書く", "lines": ["3.1 取得方法（2026-09-19・英語原文）", "3.2 本文の一部のみを取得した出典（2 件）", "3.3 リダイレクトの扱い", "3.4 第II編の値と出典の対応"], "style": "plain" },
+            { "text": "第 4 節に確認の周期を書く", "columns": ["周期", "内容"], "rows": [["四半期", "S-61（New features）を読む"], ["四半期", "ms.date を突き合わせる"], ["年次", "第I編 26.5 の未確認を再確認"]] },
+            { "text": "変わりやすい上限値を挙げておく", "lines": ["IoC 15,000・デバイスグループ 2,000", "高度な捜索 100,000 行／64 MB／10 分"], "style": "plain", "stamp": "別冊 5 節" }
+          ],
+          "ok": ["03_source_list.html に 1〜5 節がそろっている"],
+          "pit": ["一部だけ取得した出典は、読んだ範囲を表で明示しないと根拠の範囲が分からない"],
+          "ref": ["mde-spec-sheets\\03_source_list.html（3. 取得方法と検証・4. 更新時の確認手順）"]
+        }
+      ]
+    },
+    {
+      "title": "パラメータシートと技術仕様書を作る",
+      "steps": [
+        {
+          "title": "21 区分で 607 行を記入する",
+          "aim": "ライセンス・OS から応答・管理まで 21 区分に分け、7 列の表に値と出典 ID を入れる。",
+          "screen": { "type": "editor", "title": "02_parameter_sheet.html" },
+          "ops": [
+            { "text": "21 区分と略号を決める", "columns": ["略号", "区分", "件数"], "rows": [["LIC", "ライセンス・プラン", "26"], ["OSS", "対応 OS・ハードウェア要件", "40"], ["ASR", "攻撃面の減少ルール", "42"], ["RSP", "応答アクション・ライブ応答", "63"], ["XPF", "macOS／Linux／モバイル", "34"]] },
+            { "text": "1 行 1 項目で記入する", "columns": ["ID", "パラメータ", "範囲・上限", "出典"], "rows": [["LIC-001", "Plan 2 を含む主なライセンス", "M365 E5 ほか", "S-02"], ["LIC-003", "1 ライセンスの同時デバイス数", "5 台", "S-57"]] },
+            { "text": "動作を表す印を付ける", "columns": ["印", "数"], "rows": [["!非サポート", "13"], ["!動作しない", "6"], ["+既定でオン", "3"], ["変更不可", "2"]] },
+            { "text": "全 21 区分を入れ終える", "progress": "607 行", "stamp": "607 行" }
+          ],
+          "ok": ["607 行すべてに出典 ID があり、印が凡例と同じ言葉になっている"],
+          "pit": ["RSP は 63 件と多い。デバイスへの応答とライブ応答の順に並べて探しやすくする"],
+          "ref": ["mde-spec-sheets\\02_parameter_sheet.html"]
+        },
+        {
+          "title": "26 章の技術仕様書を書く",
+          "aim": "製品・ライセンス → 要件・接続 → 保護機能 → 検知・応答 → 管理 → 制約の順に 26 章を書く。",
+          "screen": { "type": "editor", "title": "01_technical_spec.html（目次）" },
+          "ops": [
+            { "text": "前半に構成と接続を置く", "lines": ["第3章 ライセンス体系とプラン差分", "第7章 ネットワーク要件（標準／合理化接続）", "第9章 オンボーディングとオフボーディング"], "style": "plain" },
+            { "text": "中盤に保護機能を置く", "lines": ["第11章 次世代保護と Defender Antivirus の動作モード", "第15章 攻撃面の減少（ASR）ルール", "第18章 改ざん防止とトラブルシューティングモード"], "style": "plain" },
+            { "text": "後半に検知・応答・制約を置く", "lines": ["第21章 応答アクション", "第24章 脆弱性管理とデバイス検出", "*第26章 ライフサイクル・制約事項・未確認事項"], "style": "plain" },
+            { "text": "ASR ルールは標準保護 3 件とその他 15 件に分ける", "columns": ["分類", "件数"], "rows": [["標準保護ルール", "3"], ["その他の ASR ルール", "15"]], "stamp": "26 章" }
+          ],
+          "ok": ["目次に 26 章が並び、未確認事項が第 26 章 26.5 にまとまっている"],
+          "pit": ["既定値・上限を本文に重ねて書かない。値は第II編の ID を指す"],
+          "ref": ["mde-spec-sheets\\01_technical_spec.html（目次・第15章・第26章）"]
+        },
+        {
+          "title": "入口の index.html を作り件数をそろえる",
+          "aim": "3 文書への入口に、注意点・期日・区分一覧を抜き出し、各文書と同じ件数を載せる。",
+          "screen": { "type": "browser", "title": "mde-spec-sheets/index.html" },
+          "ops": [
+            { "text": "文書体系と出典の数を書く", "lines": ["第I編 MDE-SPEC／第II編 MDE-PARAM／別冊 MDE-SRC", "出典 61 件（すべて Learn・参照日 2026-09-19）"] },
+            { "text": "本文から要点を抜き出して節にする", "lines": ["設計・運用でとくに注意すべき 12 点", "時間軸で管理すべき確定事項", "パラメータ区分一覧", "本文書一式の使い方・ファイル構成"] },
+            { "text": "件数をそろえる", "columns": ["項目", "件数"], "rows": [["章", "26"], ["区分", "21"], ["パラメータ", "607"], ["出典", "61"]], "stamp": "件数一致" }
+          ],
+          "ok": ["index.html と各文書・README の件数が同じ"],
+          "pit": ["本文の期日を直したら、index.html の期日の表も直す（二重に持っている）"],
+          "ref": ["mde-spec-sheets\\index.html"]
+        }
+      ]
+    },
+    {
+      "title": "スクリプトで Word・Excel を作る",
+      "steps": [
+        {
+          "title": "parse_html.py で HTML を JSON にする",
+          "aim": "3 つの HTML を BeautifulSoup で読み、Word・Excel 生成の共通の材料になる JSON を作る。",
+          "screen": { "type": "terminal", "title": "ターミナル - mde-spec-sheets" },
+          "ops": [
+            { "text": "HTML を JSON の中間形式に変換する", "lines": ["> python build/parse_html.py", "  chapters: 26", "  param groups: 21 rows: 607", "  sources: 61"] },
+            { "text": "3 つの JSON ができたことを確かめる", "screen": { "type": "explorer", "title": "Desktop\\Calude\\mde-spec-sheets\\build" }, "files": ["parse_html.py", "spec.json", "params.json", "sources.json"] },
+            { "text": "本文はラン（太字・コード）の並びで持つ", "screen": { "type": "editor", "title": "build\\parse_html.py" }, "style": "code", "lines": ["def runs_from(el):", "    \"\"\"インライン要素を {t, b(old), c(ode)} のラン列へ。\"\"\""], "stamp": "中間 JSON" }
+          ],
+          "ok": ["chapters 26・param groups 21・sources 61 と表示される"],
+          "pit": ["HTML を直したら、まず parse_html.py からやり直す（JSON が古いままになる）"],
+          "ref": ["mde-spec-sheets\\build\\parse_html.py", "mde-spec-sheets\\build\\params.json"]
+        },
+        {
+          "title": "Word を作り、目次を更新する",
+          "aim": "build_docx.js で SIer 標準体裁の docx を作り、Word COM で目次のページ番号を実値にする。",
+          "screen": { "type": "terminal", "title": "ターミナル - mde-spec-sheets" },
+          "ops": [
+            { "text": "spec.json と sources.json から docx を作る", "lines": ["> node build/build_docx.js", "  written: …MDE-SPEC-2026-01_技術仕様書.docx"] },
+            { "text": "表紙・改訂履歴・目次・付録A 出典一覧を入れる", "boxes": [ { "title": "表紙", "tone": "blue" }, { "title": "改訂履歴・目次", "tone": "gray" }, { "title": "第1〜26章", "tone": "green" }, { "title": "付録A 出典一覧", "tone": "orange" } ], "flow": true },
+            { "text": "Word COM で目次フィールドを更新する", "lines": ["> powershell -File build/word_finalize.ps1 -DocPath …docx"] },
+            { "text": "PDF は TEMP に複製してから書き出す", "note": { "title": "OneDrive の下では", "text": "headless の Word が落ちるため複製して処理", "tone": "orange" }, "stamp": "Word 版" }
+          ],
+          "ok": ["docx の見出しが 26 章で、目次にページ番号が入っている"],
+          "pit": ["目次フィールドは開いた時の更新設定（updateFields）も入れておく"],
+          "ref": ["mde-spec-sheets\\build\\build_docx.js", "mde-spec-sheets\\build\\word_finalize.ps1", "mde-spec-sheets\\build\\word_pdf.ps1"]
+        },
+        {
+          "title": "Excel を作り、検証スクリプトで確かめる",
+          "aim": "記入欄付きのパラメータシートを Excel にし、件数・列・ID の一致をスクリプトで機械的に確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - mde-spec-sheets" },
+          "ops": [
+            { "text": "Excel を作る（12 列・採否は選択式）", "lines": ["> python build/build_xlsx.py", "  rows: 607 sources: 61"], "columns": ["シート", "中身"], "rows": [["表紙", "文書情報"], ["区分一覧", "COUNTIF で件数"], ["パラメータ一覧", "設計値・採否・備考の記入欄"], ["出典一覧", "61 件・URL リンク"]] },
+            { "text": "数式セルに計算結果を埋め込む", "lines": ["> python build/inject_cached.py", "  formula cells: 22 sum: 607"], "note": { "title": "なぜ埋め込むか", "text": "LibreOffice 未導入・Excel COM が不安定なため", "tone": "gray" } },
+            { "text": "docx と xlsx の構造を検証する", "lines": ["> python build/verify.py", "+  OK   第1章〜第26章の見出しが 26 個", "+  OK   ID 607 件が HTML と完全一致", "+  OK   URL ハイパーリンク 61 件", "+すべて合格"], "stamp": "検証合格" }
+          ],
+          "ok": ["verify.py の最後が「すべて合格」"],
+          "pit": ["Office が無くても確かめられるよう、検証は zip と XML を直接読む形にする"],
+          "ref": ["mde-spec-sheets\\build\\build_xlsx.py", "mde-spec-sheets\\build\\inject_cached.py", "mde-spec-sheets\\build\\verify.py"]
+        }
+      ]
+    },
+    {
+      "title": "最新の情報に合わせる",
+      "steps": [
+        {
+          "title": "更新確認と値の照合を行う",
+          "aim": "調査結果ビューアーで 61 件を取り直し、日付が新しい出典と本文に値が見当たらない行を探す。",
+          "screen": { "type": "terminal", "title": "ターミナル - entra-ad-spec-viewer" },
+          "ops": [
+            { "text": "更新確認を実行する", "lines": ["> SpecViewer.Cli.exe check --folder mde", "  更新あり 7 件（S-08 S-09 S-11 S-13 S-27 S-57 S-58）"] },
+            { "text": "記録した値を本文と照合する", "lines": ["> SpecViewer.Cli.exe verify --folder mde --all-sources --csv build\\値の照合.csv", "  対象 575 行", "+  一致 381　照合語なし 182　本文なし 0", "!  要確認 12"] },
+            { "text": "要確認の行は原典を開いて人が読む", "note": { "title": "新しい値を決めるのは人", "text": "ツールは見当たらない語までを示す", "tone": "red" }, "stamp": "見直し 7 件" }
+          ],
+          "ok": ["更新ありの 7 件と要確認 12 行が分かっている"],
+          "pit": ["日付だけ書き戻して値を見直さないと、「最新」なのに中身が古いままになる"],
+          "ref": ["entra-ad-spec-viewer\\build\\要見直しパラメータ.md", "entra-ad-spec-viewer\\build\\値の照合_報告.md"]
+        },
+        {
+          "title": "日付と値を直し、原典に合わせ直す",
+          "aim": "7 件の日付を書き戻し、変わっていた値を直したうえで、もう一度原典と突き合わせて言い回しまでそろえる。",
+          "screen": { "type": "editor", "title": "02_parameter_sheet.html" },
+          "ops": [
+            { "text": "1 回目：macOS・オンボード関連の値を直す", "columns": ["ID", "直した内容"], "rows": [["OSS-016", "macOS 27／26／15 の名称を追記"], ["ONB-028", "-g US｜EU｜UK に修正"], ["NPW-036", "WCF の保存場所を原典どおりに"]] },
+            { "text": "2 回目：原典と言い回しを合わせる", "rows": [["ONB-006", "展開ツールの対応 OS"], ["ONB-021", "プロキシ レジストリのパス"]] },
+            { "text": "直すたびにバックアップが残る", "screen": { "type": "explorer", "title": "Desktop\\Calude\\mde-spec-sheets" }, "files": ["02_parameter_sheet.html.bak_20260929142642", "02_parameter_sheet.html.bak_20260929163144", "03_source_list.html.bak_20260929140607"] },
+            { "text": "README を足して履歴を確かめる", "screen": { "type": "terminal", "title": "ターミナル - mde-spec-sheets" }, "lines": ["> git log --oneline", "a4132a9 README を追加（概要・収録ファイル・補足）", "9959e69 展開ツールの対応 OS と…を原典に合わせる", "f1f0d99 更新のあった出典 7 件の日付と、…の値を更新", "fe522ee 初期取り込み"], "stamp": "最新化" }
+          ],
+          "ok": ["7 件の日付が新しく、直した行が原典の記述と一致する"],
+          "pit": ["直した値は Word・Excel にも効く。parse_html.py から作り直す"],
+          "ref": ["mde-spec-sheets\\02_parameter_sheet.html", "mde-spec-sheets\\README.md"]
+        }
+      ]
+    }
+  ]
+}

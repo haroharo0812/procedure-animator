@@ -1,0 +1,134 @@
+{
+  "id": "portfolio-202609",
+  "title": "ポートフォリオ（2026年9月版）",
+  "category": "ツール・ポートフォリオ",
+  "kind": "research",
+  "summary": "2026年9月1日〜29日に作った業務システム・ツール・技術仕様書・構築手順書・調査報告書を、プロフィール・制作物一覧・分類別の紹介・開発の進め方の順に A4 印刷用の HTML にまとめ、実際の画面画像を添えて PDF にした流れ",
+  "tech": ["HTML", "CSS（@page 印刷レイアウト）", "PDF", "PNG"],
+  "chapters": [
+    {
+      "title": "範囲と構成を決める",
+      "steps": [
+        {
+          "title": "対象期間と表紙の数字を決める",
+          "aim": "載せる範囲を 1 か月に区切り、規模が表紙でひと目で分かる 4 つの実測値を選ぶ。",
+          "screen": { "type": "doc", "title": "構成メモ.md - メモ帳" },
+          "ops": [
+            { "text": "対象期間を決める", "lines": ["2026年9月1日〜9月29日に作成・完成させたもの"], "style": "bullets" },
+            { "text": "表紙の 4 つの数字を決める", "boxes": [{ "title": "27", "text": "開発したアプリケーション", "tone": "blue" }, { "title": "約4,800", "text": "自動テスト件数", "tone": "green" }, { "title": "13", "text": "技術仕様書シリーズ", "tone": "orange" }, { "title": "6", "text": "構築・運用手順書", "tone": "purple" }] },
+            { "text": "数字の出どころを表紙に書く", "lines": ["ソースコード・テスト・成果物ファイルから数えた実測値"], "style": "bullets", "stamp": "表紙決定" }
+          ],
+          "ok": ["表紙の 4 つの数字に、それぞれ数え方の補足がある"],
+          "pit": ["画面の社名・人名・金額はデモ用の架空データだと明記する"],
+          "ref": ["portfolio-202609\\source\\portfolio.html（表紙）"]
+        },
+        {
+          "title": "章立てと分類を決める",
+          "aim": "制作物を 6 つの分類に分け、プロフィールから開発の進め方までの順に並べる。",
+          "screen": { "type": "doc", "title": "構成メモ.md - メモ帳" },
+          "ops": [
+            { "text": "章を並べる", "lines": ["00 プロフィールと今月の制作概要", "01 制作物一覧", "02〜07 分類ごとの紹介", "08 開発の進め方"], "style": "plain" },
+            { "text": "制作物を 6 つに分ける", "columns": ["分類", "件数"], "rows": [["1. 業務システム開発", "11本"], ["2. ツール・シミュレーター", "8本"], ["3. AI エージェント・連携", "2本"], ["4. 技術仕様書と閲覧アプリ", "13シリーズ＋6本"], ["5. 構築・運用手順書", "3種（6冊）"], ["6. 設計書・調査報告書", "6件"]] },
+            { "text": "README に収録ファイルを書く", "screen": { "type": "doc", "title": "README.md" }, "files": ["ポートフォリオ_荒井秀夫_202609.pdf", "source/portfolio.html", "source/style.css"], "stamp": "構成決定" }
+          ],
+          "ok": ["分類ごとの件数の合計が表紙の数字と合う"],
+          "pit": ["同じ DB を共有する別版（WinForms とブラウザ）は 1 行ずつ分けて数える"],
+          "ref": ["portfolio-202609\\source\\portfolio.html（制作物の内訳）", "portfolio-202609\\README.md"]
+        }
+      ]
+    },
+    {
+      "title": "プロフィールと一覧を書く",
+      "steps": [
+        {
+          "title": "経験と今月の取り組みを書く",
+          "aim": "これまでの経験と、今月の制作で目標にしたこと・使った技術を 1 ページにまとめる。",
+          "screen": { "type": "browser", "title": "portfolio.html - 00 プロフィールと今月の制作概要" },
+          "ops": [
+            { "text": "これまでの経験を箇条書きにする", "lines": ["インフラの構築・運用保守（Windows Server／RHEL／AWS／Azure）", "Microsoft 公式サポート（Windows プラットフォーム）", "Microsoft 365 Copilot カスタムエージェントの開発", "アプリケーション開発（VB.NET、SQL Server）"], "style": "bullets" },
+            { "text": "今月の目標を書く", "note": { "title": "目標", "text": "設計・実装・テスト・ドキュメント・環境構築まで一人で通して完成させる", "tone": "blue" } },
+            { "text": "使った技術を分野ごとに表にする", "columns": ["分野", "主なもの"], "rows": [["言語", "C#（.NET 10）／TypeScript／SQL"], ["DB", "SQL Server 2022／PostgreSQL／SQLite"], ["AI・連携", "Claude Agent SDK、MCP、A2A"], ["インフラ", "WSL2、Zabbix 7.0、Redmine 7.0"]], "stamp": "プロフィール" }
+          ],
+          "ok": ["詳細は職務経歴書を参照、と書いて重複を避けている"],
+          "pit": ["技術は使ったものだけを書く。名前だけ知っているものは載せない"],
+          "ref": ["portfolio-202609\\source\\portfolio.html（00 プロフィール）"]
+        },
+        {
+          "title": "制作物一覧の表を作る",
+          "aim": "全制作物を記号・名称・完成日・主な技術・規模の表に並べ、規模はすべて実測値にする。",
+          "screen": { "type": "browser", "title": "portfolio.html - 01 制作物一覧" },
+          "ops": [
+            { "text": "表の列を決める", "columns": ["No", "名称", "完成日", "規模"], "rows": [["A1", "ワークフロー型基幹システム", "9/25", "C# 13.1万行・テスト866件"], ["A2", "同 ブラウザ版", "9/16", "API 558本・7.8万行"], ["A3", "経費精算ワークフロー", "9/05", "2.4万行・テスト237件"], ["A4", "住宅総合販売企業 基幹", "9/21", "43画面・67表"]] },
+            { "text": "行数の数え方を表の上に書く", "lines": ["行数は空行・コメントを含む実測値"], "style": "bullets", "stamp": "一覧" }
+          ],
+          "ok": ["一覧の記号（A1・D2・E1 など）が紹介ページの見出しと対応している"],
+          "pit": ["完成日は月日だけにし、紹介ページで作成期間を書く"],
+          "ref": ["portfolio-202609\\source\\portfolio.html（01 制作物一覧）"]
+        }
+      ]
+    },
+    {
+      "title": "分類ごとの紹介を書く",
+      "steps": [
+        {
+          "title": "業務システムを紹介する",
+          "aim": "主な機能・技術・設計の工夫を書き、実際に動かした画面を添える。",
+          "screen": { "type": "browser", "title": "portfolio.html - 業務システム開発" },
+          "ops": [
+            { "text": "規模の数字を並べる", "boxes": [{ "title": "70", "text": "機能", "tone": "blue" }, { "title": "152", "text": "テーブル", "tone": "green" }, { "title": "558", "text": "API（ブラウザ版）", "tone": "orange" }, { "title": "1,184件", "text": "テスト", "tone": "purple" }] },
+            { "text": "設計の工夫を書く", "lines": ["会社ごとに別 DB（WHERE の書き忘れで混ざらない）", "UPDATE TOP(1)…OUTPUT WITH (READPAST, UPDLOCK)", "1 円ずれを率の整数化で解消し C# 版と一致"], "style": "bullets" },
+            { "text": "画面画像を添える", "screen": { "type": "explorer", "title": "portfolio-202609\\source\\img" }, "files": ["kikan_73.png", "housing.png", "citizen.png", "logmon.png"], "mark": "データはデモ用の架空値", "stamp": "11 本" }
+          ],
+          "ok": ["画面ごとに何の画面かのキャプションがある"],
+          "pit": ["機能の羅列で終わらせず、なぜその設計にしたかを 1 行で書く"],
+          "ref": ["portfolio-202609\\source\\portfolio.html（業務システム開発）", "portfolio-202609\\source\\img\\kikan_73.png"]
+        },
+        {
+          "title": "ツール・仕様書・手順書を紹介する",
+          "aim": "ツールは画面で、仕様書は品質の担保の仕方で、手順書は実機で見つけた事実で紹介する。",
+          "screen": { "type": "browser", "title": "portfolio.html - ツール・技術仕様書・構築手順書" },
+          "ops": [
+            { "text": "ツールの画面を 2 列で並べる", "files": ["azure.png", "aws.png", "netdiag.png", "building.png", "srctut.png", "oracle.png"] },
+            { "text": "仕様書の品質の担保を書く", "lines": ["根拠は公式の一次情報に限定、取れない値は「未確認」", "全12フォルダー659出典を一斉確認し 34 件を反映", "Word／Excel 版は HTML から自動生成し全表を照合"], "style": "bullets" },
+            { "text": "手順書は実機で見つけたことを書く", "lines": ["ident 認証では Zabbix が DB に接続できない", "アクションは作成後のイベントにしか通知されない"], "style": "bullets" },
+            { "text": "調査報告書は表紙と本文の画像で見せる", "files": ["powerplatform-housing-guide_rpt001_p1.png", "powerplatform-housing-guide_rpt001_p12.png"], "stamp": "6 分類" }
+          ],
+          "ok": ["各分類に、作ったものの特徴が分かる具体例が 1 つ以上ある"],
+          "pit": ["仕様書の中身は載せず、作り方と確かめ方に絞る"],
+          "ref": ["portfolio-202609\\source\\portfolio.html（技術仕様書シリーズ・構築・運用手順書）", "portfolio-202609\\source\\img\\specview.png"]
+        }
+      ]
+    },
+    {
+      "title": "開発の進め方を書いて PDF にする",
+      "steps": [
+        {
+          "title": "共通の進め方を 6 つにまとめる",
+          "aim": "すべての制作物に共通して行っていることを 6 項目にし、トラブル対応の実例を添える。",
+          "screen": { "type": "browser", "title": "portfolio.html - 開発の進め方" },
+          "ops": [
+            { "text": "6 つの進め方を並べる", "lines": ["1. テストで完成を判断する", "2. 画面も自動で確かめる", "3. 実機で確かめてから書く", "4. 一次情報を根拠にする", "5. ドキュメントまで揃えて渡す", "6. 構成管理と秘密情報の扱い"], "style": "plain" },
+            { "text": "トラブル対応の例を書く", "columns": ["事象", "原因と対処"], "rows": [["SSMS 22 が 1603 で失敗", "インストーラーのログから特定"], ["ODBC Driver 18", "別言語版の並存 → 削除"], ["OLE DB Driver 19", "VC++ の 32/64bit 判定 → 修復"]] },
+            { "text": "最後に個別提示の案内を書く", "lines": ["ソース・設計書・手順書は要望に応じて提示"], "style": "bullets", "stamp": "進め方" }
+          ],
+          "ok": ["6 項目それぞれに、実際にしたことが 1 つ以上書かれている"],
+          "pit": ["Private リポジトリの数など、数字は数えた日の値にそろえる"],
+          "ref": ["portfolio-202609\\source\\portfolio.html（開発の進め方）"]
+        },
+        {
+          "title": "印刷用の CSS を当てて PDF にする",
+          "aim": "A4 の余白と改ページ、背景色の印刷を CSS で決め、ブラウザーで崩れずに PDF にする。",
+          "screen": { "type": "editor", "title": "source\\style.css" },
+          "ops": [
+            { "text": "用紙と余白を決める", "lines": ["@page { size: A4; margin: 14mm 14mm 16mm 14mm; }", ".page{ page-break-after:always; break-after:page }"] },
+            { "text": "表紙と色を決める", "lines": ["--accent:#0f5e66; --copper:#9a5a17;", ".cover{ height:265mm; border-left:10px solid var(--accent) }"] },
+            { "text": "PDF に書き出して確かめる", "screen": { "type": "explorer", "title": "Desktop\\Calude\\portfolio-202609" }, "files": ["ポートフォリオ_荒井秀夫_202609.pdf", "README.md", "source/"], "stamp": "202609 版" }
+          ],
+          "ok": ["PDF の各ページで画面画像が途中で切れていない"],
+          "pit": ["print-color-adjust:exact を付けないと表紙の帯や見出しの色が消える"],
+          "ref": ["portfolio-202609\\source\\style.css", "portfolio-202609\\ポートフォリオ_荒井秀夫_202609.pdf"]
+        }
+      ]
+    }
+  ]
+}

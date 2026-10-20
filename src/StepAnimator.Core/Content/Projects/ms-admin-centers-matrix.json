@@ -1,0 +1,160 @@
+{
+  "id": "ms-admin-centers-matrix",
+  "title": "4 管理センター 全機能一覧",
+  "category": "技術仕様書・パラメータシート",
+  "kind": "research",
+  "summary": "Microsoft Learn など 2026 年 8 月時点の公開情報をもとに、M365・Power Platform・Purview・Entra の 4 管理センターの左ペインを辿って全 609 項目を 8 つの観点で一覧化し、Markdown 4 本・調査メモ・Excel 1 冊にまとめた流れ",
+  "tech": ["Markdown", "Excel"],
+  "chapters": [
+    {
+      "title": "範囲と書き方を決める",
+      "steps": [
+        {
+          "title": "対象の 4 ポータルと基準日を決める",
+          "aim": "どの管理センターを、いつ時点の公開情報で、どこまで調べるかを決める。",
+          "screen": { "type": "doc", "title": "00_README.md - メモ帳" },
+          "ops": [
+            { "text": "対象の 4 ポータルを決める", "columns": ["ファイル", "URL"], "rows": [["01 M365 管理センター", "admin.microsoft.com"], ["02 Power Platform 管理センター", "admin.powerplatform…"], ["03 Purview ポータル", "purview.microsoft.com"], ["04 Entra 管理センター", "entra.microsoft.com"]] },
+            { "text": "基準日を決める", "lines": ["作成日 2026-08-14", "情報基準日: 2026 年 8 月時点の公開情報"] },
+            { "text": "対象外を決める", "lines": ["Exchange／SharePoint／Teams／Intune／Defender", "→ M365 管理センターのリンク一覧として載せるだけ"], "stamp": "範囲決定" }
+          ],
+          "ok": ["4 ポータルの URL・基準日・対象外が README にある"],
+          "pit": ["実機画面での網羅確認はしていない。机上調査であることを前提に書く"],
+          "ref": ["ms-admin-centers-matrix\\00_README.md（利用上の前提）"]
+        },
+        {
+          "title": "1 項目に書く 8 つの観点を決める",
+          "aim": "どの項目も同じ観点で比べられるよう、記載項目と書き方の決まりを先に決める。",
+          "screen": { "type": "doc", "title": "00_README.md - メモ帳" },
+          "ops": [
+            { "text": "記載する 8 つの観点を並べる", "boxes": [{ "title": "階層", "tone": "blue" }, { "title": "英語表記", "tone": "blue" }, { "title": "機能内容", "tone": "green" }, { "title": "主な設定値と違い", "tone": "green" }, { "title": "推奨される設定（想定）", "tone": "orange" }, { "title": "呼び出し手順・表示条件", "tone": "purple" }, { "title": "備考", "tone": "gray" }, { "title": "参考URL", "tone": "gray" }] },
+            { "text": "推奨は断定しない表現にする", "lines": ["「〜が良いと想定する」＋根拠", "実施対応者は確認と指示の上で行う"], "mark": "想定であると明示" },
+            { "text": "確認できないものの書き方を決める", "lines": ["日本語 UI 表記が不明 → 英語のまま＋「日本語表記未確認」", "不確かな情報 → 書かずに「未確認」"], "stamp": "書き方決定" }
+          ],
+          "ok": ["8 つの観点の意味が README の「各項目の記載内容」にある"],
+          "pit": ["Learn の日本語版は機械翻訳。実際の UI 表記と違う場合があると注記する"],
+          "ref": ["ms-admin-centers-matrix\\00_README.md（各項目の記載内容）"]
+        }
+      ]
+    },
+    {
+      "title": "新旧ポータルと変更点を調べる",
+      "steps": [
+        {
+          "title": "各ポータルの新旧の関係を調べる",
+          "aim": "一覧を作る前に、新旧ポータルの関係と 2025〜2026 年の主な変更を調べ、調査メモに残す。",
+          "screen": { "type": "editor", "title": "05_調査メモ.md" },
+          "ops": [
+            { "text": "ポータルごとの新旧を書く", "columns": ["ポータル", "新旧の関係"], "rows": [["M365", "admin.cloud.microsoft へ移行中"], ["PPAC", "新体験 GA 2025-05-19"], ["Purview", "旧コンプライアンスポータルを統合"], ["Entra", "Identity → Entra ID へナビ刷新"]] },
+            { "text": "主な変更点を書く", "lines": ["PPAC クラシック体験は 2025-09-03 にサポート終了", "Purview の eDiscovery 統合（2025）", "Entra Agent ID は 2026 年 4 月 GA"] },
+            { "text": "廃止された機能を書く", "lines": ["!Permissions Management は 2025-10-01 にサービス終了"], "mark": "左ペインに存在しない", "stamp": "調査メモ" }
+          ],
+          "ok": ["4 ポータルそれぞれに新旧の関係と主な変更点がある"],
+          "pit": ["Learn 本体に退役日が無いものはメッセージセンターの番号（MC1125273 など）を添える"],
+          "ref": ["ms-admin-centers-matrix\\05_調査メモ.md"]
+        },
+        {
+          "title": "表示差と未確認事項を書き出す",
+          "aim": "ロールやライセンスで左ペインの表示が変わる点と、Learn で確かめられなかった点を先に洗い出す。",
+          "screen": { "type": "editor", "title": "05_調査メモ.md" },
+          "ops": [
+            { "text": "ロール・ライセンスによる表示差を書く", "columns": ["例", "条件"], "rows": [["PPAC テナント設定", "Global／PP／D365 管理者のみ"], ["Entra の PIM", "P2 以上"], ["Purview の各ソリューション", "権限とサブスクリプション"]] },
+            { "text": "未確認事項を書く", "lines": ["?PPAC 左ペインの実際の表示順", "?Purview 各ソリューションの完全な項目名", "?Entra「新機能」「お気に入り」の配置"] },
+            { "text": "日本語名の扱いを書く", "lines": ["Learn 日本語版で確認できた表記だけ和名にする"], "stamp": "未確認を明示" }
+          ],
+          "ok": ["4 ポータルすべてに「未確認事項」の節がある"],
+          "pit": ["Learn の表の順序を表示順と言い切らない。根拠が無ければ未確認と書く"],
+          "ref": ["ms-admin-centers-matrix\\05_調査メモ.md（未確認事項）"]
+        }
+      ]
+    },
+    {
+      "title": "左ペインを辿って一覧にする",
+      "steps": [
+        {
+          "title": "M365 管理センターを 143 項目にする",
+          "aim": "左ペインの階層 1 ごとに項目を並べ、「すべて表示」や管理センターのリンクまで漏れなく載せる。",
+          "screen": { "type": "editor", "title": "01_M365管理センター_全機能一覧.md" },
+          "ops": [
+            { "text": "階層 1 の目次を作る", "columns": ["階層 1", "項目数"], "rows": [["設定（Settings）", "61"], ["Copilot", "12"], ["正常性（Health）", "12"], ["管理センター（Admin centers）", "9"], ["エージェント（Agents）", "5"]] },
+            { "text": "1 項目を 8 つの観点で書く", "style": "plain", "lines": ["### 84. 組織設定 [セキュリティとプライバシー] タブ > アイドル セッション タイムアウト", "- 英語表記: Settings > Org settings – Security & privacy tab > Idle session timeout", "- 主な設定値: オン/オフ（既定オフ）と無操作時間", "- 推奨（想定）: 共有端末があればオンが良いと想定する", "- 参考URL: …/idle-session-timeout-web-apps"] },
+            { "text": "未確認を含む項目を数える", "lines": ["収載数 143 項目（うち「未確認」を含む 69 件）"], "stamp": "143 項目" }
+          ],
+          "ok": ["目次の項目数の合計が 143 になる"],
+          "pit": ["組織設定の［サービス］タブは公式の全量一覧が無い。載せた件数が代表項目であると書く"],
+          "ref": ["ms-admin-centers-matrix\\01_M365管理センター_全機能一覧.md"]
+        },
+        {
+          "title": "Power Platform 管理センターを 128 項目にする",
+          "aim": "新しい管理センター体験の 8 ハブ＋ホームに沿って項目を並べ、旧メニューとの対応を備考に残す。",
+          "screen": { "type": "editor", "title": "02_PowerPlatform管理センター_全機能一覧.md" },
+          "ops": [
+            { "text": "階層 1 の目次を作る", "columns": ["階層 1", "項目数"], "rows": [["管理（Manage）", "60"], ["ライセンス（Licensing）", "17"], ["セキュリティ（Security）", "14"], ["Copilot", "8"], ["監視（Monitor）", "6"]] },
+            { "text": "旧メニューとの対応を書く", "lines": ["環境 → [管理] > 環境", "請求 → ライセンス（Pay-as-you-go plans）", "リソース > 容量 → ライセンス > Capacity add-ons"] },
+            { "text": "未確認を含む項目を数える", "lines": ["?128 項目中 99 件が「未確認」を含む"], "mark": "4 ポータルで最多", "stamp": "128 項目" }
+          ],
+          "ok": ["目次の項目数の合計が 128 になる"],
+          "pit": ["マネージド環境が前提の機能はメーター記号で表示される。表示条件の欄に書く"],
+          "ref": ["ms-admin-centers-matrix\\02_PowerPlatform管理センター_全機能一覧.md"]
+        },
+        {
+          "title": "Purview ポータルを 183 項目にする",
+          "aim": "グローバル左ペインと各ソリューションの左ペインを分けて並べ、classic 版との併存も載せる。",
+          "screen": { "type": "editor", "title": "03_Purviewポータル_全機能一覧.md" },
+          "ops": [
+            { "text": "グローバル左ペインを並べる", "columns": ["階層 1", "項目数"], "rows": [["ソリューション（Solutions）", "24"], ["設定（Settings）", "19"], ["ホーム（Home）", "5"], ["エージェント（Agents）", "3"]] },
+            { "text": "ソリューションごとの左ペインを並べる", "rows": [["データ損失防止", "12"], ["情報保護", "11"], ["DSPM", "11"], ["DSPM for AI (classic)", "7"]] },
+            { "text": "未確認を含む項目を数える", "lines": ["183 項目（うち「未確認」を含む 69 件）"], "stamp": "183 項目" }
+          ],
+          "ok": ["目次の項目数の合計が 183 になる"],
+          "pit": ["新版 DSPM と classic 版は併存している。同じ名前に見えても別の行にする"],
+          "ref": ["ms-admin-centers-matrix\\03_Purviewポータル_全機能一覧.md"]
+        },
+        {
+          "title": "Entra 管理センターを 155 項目にする",
+          "aim": "製品別 5 領域の新しいナビに沿って並べ、ギアや上部バーから開く機能も呼び出し手順付きで載せる。",
+          "screen": { "type": "editor", "title": "04_Entra管理センター_全機能一覧.md" },
+          "ops": [
+            { "text": "階層 1 の目次を作る", "columns": ["階層 1", "項目数"], "rows": [["Entra ID", "92"], ["グローバル セキュア アクセス", "20"], ["ID ガバナンス", "15"], ["ID 保護", "10"], ["Backup and recovery", "4"]] },
+            { "text": "左ペインに無い機能を呼び出し手順付きで載せる", "lines": ["ポータルの設定（歯車）", "Microsoft Security Copilot（上部バー）"], "mark": "呼び出し手順・表示条件" },
+            { "text": "終了した機能も 1 行残す", "lines": ["Permissions Management … 1 項目（終了済み）"], "stamp": "155 項目" }
+          ],
+          "ok": ["目次の項目数の合計が 155 になる"],
+          "pit": ["旧パス「Identity >」で書かない。現行の「Entra ID >」に合わせる"],
+          "ref": ["ms-admin-centers-matrix\\04_Entra管理センター_全機能一覧.md"]
+        }
+      ]
+    },
+    {
+      "title": "Excel にまとめて確かめる",
+      "steps": [
+        {
+          "title": "Markdown と同じ内容の Excel を作る",
+          "aim": "4 ポータルを 1 シートずつにし、項目番号を Markdown と一致させて、フィルターで引けるようにする。",
+          "screen": { "type": "viewer", "title": "Microsoft管理センター全機能一覧_20260814.xlsx - Excel" },
+          "ops": [
+            { "text": "シートを並べる", "files": ["概要", "M365管理センター", "PowerPlatform管理センター", "Purviewポータル", "Entra管理センター", "調査メモ"] },
+            { "text": "11 列の見出しを置く", "lines": ["No／階層1／階層2／階層3／英語表記（パス）", "機能内容／主な設定値と違い／推奨される設定（想定）", "呼び出し手順・表示条件／備考／参考URL"] },
+            { "text": "フィルターと枠固定を付ける", "lines": ["オートフィルター A1:K144（M365 の例）", "枠固定 B2", "階層は各行に値を繰り返して入れる"], "mark": "フィルター用", "stamp": "Excel" }
+          ],
+          "ok": ["各シートの No が Markdown の項目番号と一致する"],
+          "pit": ["階層を結合セルにするとフィルターで絞れない。各行に値を入れる"],
+          "ref": ["ms-admin-centers-matrix\\Microsoft管理センター全機能一覧_20260814.xlsx"]
+        },
+        {
+          "title": "件数を突き合わせて README を仕上げる",
+          "aim": "Markdown・Excel・README の項目数と「未確認」の件数を突き合わせ、収載サマリを確定する。",
+          "screen": { "type": "doc", "title": "00_README.md - メモ帳" },
+          "ops": [
+            { "text": "収載サマリを表にする", "columns": ["管理センター", "項目数", "未確認を含む"], "rows": [["Microsoft 365", "143", "?69"], ["Power Platform", "128", "?99"], ["Purview", "183", "?69"], ["Entra", "155", "?71"], ["合計", "+609", ""]] },
+            { "text": "Excel の概要シートと合わせる", "lines": ["※行数は 2026-08-14 時点の収載数"], "mark": "静的な値" },
+            { "text": "フォルダーの README を添える", "screen": { "type": "doc", "title": "README.md" }, "lines": ["Markdown の一覧とまとめの Excel（全 609 行）"], "stamp": "完成" }
+          ],
+          "ok": ["README・00_README・Excel の概要で合計が 609 になる"],
+          "pit": ["Excel の行数（見出し 1 行を含む）と項目数を取り違えない"],
+          "ref": ["ms-admin-centers-matrix\\00_README.md", "ms-admin-centers-matrix\\README.md"]
+        }
+      ]
+    }
+  ]
+}

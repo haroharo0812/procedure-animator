@@ -1,0 +1,180 @@
+{
+  "id": "copilot-utilization-uplift-proposal",
+  "title": "利用率底上げ 統合提案書（スライド）",
+  "category": "提案書・申請書・統制文書",
+  "kind": "mixed",
+  "summary": "利用率約 2 割の M365 Copilot を、目標と進め方の合意（第 0 期）＋追加費用ゼロから始める 3 ステップで底上げする 15 枚の統合提案を、pptxgenjs の gen.js で生成し、PNG で確かめた流れ",
+  "tech": ["JavaScript", "Node.js", "pptxgenjs", "PowerPoint", "M365 Copilot", "Power Platform"],
+  "chapters": [
+    {
+      "title": "現在地を見極める",
+      "steps": [
+        {
+          "title": "現在地と提案の主旨を決める",
+          "aim": "利用率 2 割を「失敗」ではなく「着手前」と捉え直し、合意 → 費用ゼロの施策の順に進める主旨を決める。",
+          "screen": { "type": "doc", "title": "提案メモ.md - メモ帳" },
+          "ops": [
+            { "text": "現在地を 3 つの事実で書く", "boxes": [ { "title": "約 2 割", "text": "現在の利用率（貴社実測）", "tone": "orange" }, { "title": "全国共通", "text": "活用方法がわからないが最多", "tone": "blue" }, { "title": "統制は良好", "text": "外部エージェント・MCP は遮断済み", "tone": "green" } ] },
+            { "text": "「利用有」と「活用」を分けて書く", "lines": ["2 割は「プロンプト回数が 0 でない人」の割合", "*多くは平均数回＝習慣化前"], "style": "bullets", "mark": "利用の深さを見る" },
+            { "text": "物差しを Microsoft の公式指標にする", "columns": ["区分", "条件"], "rows": [["パワーユーザー", "週 15 回以上 × 12 週中 9 週"], ["習慣ユーザー", "週 1〜14 回を継続"]] },
+            { "text": "主旨を 1 文にする", "lines": ["まず目標と進め方を合意し、費用ゼロの施策から順に"], "style": "plain", "stamp": "主旨確定" }
+          ],
+          "ok": ["目標の指標が「週あたり利用回数 × 継続性」になっている"],
+          "pit": ["利用有無だけを目標にすると、平均数回のまま「達成」に見えてしまう"],
+          "ref": ["copilot-utilization-uplift-proposal\\gen.js（2. 現在地・3. 利用の深さ）"]
+        },
+        {
+          "title": "公開情報の根拠を集める",
+          "aim": "失敗パターンと施策の効果を、公的統計・調査会社・Microsoft 公式の公開情報だけで裏付ける。",
+          "screen": { "type": "browser", "title": "出典・根拠の候補" },
+          "ops": [
+            { "text": "失敗パターンの根拠を拾う", "columns": ["出典", "使う所"], "rows": [["総務省 情報通信白書 R7", "配って終わり"], ["Gartner 2025-06", "作って終わり"], ["MIT 調査（2025）", "試して終わり"]] },
+            { "text": "機能・仕様の根拠を拾う", "rows": [["Microsoft Learn", "リサーチャー等の管理"], ["Microsoft サポート", "ノートブックの共有"], ["Viva Insights 指標", "活用度の区分"], ["公式レート表", "フロー起動の課金"]] },
+            { "text": "潮流と効果の根拠を拾う", "rows": [["Gartner 2025-08", "5% → 40%"], ["WTI 2025", "82%"], ["IDC", "$3.70（上位 $10.30）"]], "stamp": "出典 10 件" }
+          ],
+          "ok": ["出典・根拠一覧の 10 件が本文の数字と対応する"],
+          "pit": ["MIT 調査の数値は原典で要確認と明記する"],
+          "ref": ["copilot-utilization-uplift-proposal\\gen.js（12. 出典）"]
+        }
+      ]
+    },
+    {
+      "title": "提案の骨組みを組む",
+      "steps": [
+        {
+          "title": "失敗パターンと第 0 期を置く",
+          "aim": "よくある 4 つの失敗を先に示し、それを避けるために最初に目標と進め方を合意してもらう流れを作る。",
+          "screen": { "type": "stage", "title": "失敗パターン → 第 0 期" },
+          "ops": [
+            { "text": "失敗パターンを 4 つ並べる", "boxes": [ { "title": "① 配って終わり", "tone": "red" }, { "title": "② 作って終わり", "tone": "red" }, { "title": "③ 試して終わり", "tone": "orange" }, { "title": "④ 決めずに終わり", "tone": "orange" } ] },
+            { "text": "貴社への指摘ではないと前置きする", "note": { "title": "はじめに", "text": "先行した多くの企業で共通して報告されている型", "tone": "gray" } },
+            { "text": "第 0 期で合意する 3 点を置く", "boxes": [ { "title": "① 目標値", "text": "いつまでに・何を・何%へ", "tone": "blue" }, { "title": "② 推進体制と依頼ルール", "text": "誰が何のために作るか", "tone": "green" }, { "title": "③ 承認範囲", "text": "STEP 1〜3 のどこまで", "tone": "purple" } ], "stamp": "第 0 期" }
+          ],
+          "ok": ["第 0 期の 3 点が合意シート 1 枚に収まる量になっている"],
+          "pit": ["失敗例を貴社の話として書くと、読み手が身構えて先に進まない"],
+          "ref": ["copilot-utilization-uplift-proposal\\gen.js（4. 失敗パターン・4. 第0期）"]
+        },
+        {
+          "title": "全体像を合意＋3 ステップ＋中期論点にする",
+          "aim": "STEP 0〜3 と中期論点を 1 枚に並べ、それぞれの費用感を札で示して全体を見渡せるようにする。",
+          "screen": { "type": "stage", "title": "底上げの全体像" },
+          "ops": [
+            { "text": "STEP 0〜3 を左から右へ並べる", "boxes": [ { "title": "STEP 0", "text": "目標と進め方の合意", "tone": "gray" }, { "title": "STEP 1", "text": "標準機能を全員に", "tone": "blue" }, { "title": "STEP 2", "text": "業務特化の成功事例", "tone": "green" }, { "title": "STEP 3", "text": "Power Platform 連携", "tone": "purple" } ], "flow": true },
+            { "text": "中期論点を別枠で置く", "boxes": [ { "title": "中期論点", "text": "データ基盤（Box）と AI の接続", "tone": "orange" } ] },
+            { "text": "費用感の札を付ける", "columns": ["段階", "札"], "rows": [["STEP 0", "打合せ 1 回"], ["STEP 1", "+追加費用ゼロ"], ["STEP 2・3", "原則ライセンス内"], ["中期", "?協議から開始"]], "stamp": "全体像" }
+          ],
+          "ok": ["全体像の 5 つの枠が後のスライドの順番と一致する"],
+          "pit": ["中期論点を STEP に混ぜると、費用ゼロの話がぼやける"],
+          "ref": ["copilot-utilization-uplift-proposal\\gen.js（4. 全体像）"]
+        }
+      ]
+    },
+    {
+      "title": "各ステップを書く",
+      "steps": [
+        {
+          "title": "STEP 1 標準機能の開放を書く",
+          "aim": "リサーチャー・アナリスト・ノートブックを全員に届ける提案を、事実確認・安全性・用途の例で示す。",
+          "screen": { "type": "doc", "title": "STEP 1：標準の便利機能を全員に" },
+          "ops": [
+            { "text": "現状と対応を事実で書く", "lines": ["リサーチャー・アナリストはテナントでブロック中", "ノートブックの共有は製品側で提供済み"], "style": "bullets" },
+            { "text": "統制が維持される理由を書く", "lines": ["M365 のコンプライアンス境界内で動作", "外部エージェント・MCP のブロックは継続", "利用は監査ログの対象"], "style": "bullets", "mark": "開放は純正機能のみ" },
+            { "text": "3 つの機能を役割と例で並べる", "boxes": [ { "title": "リサーチャー", "text": "深い調査の専門家", "tone": "blue" }, { "title": "アナリスト", "text": "データ分析の専門家", "tone": "green" }, { "title": "ノートブック", "text": "資料をまとめる作業台", "tone": "orange" } ], "stamp": "白紙問題の解決" }
+          ],
+          "ok": ["3 機能それぞれに業務の例が 3 つ付いている"],
+          "pit": ["開放を「統制の緩和」と受け取られないよう、継続するブロックを並べて書く"],
+          "ref": ["copilot-utilization-uplift-proposal\\gen.js（STEP1 提案・3 ツールの価値）"]
+        },
+        {
+          "title": "STEP 2・3 と中期論点を書く",
+          "aim": "業務特化エージェントは別紙の要旨で示し、Power Platform とデータ基盤の論点をつなげて施策を連動させる。",
+          "screen": { "type": "doc", "title": "STEP 2 / STEP 3 / 中期論点" },
+          "ops": [
+            { "text": "STEP 2 は役割分担を 3 つに分ける", "columns": ["主体", "作り方"], "rows": [["利用者主体", "Agent Builder"], ["推進側主体", "Copilot Studio"], ["外部委託", "プロコード開発"]], "mark": "詳細は別紙提案書" },
+            { "text": "STEP 3 の活用の柱を書く", "lines": ["エージェント×フロー連携", "SP リスト＋Approvals＋Teams 通知", "DLP と環境の役割分担を先に整える"], "style": "bullets" },
+            { "text": "中期論点を協議の提案として書く", "note": { "title": "データ基盤", "text": "Box 集約を前提に、接続方式の検討会を並行で", "tone": "orange" }, "stamp": "施策が連動" }
+          ],
+          "ok": ["STEP 2 が別紙「業務特化エージェント提案書」を参照している"],
+          "pit": ["Box 集約は決定事項。方針の是非ではなく接続方式の協議として出す"],
+          "ref": ["copilot-utilization-uplift-proposal\\gen.js（STEP2・STEP3・中期論点）", "copilot-specialized-agents-proposal\\業務特化エージェント提案書.pptx"]
+        },
+        {
+          "title": "効果・進め方・まとめを書く",
+          "aim": "障壁と施策の対応で利用率が上がる理屈を示し、第 0〜3 期の進め方とまとめで採否の判断をお願いする。",
+          "screen": { "type": "doc", "title": "効果の見込み / 進め方 / まとめ" },
+          "ops": [
+            { "text": "障壁と施策を対応させる", "columns": ["障壁", "効く施策"], "rows": [["何を頼めばいいかわからない", "STEP 1"], ["自分の業務に関係がない", "STEP 2"], ["調べても業務が進まない", "STEP 3"]] },
+            { "text": "進め方を期で並べる", "boxes": [ { "title": "第 0 期", "text": "最初の打合せ", "tone": "gray" }, { "title": "第 1 期", "text": "〜1 か月", "tone": "blue" }, { "title": "第 2 期", "text": "1〜3 か月", "tone": "green" }, { "title": "第 3 期", "text": "3〜6 か月", "tone": "purple" } ], "flow": true },
+            { "text": "並行で接続方式の協議を置く", "boxes": [ { "title": "並行", "text": "接続方式の協議", "tone": "orange" } ] },
+            { "text": "まとめで採否と第 0 期の場をお願いする", "lines": ["現在地 / STEP 0 / STEP 1 / STEP 2 / STEP 3 / 中期"], "style": "plain", "stamp": "お願い" }
+          ],
+          "ok": ["効果測定の指標が第 0 期の目標値と同じ"],
+          "pit": ["効果の数字（IDC）は平均値。貴社の見込みとして書かない"],
+          "ref": ["copilot-utilization-uplift-proposal\\gen.js（9. 効果見込み〜11. まとめ）"]
+        }
+      ]
+    },
+    {
+      "title": "生成スクリプトを書く",
+      "steps": [
+        {
+          "title": "前作の土台を流用して gen.js を書く",
+          "aim": "業務特化エージェント提案書と同じ配色・部品関数を使い、2 つの提案書の見た目をそろえる。",
+          "screen": { "type": "editor", "title": "gen.js" },
+          "ops": [
+            { "text": "ワイド画面・配色・フォントを同じにする", "lines": ["pres.layout = \"LAYOUT_WIDE\"; // 13.33 x 7.5", "const C = { ink: \"17253B\", primary: \"1F4E79\",", "  accent: \"E8833A\", …, paleBlue: \"E4EEF8\" };", "const FONT = \"Meiryo UI\";"] },
+            { "text": "部品関数を引き継ぐ", "boxes": [ { "title": "slideBase / title", "tone": "blue" }, { "title": "card / chip", "tone": "green" }, { "title": "bullets / header", "tone": "orange" }, { "title": "bigStat", "text": "数字は 44pt に", "tone": "purple" } ] },
+            { "text": "ページ番号は通し番号で自動に振る", "lines": ["let pn = 0;", "pageNum(s, ++pn);"], "mark": "差し込んでもずれない", "stamp": "土台流用" }
+          ],
+          "ok": ["2 つの提案書で配色とフォントが同じ"],
+          "pit": ["ページ番号を手で書くと、スライドを差し込んだときにずれる"],
+          "ref": ["copilot-utilization-uplift-proposal\\gen.js（先頭〜bigStat）", "copilot-specialized-agents-proposal\\gen.js"]
+        },
+        {
+          "title": "15 枚のスライドを組み立てる",
+          "aim": "決めた骨組みどおりに 15 枚を書き、最後に PPTX ファイルとして書き出す。",
+          "screen": { "type": "editor", "title": "gen.js（スライド 1〜15）" },
+          "ops": [
+            { "text": "表紙に 4 つの段階を書く", "lines": ["「使われるAI」への底上げプラン", "⓪ 目標と進め方の合意 ① 標準の便利機能を全員に", "② 業務特化の成功事例 ③ Power Platform"], "style": "plain" },
+            { "text": "2〜15 枚目を順に並べる", "lines": ["2 現在地 / 3 精査 / 4 失敗パターン", "5 第0期 / 6 全体像 / 7〜8 STEP 1", "9 STEP 2 / 10 STEP 3 / 11 中期論点", "12 効果 / 13 進め方 / 14 まとめ / 15 出典"], "style": "plain" },
+            { "text": "PPTX に書き出す", "lines": ["pres.writeFile({ fileName:", "  \"…/利用率底上げ提案書.pptx\" })", "  .then(() => console.log(\"done\"));"], "stamp": "15 枚" }
+          ],
+          "ok": ["スライドの数が 15 枚で、出典が最後にある"],
+          "pit": ["出典スライドに「公表時点の値。実施時に再確認」の注記を入れる"],
+          "ref": ["copilot-utilization-uplift-proposal\\gen.js"]
+        }
+      ]
+    },
+    {
+      "title": "生成して確かめる",
+      "steps": [
+        {
+          "title": "生成して PNG で確かめる",
+          "aim": "node で PPTX を作り、全スライドを PNG に書き出して、文字のはみ出しや重なりを目で確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（copilot-utilization-uplift-proposal）" },
+          "ops": [
+            { "text": "gen.js を実行する", "lines": ["> node gen.js", "done"], "progress": "生成" },
+            { "text": "PowerPoint で全スライドを PNG に書き出す", "screen": { "type": "explorer", "title": "C:\\Users\\…\\copilot-utilization-uplift-proposal\\qa\\slides" }, "files": ["スライド1.PNG", "スライド2.PNG", "スライド3.PNG", "スライド4.PNG", "…", "スライド15.PNG"] },
+            { "text": "1 枚ずつ確かめる", "checks": ["文字がカードからはみ出していない", "STEP の札の色が全体像と同じ", "ページ番号が 1〜15 で続く"], "stamp": "15 枚確認" }
+          ],
+          "ok": ["qa\\slides に 15 枚の PNG がそろっている"],
+          "pit": ["PowerPoint で開いたままだと node gen.js が上書きに失敗する"],
+          "ref": ["copilot-utilization-uplift-proposal\\利用率底上げ提案書.pptx", "copilot-utilization-uplift-proposal\\qa\\slides\\スライド15.PNG"]
+        },
+        {
+          "title": "README を添えて保管する",
+          "aim": "第 0 期＋3 ステップの構成と、生成スクリプト・確認画像の関係を README に書いて残す。",
+          "screen": { "type": "editor", "title": "README.md" },
+          "ops": [
+            { "text": "概要に構成を書く", "lines": ["# 利用率底上げ 統合提案書（スライド）", "目標と進め方の合意（第 0 期）＋3 ステップ"] },
+            { "text": "同梱物を書く", "lines": ["- JavaScript（1 件）… gen.js", "- 画像（15 件）… qa/slides/スライド1.PNG ほか"] },
+            { "text": "記録を確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> git log --oneline", "3a3f077 README を追加（概要・収録ファイル・補足）", "3b46109 初期取り込み"], "stamp": "保管" }
+          ],
+          "ok": ["README の画像の件数（15 件）が qa\\slides と一致する"],
+          "pit": ["PPTX を手で直したら gen.js にも反映する"],
+          "ref": ["copilot-utilization-uplift-proposal\\README.md"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,216 @@
+{
+  "id": "linux-kernel-quest",
+  "title": "リナックスクエスト ～カーネルとディストリの中をのぞく～",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "mixed",
+  "summary": "システムコール・プロセス・スケジューラ・メモリ・名前空間などカーネルの仕組みと主要ディストリを調べ、WSL で 8 つの実験を流す実機ラボ、kernel.org・endoflife.date の最新情報、ディストリ図鑑を持つ 9 ステージのドット絵ゲームを作った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "WSL2", "System.Text.Json"],
+  "chapters": [
+    {
+      "title": "カーネルとディストリを調べる",
+      "steps": [
+        {
+          "title": "カーネルの版と機能の歴史を調べる",
+          "aim": "kernel.org の releases.json と kernelnewbies から、今の版と主な機能が入った版を出典つきで集める。",
+          "screen": { "type": "browser", "title": "https://www.kernel.org/releases.json" },
+          "ops": [
+            { "text": "releases.json の形を確かめる", "lines": ["latest_stable.version", "releases[]: moniker / version / iseol / released.isodate", "mainline と linux-next は一部が null"] },
+            { "text": "2026-10-09 時点の版を控える", "screen": { "type": "doc", "title": "docs\\調査メモ.md" }, "heading": "■ 1. カーネルの版", "columns": ["種別", "版"], "rows": [["mainline", "7.3-rc6"], ["stable", "7.2.9"], ["longterm", "6.18.55 / 6.12.112 / …"]] },
+            { "text": "機能と入った版を並べる", "heading": "■ 2. 機能と入った版", "columns": ["版", "機能"], "rows": [["3.18", "eBPF"], ["4.5", "cgroup v2 が安定版"], ["5.1", "io_uring"], ["6.6", "EEVDF が CFS を置き換え"], ["6.12", "PREEMPT_RT・sched_ext"]] },
+            { "text": "日付の合わない資料は使わない", "note": { "title": "注意", "text": "6.15 の日付表記は曜日と合わないため外した", "tone": "orange" }, "stamp": "版と機能" }
+          ],
+          "ok": ["機能ごとに kernelnewbies などの出典がある"],
+          "pit": ["7.0 は技術的な節目ではない。番号の都合で上がっただけ"],
+          "ref": ["linux-kernel-quest\\docs\\調査メモ.md（1. 2.）"]
+        },
+        {
+          "title": "仕組みの数値とディストリを調べる",
+          "aim": "システムコール番号・nice の重み・名前空間・ケーパビリティと、10 ディストリの現行版を出典つきで集める。",
+          "screen": { "type": "doc", "title": "docs\\調査メモ.md" },
+          "ops": [
+            { "text": "x86_64 のシステムコール番号を控える", "heading": "■ 3. 起動・システムコール", "columns": ["番号", "名前"], "rows": [["0", "read"], ["59", "execve"], ["61", "wait4"], ["230", "clock_nanosleep"], ["435", "clone3"]] },
+            { "text": "スケジューラと隔離の数値を控える", "heading": "■ 4. 隔離とセキュリティ", "lines": ["nice 0 の重み 1024、nice 10 は 110", "名前空間 8 種類（mnt 2.4.19 〜 time 5.6）", "ケーパビリティは 41 個"] },
+            { "text": "ディストリの現行版を endoflife.date で調べる", "heading": "■ 5. ディストリビューション", "columns": ["ディストリ", "現行", "カーネル"], "rows": [["Ubuntu", "26.04 LTS", "7.0"], ["Debian", "13 trixie", "6.12"], ["RHEL", "10.2", "6.12"], ["Alpine", "3.24", "6.18 LTS"]] },
+            { "text": "出典を確かめられない既定値は「未確認」にする", "lines": ["?Ubuntu・Debian の AppArmor", "?RHEL 系の xfs、Arch の mkinitcpio"], "mark": "アプリでは ？ を付ける", "stamp": "調査メモ" }
+          ],
+          "ok": ["未確認の項目が調査メモで区別されている"],
+          "pit": ["endoflife.date の eol は日付のことも真偽値のこともある"],
+          "ref": ["linux-kernel-quest\\docs\\調査メモ.md（3. 4. 5.）"]
+        },
+        {
+          "title": "この PC の WSL で挙動を確かめる",
+          "aim": "4 つのディストリが同じカーネルを共有していることや、syscall・nice・名前空間の挙動を実際に測る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell" },
+          "ops": [
+            { "text": "どのディストリも同じカーネルかを見る", "lines": ["> wsl -d Ubuntu-26.04 -- uname -r", "6.18.33.2-microsoft-standard-WSL2", "*Ubuntu 26.04 が本来使う 7.0 ではない"] },
+            { "text": "動いている最中の syscall 番号を見る", "lines": ["> cat /proc/self/syscall", "0 …（read の中）", "*sleep は 230、子を待つ親は 61"] },
+            { "text": "nice 0 と nice 10 を同じ CPU で競わせる", "columns": ["", "値"], "rows": [["実測", "+87.9〜90.1%"], ["重みの比", "90.3%"]] },
+            { "text": "分かったことを調査メモに書く", "screen": { "type": "doc", "title": "docs\\調査メモ.md" }, "heading": "■ 6. この PC の WSL で実測したこと", "lines": ["Ubuntu 26.04 の ls は Rust 製 coreutils", "Oracle Linux 9.1 の PID 1 は WSL の /init", "LSM は組み込みだが、動いているものは無し"], "stamp": "実測 2026-10-09" }
+          ],
+          "ok": ["実測値と理論値（重みの比）が並べて書いてある"],
+          "pit": ["bash は sh -c 'コマンド 1 つ' で fork しない。親を待つ実験は 2 コマンドにする"],
+          "ref": ["linux-kernel-quest\\docs\\調査メモ.md（6. この PC の WSL で実測したこと）"]
+        }
+      ]
+    },
+    {
+      "title": "構成を決めて土台を作る",
+      "steps": [
+        {
+          "title": "9 ステージと 4 つの画面を決める",
+          "aim": "ぼうけん・実機ラボ・最新情報・ディストリ図鑑の 4 画面と、ブートからディストリまでの 9 ステージを決める。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "4 つの画面の役割を決める", "boxes": [ { "title": "ぼうけん", "text": "9 ステージ・57 場面", "tone": "blue" }, { "title": "実機ラボ", "text": "WSL で 8 実験", "tone": "green" }, { "title": "最新情報", "text": "kernel.org・endoflife.date", "tone": "orange" }, { "title": "ディストリ図鑑", "text": "10 ディストリ", "tone": "purple" } ] },
+            { "text": "カーネルの中を順にたどる 9 ステージにする", "columns": ["#", "ステージ"], "rows": [["1", "電源オン ～ブート～"], ["2", "カーネルの門 ～システムコール～"], ["3", "プロセスの誕生"], ["4", "スケジューラの舞台"], ["5", "メモリの迷宮"]] },
+            { "text": "残りの 4 ステージを足す", "rows": [["6", "ファイルの都"], ["7", "ネットワークの港"], ["8", "隔離の城 ～コンテナの正体～"], ["9", "ディストリの大陸"]], "stamp": "9 ステージ" }
+          ],
+          "ok": ["各ステージにクイズ 3 問、用語ずかんは 41 語"],
+          "pit": ["ディストリの話は最後にまとめ、カーネルの仕組みと混ぜない"],
+          "ref": ["linux-kernel-quest\\README.md（できること）", "linux-kernel-quest\\src\\LinuxQuest.Core\\Content\\StageCatalog.cs"]
+        },
+        {
+          "title": "ソリューションを作る",
+          "aim": "Core を Lab・Live・Knowledge・Content・Data に分け、App は WinForms、Tests は外部パッケージなしで作る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（linux-kernel-quest）" },
+          "ops": [
+            { "text": "ソリューションと 3 プロジェクトを作る", "lines": ["> dotnet new sln -n LinuxQuest --format slnx", "> dotnet new classlib -n LinuxQuest.Core -o src\\LinuxQuest.Core", "> dotnet new winforms -n LinuxQuest.App -o src\\LinuxQuest.App", "> dotnet new console -n LinuxQuest.Tests -o tests\\LinuxQuest.Tests"] },
+            { "text": "Core のフォルダーを分ける", "screen": { "type": "explorer", "title": "src\\LinuxQuest.Core" }, "files": ["Lab/", "Live/", "Knowledge/", "Content/", "Data/", "Game/", "Pixel/"] },
+            { "text": "WSL の控え lab-snapshot.json を Data に置いて埋め込む", "files": ["Data/lab-snapshot.json"], "mark": "WSL が無い PC 向け", "stamp": "土台" }
+          ],
+          "ok": ["LinuxQuest.slnx に 3 つのプロジェクトが入っている"],
+          "pit": ["exe 名は LinuxQuest。フォルダー名（linux-kernel-quest）と違う"],
+          "ref": ["linux-kernel-quest\\LinuxQuest.slnx", "linux-kernel-quest\\src\\LinuxQuest.Core\\LinuxQuest.Core.csproj"]
+        }
+      ]
+    },
+    {
+      "title": "実機ラボを作る（Core/Lab）",
+      "steps": [
+        {
+          "title": "WSL で読むだけの診断を流す",
+          "aim": "wsl -l -q でディストリを選び、wsl -d … -u root -- sh -s で診断スクリプトを流して結果を読む。",
+          "screen": { "type": "editor", "title": "src\\LinuxQuest.Core\\Lab\\WslRunner.cs" },
+          "ops": [
+            { "text": "ディストリを列挙して root でスクリプトを流す", "lines": ["wsl -l -q", "wsl -d <ディストリ> -u root -- sh -s"], "style": "terminal" },
+            { "text": "診断でカーネル・プロセス・メモリ・隔離を読む", "screen": { "type": "editor", "title": "src\\LinuxQuest.Core\\Lab\\ProbeScript.cs" }, "lines": ["uname -r / cat /proc/cmdline", "cat /proc/1/comm（PID 1 は誰か）", "/sys/kernel/security/lsm（動いている LSM）", "readlink /proc/self/ns/*（名前空間）"] },
+            { "text": "結果を ProbeResult で読み取る", "screen": { "type": "editor", "title": "src\\LinuxQuest.Core\\Lab\\ProbeResult.cs" }, "lines": ["kernel.release=6.18.33.2-microsoft-standard-WSL2", "pid1=systemd", "lsm=…（動いている LSM の一覧）"], "stamp": "読むだけ" }
+          ],
+          "ok": ["4 つのディストリの診断結果が比較タブに並ぶ"],
+          "pit": ["CRLF のままスクリプトを渡すと sh が止まる。LF にそろえる"],
+          "ref": ["linux-kernel-quest\\src\\LinuxQuest.Core\\Lab\\WslRunner.cs", "linux-kernel-quest\\src\\LinuxQuest.Core\\Lab\\ProbeScript.cs"]
+        },
+        {
+          "title": "8 つの実験を作る",
+          "aim": "fork・syscall・nice・PID 名前空間・UTS 名前空間・ケーパビリティ・メモリ地図・OOM の実験を、設定を変えずに流す。",
+          "screen": { "type": "editor", "title": "src\\LinuxQuest.Core\\Lab\\ProbeScript.cs" },
+          "ops": [
+            { "text": "実験を 8 つ並べる", "columns": ["実験", "見るもの"], "rows": [["fork", "子の PID と親 PID"], ["syscall", "/proc/PID/syscall"], ["nice", "CPU 時間の取り分"], ["pidns / uts", "unshare の中と外"], ["caps", "root と nobody の CapEff"], ["maps / oom", "/proc/self/maps・oom_score"]] },
+            { "text": "nice の実験は同じ CPU に縛って 2 秒回す", "lines": ["taskset -c 0 sh -c 'while :; do :; done' & a=$!", "taskset -c 0 nice -n 10 sh -c 'while :; do :; done' & b=$!", "sleep 2", "echo nice0_ns=$(cut -d' ' -f1 /proc/$a/schedstat)"] },
+            { "text": "PID 名前空間の中で自分が PID 1 になるかを見る", "lines": ["unshare --pid --fork --mount-proc sh -c \\", "  'echo inner_pid=$$ inner_procs=…'"] },
+            { "text": "作者の PC の結果を確かめる", "boxes": [ { "title": "nice", "text": "87.9〜90.1%", "tone": "blue" }, { "title": "pidns", "text": "中は PID 1", "tone": "green" }, { "title": "caps", "text": "41 個と 0 個", "tone": "orange" }, { "title": "oom", "text": "666 → 999〜1000", "tone": "red" } ], "stamp": "8 つの実験" }
+          ],
+          "ok": ["nice の取り分が理論値 90.3% から 5 ポイント以内"],
+          "pit": ["taskset が無いディストリでは nice の実験を流せない。エラーとして返す"],
+          "ref": ["linux-kernel-quest\\src\\LinuxQuest.Core\\Lab\\ProbeScript.cs", "linux-kernel-quest\\src\\LinuxQuest.Core\\Lab\\ExperimentReader.cs"]
+        }
+      ]
+    },
+    {
+      "title": "最新情報と図鑑を作る",
+      "steps": [
+        {
+          "title": "kernel.org と endoflife.date を取る",
+          "aim": "カーネルの mainline・stable・longterm と各ディストリの現行版・サポート終了日を取り、取れないときは控えを出す。",
+          "screen": { "type": "editor", "title": "src\\LinuxQuest.Core\\Live\\LiveData.cs" },
+          "ops": [
+            { "text": "取りに行く URL と製品名を決める", "lines": ["KernelOrgUrl = \"https://www.kernel.org/releases.json\";", "EolBase = \"https://endoflife.date/api/\";", "[\"ubuntu\", \"debian\", \"fedora\", \"rhel\", \"almalinux\",", " \"rocky-linux\", \"opensuse\", \"alpine-linux\"]"], "mark": "alpine は転送先の名前で" },
+            { "text": "読み取りを通信から切り離す", "lines": ["public static List<KernelRelease> ParseKernelOrg(string json)", "public static List<EolCycle> ParseEndOfLife(string product, string json)"] },
+            { "text": "サポート中で一番新しいサイクルを選ぶ", "lines": ["Cycles.Where(c => c.Product == product", "    && LiveParser.IsSupported(c, today))", "  .OrderByDescending(c => c.ReleaseDate).FirstOrDefault();"] },
+            { "text": "取れないときの控えを書き出す", "screen": { "type": "editor", "title": "src\\LinuxQuest.Core\\Live\\LiveSnapshotData.cs" }, "lines": ["/// ネットワークに出られないときの控え。", "/// 手で直さず、tests の --capture で作り直す。"], "stamp": "最新情報" }
+          ],
+          "ok": ["Enter で取得し、取れなければ控えの日付つきで出る"],
+          "pit": ["eol が true / false の製品がある。日付と真偽値の両方を読む"],
+          "ref": ["linux-kernel-quest\\src\\LinuxQuest.Core\\Live\\LiveData.cs", "linux-kernel-quest\\src\\LinuxQuest.Core\\Live\\LiveSnapshotWriter.cs"]
+        },
+        {
+          "title": "ディストリ図鑑を作る",
+          "aim": "10 ディストリの系統・カーネル・パッケージ・init・強制アクセス制御などを、出典の有無つきで持たせる。",
+          "screen": { "type": "editor", "title": "src\\LinuxQuest.Core\\Knowledge\\DistroCatalog.cs" },
+          "ops": [
+            { "text": "ディストリを 1 件ずつ書く", "lines": ["new(\"ubuntu\", \"Ubuntu\", \"Debian 系\", \"ubuntu\",", "    \"26.04 LTS\", \"2026-04-23\", \"2031-05-29 (ESM 2036)\", \"7.0\",", "new(\"alpine\", \"Alpine Linux\", \"独立 (小さく軽い)\", …"] },
+            { "text": "10 ディストリをそろえる", "files": ["Ubuntu", "Debian", "Fedora", "RHEL", "AlmaLinux", "Rocky Linux", "openSUSE Leap", "Tumbleweed", "Arch Linux", "Alpine Linux"] },
+            { "text": "出典を確かめていない値に橙の ？ を付ける", "screen": { "type": "viewer", "title": "リナックスクエスト - ディストリ図鑑" }, "lines": ["os-release ID = ubuntu", "強制アクセス制御  AppArmor ?", "橙の ? = 出典未確認の一般的な既定値"], "mark": "O で出典を開く", "stamp": "10 ディストリ" }
+          ],
+          "ok": ["図鑑の値ごとに出典 URL があるか ？ が付いている"],
+          "pit": ["Arch と Tumbleweed は endoflife.date に項目が無い（ローリング）"],
+          "ref": ["linux-kernel-quest\\src\\LinuxQuest.Core\\Knowledge\\DistroCatalog.cs", "linux-kernel-quest\\src\\LinuxQuest.App\\Scenes\\DistroBookScene.cs"]
+        }
+      ]
+    },
+    {
+      "title": "台本と画面を作る",
+      "steps": [
+        {
+          "title": "カーネルの知識と台本を書く",
+          "aim": "syscall 番号・nice の重み・名前空間を KernelFacts にまとめ、台詞に実機ラボの値を差し込む。",
+          "screen": { "type": "editor", "title": "src\\LinuxQuest.Core\\Knowledge\\KernelFacts.cs" },
+          "ops": [
+            { "text": "nice の重みを core.c の表どおりに持つ", "lines": ["/// nice 0 = 1024 (sched_prio_to_weight)", "public static int Weight(int nice) =>", "    NiceWeights[Math.Clamp(nice, -20, 19) + 20];"] },
+            { "text": "ケーパビリティの 16 進を名前に直す", "lines": ["public static IReadOnlyList<string> Decode(string hex)"] },
+            { "text": "台詞に実験の値を差し込む", "screen": { "type": "editor", "title": "src\\LinuxQuest.Core\\Content\\StageCatalog.cs" }, "lines": ["No = 4, Title = \"スケジューラの舞台\",", "MapName = \"時間の舞台\", Phase = Phase.Kernel,", "// 例:「実測 89.8%、重みの比なら 90.3%」"], "mark": "LabFacts が埋める", "stamp": "57 場面" }
+          ],
+          "ok": ["全台詞が会話窓 3 行に収まり、差し込みが必ず解決される"],
+          "pit": ["実測値は PC ごとに変わる。長い値でも 3 行に収める"],
+          "ref": ["linux-kernel-quest\\src\\LinuxQuest.Core\\Knowledge\\KernelFacts.cs", "linux-kernel-quest\\src\\LinuxQuest.Core\\Content\\LabFacts.cs"]
+        },
+        {
+          "title": "ステージ・ラボ・最新情報の画面を作る",
+          "aim": "57 場面のドット絵と、7 タブの実機ラボ、最新情報、ディストリ図鑑の画面を作ってキーで行き来できるようにする。",
+          "screen": { "type": "viewer", "title": "リナックスクエスト ～カーネルとディストリの中をのぞく～" },
+          "ops": [
+            { "text": "場面名ごとに描画関数を書く", "screen": { "type": "editor", "title": "src\\LinuxQuest.App\\Art\\StageArt.cs" }, "lines": ["[\"s1_dmesg\"] = S1Dmesg, [\"s1_pid1\"] = S1Pid1,", "[\"s2_entry\"] = S2Entry, [\"s2_table\"] = S2Table,"] },
+            { "text": "実機ラボを 7 タブにする", "screen": { "type": "viewer", "title": "リナックスクエスト - 実機ラボ" }, "boxes": [ { "title": "概要" }, { "title": "カーネル" }, { "title": "プロセス" }, { "title": "メモリ" }, { "title": "隔離" }, { "title": "実験", "tone": "orange" }, { "title": "比較", "tone": "green" } ] },
+            { "text": "キーを割り当てる", "columns": ["キー", "動き"], "rows": [["L", "実機ラボ"], ["1〜8", "実験を実行"], ["A", "全ディストリを診断"], ["G / Tab", "用語ずかん / ディストリ図鑑"]] },
+            { "text": "最新情報の画面で取得する", "button": "取得", "click": "Enter", "stamp": "4 つの画面" }
+          ],
+          "ok": ["タイトルから 4 つの画面すべてに行ける"],
+          "pit": ["取得中も画面を止めない（非同期で取る）"],
+          "ref": ["linux-kernel-quest\\src\\LinuxQuest.App\\Scenes\\LabScene.cs", "linux-kernel-quest\\src\\LinuxQuest.App\\Scenes\\LatestScene.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "57 件のテストを流す",
+          "aim": "台本・読み取り・実験の理屈・JSON の読み取り・描画・画面遷移と、WSL の結合テストを確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（linux-kernel-quest）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet run --project tests\\LinuxQuest.Tests"] },
+            { "text": "控えの実験結果が理屈どおりかを確かめる", "checks": ["nice の取り分が理論値から 5 ポイント以内", "syscall 番号が表と合う", "PID 名前空間の中で PID 1", "eol が日付でも真偽値でも読める"] },
+            { "text": "全 57 場面を控えと空のデータで描く", "lines": ["  ✓ 6 つの時刻で描いて会話窓にはみ出さない", "  ✓ この PC の WSL で診断と実験を流す", "+57 件 合格"], "stamp": "テスト合格" }
+          ],
+          "ok": ["57 件すべて合格"],
+          "pit": ["WSL が無い PC では結合テストを省略する"],
+          "ref": ["linux-kernel-quest\\tests\\LinuxQuest.Tests\\CoreTests.cs", "linux-kernel-quest\\tests\\LinuxQuest.Tests\\AppTests.cs"]
+        },
+        {
+          "title": "控えを作り直して発行する",
+          "aim": "--capture で WSL と最新情報の控えを作り直し、ホスト名を伏せてから dist に発行する。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（linux-kernel-quest）" },
+          "ops": [
+            { "text": "控えを作り直す", "lines": ["> dotnet run --project tests\\LinuxQuest.Tests -- --capture .", "ラボの控え: 4 ディストリビューション", "最新情報の控え: カーネル … 件 / サイクル … 件"] },
+            { "text": "控えにホスト名を残さない", "screen": { "type": "editor", "title": "tests\\LinuxQuest.Tests\\Program.cs" }, "lines": ["// 控えにホスト名を残さない", "r.Values[\"hostname\"] = \"(省略)\";"], "mark": "UTS 実験の値も伏せる" },
+            { "text": "dist に発行して起動.cmd で起動する", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（linux-kernel-quest）" }, "lines": ["> dotnet publish src\\LinuxQuest.App -c Release -o dist", "> .\\起動.cmd"], "progress": "発行" },
+            { "text": "全 72 画面を撮って README に貼る", "screen": { "type": "explorer", "title": "linux-kernel-quest\\docs\\screenshots" }, "files": ["00_title.png", "s4_04_s4_experiment.png", "s8_02_s8_pidns.png", "95_lab_6_比較.png", "96_latest.png"], "stamp": "完成" }
+          ],
+          "ok": ["控えの JSON にホスト名が入っていない"],
+          "pit": ["控えの C# は UTF-8（BOM 付き）、JSON は BOM なしで書く"],
+          "ref": ["linux-kernel-quest\\tests\\LinuxQuest.Tests\\Program.cs", "linux-kernel-quest\\起動.cmd", "linux-kernel-quest\\README.md"]
+        }
+      ]
+    }
+  ]
+}

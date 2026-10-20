@@ -1,0 +1,210 @@
+{
+  "id": "ai-adoption-proposal",
+  "title": "AI 導入課題への具体提案（基幹ナレッジエージェント最優先戦略）",
+  "category": "提案書・申請書・統制文書",
+  "kind": "research",
+  "summary": "M365 Copilot 全社割当済み・基幹接続不可・保管は Dataverse 限定という制約の中で、どこから着手するかと着手前に潰す未確認事項を、1 枚の HTML 提案書にまとめた流れ",
+  "tech": ["HTML", "CSS", "Microsoft Learn", "Copilot Studio", "Dataverse"],
+  "chapters": [
+    {
+      "title": "前提と材料をそろえる",
+      "steps": [
+        {
+          "title": "制約と前提を書き出す",
+          "aim": "提案の土台になるライセンス・接続・保管先の制約を先に言い切り、後の判断がぶれないようにする。",
+          "screen": { "type": "doc", "title": "前提メモ.md - メモ帳" },
+          "ops": [
+            { "text": "ライセンスの前提を書く", "heading": "■ ライセンス", "lines": ["M365 E3 + M365 Copilot 全ユーザー割当済み", "Power Apps ライセンスが約 900 余っている"] },
+            { "text": "接続と保管先の制約を書く", "heading": "■ 制約", "lines": ["*基幹システムへは接続できない", "*SharePoint・Box 保管は NG", "*保管は Dataverse のみ許容"], "mark": "提案はこの枠の中で考える" },
+            { "text": "風土と提案の進め方を書く", "heading": "■ 風土と進め方", "lines": ["理屈ではなく見えるもので動く", "提案者が単独で操作・完結できる手順にする"] },
+            { "text": "作成日を決めて記す", "lines": ["作成日: 2026-08-03"], "style": "plain", "stamp": "前提確定" }
+          ],
+          "ok": ["ライセンス・制約・風土の 3 つがメモにある"],
+          "pit": ["制約を曖昧にすると、後で Premium 前提の案が混ざる"],
+          "ref": ["ai-adoption-proposal\\index.html（冒頭の前提）", "ai-adoption-proposal\\README.md"]
+        },
+        {
+          "title": "公式ドキュメントを出典に集める",
+          "aim": "課金・ライセンス・Dataverse for Teams の記述を Microsoft Learn の一次情報で裏付けられるようにする。",
+          "screen": { "type": "browser", "title": "https://learn.microsoft.com/ja-jp/" },
+          "ops": [
+            { "text": "Copilot Studio のドキュメントを開く", "lines": ["microsoft-copilot-studio/"], "style": "plain" },
+            { "text": "Power Platform 管理のドキュメントを開く", "lines": ["power-platform/admin/"], "style": "plain" },
+            { "text": "Dataverse for Teams の 2 ページを開く", "lines": ["power-apps/teams/overview-data-platform", "power-platform/admin/about-teams-environment"], "style": "plain", "mark": "環境作成制限が効かない旨の根拠" },
+            { "text": "出典 4 件を参考欄に控える", "columns": ["出典", "使う所"], "rows": [["Copilot Studio", "課金（U-2）"], ["PP 管理", "環境・課金"], ["DV for Teams 概要", "受け皿 3-3"], ["Teams 環境について", "統制 3 点セット"]], "stamp": "出典 4 件" }
+          ],
+          "ok": ["参考欄に learn.microsoft.com の 4 URL がある"],
+          "pit": ["課金の記述は確証がない。実測（U-2）で確定させる前提で書く"],
+          "ref": ["ai-adoption-proposal\\index.html（5. 参考）"]
+        }
+      ]
+    },
+    {
+      "title": "骨組みと結論を決める",
+      "steps": [
+        {
+          "title": "章立てを決める",
+          "aim": "結論から入り、確認事項・提案・やらないこと・未確認事項・着手条件の順に読める骨組みにする。",
+          "screen": { "type": "doc", "title": "目次.md - メモ帳" },
+          "ops": [
+            { "text": "0〜6 の 7 章を並べる", "lines": ["0. 結論サマリー", "1. 最優先の確認事項（900 ライセンス）", "2. 提案①（本命）基幹ナレッジエージェント", "3. 提案② Power Apps / Power Automate", "4. やらない方がいいこと", "5. 未確認事項一覧", "6. 着手判断の 3 条件"], "style": "plain" },
+            { "text": "結論を先頭に置く理由を書き添える", "note": { "title": "結論が先", "text": "読み手は管理部。最初の 1 画面で判断できるようにする", "tone": "blue" } },
+            { "text": "目次から各章へ飛べるようにする", "lines": ["<nav class=\"toc\"> … <a href=\"#sec0\">"], "style": "code", "stamp": "7 章" }
+          ],
+          "ok": ["目次の 7 項目が section の id（sec0〜sec6）と対応している"],
+          "pit": ["提案を先に書くと、確認事項（U-1）が後回しに見える"],
+          "ref": ["ai-adoption-proposal\\index.html（nav.toc）"]
+        },
+        {
+          "title": "結論サマリーを 3 枚のカードにする",
+          "aim": "勝ち筋・着手前の確認・工数の実態を 3 枚に絞り、一目で方針が伝わるようにする。",
+          "screen": { "type": "stage", "title": "0. 結論サマリー" },
+          "ops": [
+            { "text": "結論 1: 勝ち筋を 1 本に絞る", "boxes": [ { "title": "結論 1", "text": "勝ち筋は基幹ナレッジエージェント一本", "tone": "blue" } ] },
+            { "text": "結論 2: 着手前にそろえる 3 点を書く", "boxes": [ { "title": "結論 2", "text": "SKU 確認・課金実測・DV for Teams 統制", "tone": "orange" } ] },
+            { "text": "結論 3: 工数の 8 割は記事作成と書く", "boxes": [ { "title": "結論 3", "text": "記事作成 8 割が提案者の主戦場", "tone": "green" } ] },
+            { "text": "設計思想を callout で添える", "note": { "title": "この提案の設計思想", "text": "説得はしない。既存の画面に出る実物を小さく見せる", "tone": "purple" }, "stamp": "結論 3 点" }
+          ],
+          "ok": ["3 枚のカードが .verdict の中に並んでいる"],
+          "pit": ["結論を 4 つ以上にすると、最優先が伝わらない"],
+          "ref": ["ai-adoption-proposal\\index.html（sec0 結論サマリー）"]
+        }
+      ]
+    },
+    {
+      "title": "提案の本文を書く",
+      "steps": [
+        {
+          "title": "最優先の確認事項を書く",
+          "aim": "余っている 900 ライセンスの SKU 次第で戦況が変わることを、5 分の確認手順と表で示す。",
+          "screen": { "type": "doc", "title": "1. 最優先の確認事項" },
+          "ops": [
+            { "text": "5 分の確認手順を 3 行で書く", "lines": ["M365 管理センター > 課金 > ライセンス を開く", "正式 SKU 名を確かめる", "未割当 900 の内訳と購入経緯を控える"] },
+            { "text": "SKU ごとの意味と影響を表にする", "columns": ["SKU", "影響"], "rows": [["Premium (per user)", "+戦況が変わる"], ["per app", "?限定的に有効"], ["試用版・Developer", "!現状維持"]] },
+            { "text": "政治的な副産物を書き添える", "note": { "title": "政治的な副産物", "text": "既に払っている金を活かす＝新規コストゼロの論理", "tone": "orange" }, "stamp": "U-1" }
+          ],
+          "ok": ["SKU 別の 3 行と確認手順 3 行がそろっている"],
+          "pit": ["「Power Apps」とだけ書くと SKU の違いが伝わらない"],
+          "ref": ["ai-adoption-proposal\\index.html（sec1）"]
+        },
+        {
+          "title": "提案①の構築手順 Step 1〜6 を書く",
+          "aim": "Copilot Studio と Dataverse ナレッジで、提案者 1 人が完結できる構築の順番を示す。",
+          "screen": { "type": "stage", "title": "2-1. 構築手順（Step 1〜6）" },
+          "ops": [
+            { "text": "Step 1〜3（作る・ひとりで試す）を並べる", "boxes": [ { "title": "Step 1", "text": "Dataverse テーブル設計", "tone": "blue" }, { "title": "Step 2", "text": "Copilot Studio で作成", "tone": "blue" }, { "title": "Step 3", "text": "ひとりテスト＋実測 2 つ", "tone": "orange" } ], "flow": true },
+            { "text": "Step 4〜6（広げる・育てる）を並べる", "boxes": [ { "title": "Step 4", "text": "サポート担当 2〜3 名に個別共有", "tone": "green" }, { "title": "Step 5", "text": "育てる運転（最重要）", "tone": "purple" }, { "title": "Step 6", "text": "スクショ＋操作例を記事化", "tone": "green" } ], "flow": true },
+            { "text": "テーブルは 2 本＋αにする理由を書く", "lines": ["ナレッジ記事: 質問/回答/手順/同義語/画面JSON", "未回答ログ: 答えられなかった質問の受け皿", "用語辞書は独立テーブルにしない"], "style": "bullets" },
+            { "text": "個別共有は制限の対象外と根拠を書く", "note": { "title": "MC1138797", "text": "制限は組織全体共有リンクのみ。個別共有は対象外", "tone": "blue" }, "stamp": "Step 6 本" }
+          ],
+          "ok": ["6 つの Step が番号付きの .step で並んでいる"],
+          "pit": ["Step 3 の画像サイズ実測（U-3）前に記事を量産しない"],
+          "ref": ["ai-adoption-proposal\\index.html（2-1 構築手順）"]
+        },
+        {
+          "title": "メリット・リスク・運用原則を書く",
+          "aim": "良い点と危うい点を率直に並べ、運用の境界線を原則 5 つで明文化する。",
+          "screen": { "type": "doc", "title": "2-2〜2-4" },
+          "ops": [
+            { "text": "メリット 6 件を表にする", "columns": ["メリット", "要点"], "rows": [["追加費用ほぼゼロ", "U-2 を除き既存で完結"], ["新しい UI 不要", "Teams にそのまま出る"], ["効果が数字で見える", "問い合わせ件数"], ["最初の味方", "サポート担当が受益者"], ["制約に適合", "Dataverse 前提で問題なし"], ["橋頭堡", "全社員との接点"]] },
+            { "text": "リスク①〜⑤を書く", "columns": ["リスク", "扱い"], "rows": [["① Base64 画像サイズ", "?対処方針あり"], ["② 記事作成が 8 割", "+適性合致"], ["③ 用語ゆらぎ", "同義語欄で吸収"], ["④ 口頭の方が早い", "手柄設計"], ["⑤ 共有ブロック", "!政治リスク"]] },
+            { "text": "運用設計の原則 5 つを書く", "lines": ["① DWH の領域を侵さない", "② サポート担当を置き換えない", "③ 未登録基準の応答設計", "④ ルールは育てる前提", "⑤ 分岐軸は 2 軸タグ（受注前後・種別）"], "style": "bullets", "stamp": "原則 5 つ" }
+          ],
+          "ok": ["メリット 6・リスク 5・原則 5 がそろっている"],
+          "pit": ["リスクを隠すと管理部の信用を失う。「率直に」と見出しに出す"],
+          "ref": ["ai-adoption-proposal\\index.html（2-2・2-3・2-4）"]
+        },
+        {
+          "title": "提案②の境界表と受け皿を書く",
+          "aim": "Power Apps / Power Automate で「ここまでなら最後まで動く」線を信号色で示し、受け皿と統制を合わせて出す。",
+          "screen": { "type": "doc", "title": "3. 提案② Power Apps / Power Automate" },
+          "ops": [
+            { "text": "信号色の境界表を作る（E3 ＋追加費用ゼロ）", "columns": ["区分", "対象の例"], "rows": [["+緑: 最後まで動く", "標準コネクタ・承認・DV for Teams"], ["?黄: 条件付き", "テンプレ・SP・PAD・D365"], ["!赤: Premium 必須", "HTTP・カスタム・SQL"]], "mark": "禁止線ではなく完走保証線" },
+            { "text": "受け皿の候補 3 つを比べる", "columns": ["受け皿", "評価"], "rows": [["① Dataverse for Teams", "+本命（2GB・M365 同梱）"], ["② OneDrive の Excel", "入口専用"], ["③ データを持たない型", "Forms→承認→通知"]] },
+            { "text": "統制 3 点セットを添える", "boxes": [ { "title": "入口制御", "text": "Teams のアプリ許可ポリシー", "tone": "blue" }, { "title": "検知・台帳", "text": "定期棚卸し＋DLP", "tone": "orange" }, { "title": "公式受け皿", "text": "認定チーム環境を少数に", "tone": "green" } ] },
+            { "text": "900 ライセンスとの接続と土台パーツを書く", "lines": ["Premium per user なら二段構え", "per app / 残骸なら緑範囲で完結", "テンプレは緑範囲だけで作る"], "style": "bullets", "stamp": "3-1〜3-5" }
+          ],
+          "ok": ["境界表の 3 区分と受け皿 3 案、統制 3 点がある"],
+          "pit": ["環境作成制限は DV for Teams に効かない。別建ての統制が要る"],
+          "ref": ["ai-adoption-proposal\\index.html（sec3）"]
+        }
+      ]
+    },
+    {
+      "title": "判断材料をまとめる",
+      "steps": [
+        {
+          "title": "やらないことと未確認事項を表にする",
+          "aim": "断定していない点を U-1〜U-6 として潰す順に並べ、やらないことも理由付きで示す。",
+          "screen": { "type": "doc", "title": "4. やらない方がいいこと / 5. 未確認事項一覧" },
+          "ops": [
+            { "text": "やらないこと 4 件を理由付きで書く", "columns": ["やらないこと", "理由"], "rows": [["Box AI か Copilot かの決着待ち", "放置で正解"], ["全社教育の先行整備", "刺さる実物が先"], ["安全衛生の AI 内製", "外注継続が妥当"], ["RPA ログインの説得", "負け戦"]] },
+            { "text": "未確認事項を U-1〜U-6 で並べる", "columns": ["ID", "未確認事項", "影響度"], "rows": [["U-1", "900 ライセンスの SKU", "!全体の分岐点"], ["U-2", "DV ナレッジの課金", "費用前提"], ["U-3", "Base64 画像の上限", "?対処方針あり"], ["U-4", "Dataverse 容量", "+棚卸済み"], ["U-5", "DV for Teams の可否", "提案②の前提"], ["U-6", "アプリ許可ポリシーの影響", "統制設計の要"]] },
+            { "text": "各行に確認方法を書く", "lines": ["U-1: 管理センターで SKU 名確認（5 分）", "U-2: ひとりテストで消費メーター実測", "U-6: テストユーザーで実機検証"], "style": "bullets", "stamp": "U-1〜U-6" }
+          ],
+          "ok": ["U-1〜U-6 に確認方法と影響度がそろっている"],
+          "pit": ["未確認のまま断定口調で書かない（末尾に暫定情報と明記する）"],
+          "ref": ["ai-adoption-proposal\\index.html（sec4・sec5）"]
+        },
+        {
+          "title": "着手判断の 3 条件を書く",
+          "aim": "3 つがそろうまで記事量産も共有もしない、という止め所を A・B・C で示す。",
+          "screen": { "type": "stage", "title": "6. 着手判断の 3 条件" },
+          "ops": [
+            { "text": "条件 A: SKU 確認（U-1）", "boxes": [ { "title": "A", "text": "SKU 確認が済んでいる", "tone": "blue" } ] },
+            { "text": "条件 B: 課金実測とカード実測 1 枚", "boxes": [ { "title": "B", "text": "課金実測（U-2）＋カード 1 枚（U-3）", "tone": "orange" } ] },
+            { "text": "条件 C: 社内知の供給と手柄設計", "boxes": [ { "title": "C", "text": "週次 15 分の供給・検収の合意", "tone": "green" } ] },
+            { "text": "暫定情報を含む旨を末尾に書く", "lines": ["§5 の未確認事項は実測前の暫定情報を含む", "確認完了後に本書を更新すること"], "style": "plain", "stamp": "3 条件" }
+          ],
+          "ok": ["A・B・C が未確認事項の ID と結び付いている"],
+          "pit": ["条件をそろえる前に共有すると、政治リスク（⑤）を招く"],
+          "ref": ["ai-adoption-proposal\\index.html（sec6）"]
+        }
+      ]
+    },
+    {
+      "title": "HTML に仕上げて収める",
+      "steps": [
+        {
+          "title": "1 枚の HTML に部品をそろえる",
+          "aim": "外部ファイルなしの 1 枚の HTML に、カード・注意枠・信号色の札をそろえて読みやすくする。",
+          "screen": { "type": "editor", "title": "index.html" },
+          "ops": [
+            { "text": "色を :root の変数にまとめる", "lines": [":root{", "  --ink:#1a2332; --accent:#0f6cbd;", "  --warn:#b45309; --ok:#15803d; --ng:#b91c1c;", "}"] },
+            { "text": "結論カードと注意枠の部品を作る", "lines": [".verdict .v{border-top:4px solid var(--accent);}", ".callout.warn{background:var(--warn-bg);}", ".callout.ok{background:var(--ok-bg);}"] },
+            { "text": "信号色の札（pill）を使い分ける", "boxes": [ { "title": "pill ok", "tone": "green" }, { "title": "pill warn", "tone": "orange" }, { "title": "pill ng", "tone": "red" }, { "title": "pill info", "tone": "blue" } ], "stamp": "部品そろう" }
+          ],
+          "ok": ["CSS が <style> の中だけにあり、外部ファイルを読まない"],
+          "pit": ["色を直書きすると、警告と OK の色がページ内でずれる"],
+          "ref": ["ai-adoption-proposal\\index.html（<style>）"]
+        },
+        {
+          "title": "ブラウザーで確かめて改訂する",
+          "aim": "目次リンク・表・注意枠の見え方を確かめ、画像方針と提案②の拡充を v2 として反映する。",
+          "screen": { "type": "browser", "title": "file:///…/ai-adoption-proposal/index.html" },
+          "ops": [
+            { "text": "目次から各章へ飛べるか確かめる", "checks": ["0. 結論サマリー", "3. 提案②", "6. 着手判断の 3 条件"] },
+            { "text": "v2 改訂の中身を反映する", "lines": ["画像方針を確定（リスク①を格下げ）", "Power Apps / Power Automate 章を拡充"], "style": "bullets" },
+            { "text": "作成日と改訂内容を冒頭に記す", "lines": ["作成日: 2026-08-03（v2 改訂）"], "style": "plain", "stamp": "v2" }
+          ],
+          "ok": ["冒頭の meta に v2 改訂の内容が書かれている"],
+          "pit": ["改訂で U-3 の扱いが変わったら、表の影響度も直す"],
+          "ref": ["ai-adoption-proposal\\index.html（header.hero）"]
+        },
+        {
+          "title": "README を添えて保管する",
+          "aim": "フォルダーを開いた人が中身と前提をすぐ分かるように、README を足して git に記録する。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\ai-adoption-proposal" },
+          "ops": [
+            { "text": "収録ファイルを確かめる", "files": [".gitattributes", ".gitignore", "index.html", "README.md"] },
+            { "text": "README に概要と収録ファイルを書く", "screen": { "type": "editor", "title": "README.md" }, "lines": ["# AI 導入課題への具体提案", "| `index.html` | HTML | 具体提案 |", "Microsoft Learn などの公式情報が根拠"] },
+            { "text": "README を追加した記録を残す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> git log --oneline", "c42bb4c README を追加（概要・収録ファイル・補足）", "84f8613 初期取り込み"], "stamp": "保管" }
+          ],
+          "ok": ["git log に初期取り込みと README 追加の 2 件がある"],
+          "pit": ["記載は作成時点の内容。利用時は最新の公式情報で確かめる"],
+          "ref": ["ai-adoption-proposal\\README.md"]
+        }
+      ]
+    }
+  ]
+}

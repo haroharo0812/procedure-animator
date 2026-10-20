@@ -1,0 +1,178 @@
+{
+  "id": "managed-environment-impact-check",
+  "title": "既定環境のマネージド環境化 事前影響確認手順書",
+  "category": "提案書・申請書・統制文書",
+  "kind": "research",
+  "summary": "エージェントの共有制限を PPAC で掛けるために既定環境をマネージド化する前に、ライセンス要件を中心とした影響を STEP 1〜8 で確かめる手順書（HTML）と、25 項目の確認結果一覧（Excel）を対で作った流れ",
+  "tech": ["HTML", "Excel", "Power Platform", "Copilot Studio", "PowerShell"],
+  "chapters": [
+    {
+      "title": "背景と論点を整理する",
+      "steps": [
+        {
+          "title": "経緯と本書の目的を書く",
+          "aim": "M365 側の共有制限が効かなかった経緯を整理し、次の手であるマネージド環境化の前に影響を確かめる、という位置づけを決める。",
+          "screen": { "type": "doc", "title": "1. 本書の位置づけと背景" },
+          "ops": [
+            { "text": "これまでの経緯を表にする", "columns": ["経緯", "状況"], "rows": [["M365 管理センターの共有制限", "!設定したが制限されず"], ["Microsoft サポート", "?問い合わせ中"], ["次の対策（本書）", "PPAC の共有制限"]] },
+            { "text": "共有制限はマネージド環境専用と書く", "note": { "title": "前提", "text": "PPAC の共有制限はマネージド環境でしか使えない", "tone": "orange" } },
+            { "text": "作成日と情報基準日を書く", "fields": [ { "label": "作成日", "value": "2026年7月28日" }, { "label": "情報基準日", "value": "2026年7月28日時点の Learn" } ], "stamp": "Go/No-Go の材料" }
+          ],
+          "ok": ["本書のゴールが「有効化前の Go/No-Go 判断」と書かれている"],
+          "pit": ["共有制限だけの話にすると、ライセンス要件の影響を見落とす"],
+          "ref": ["managed-environment-impact-check\\managed-env-precheck-procedure.html（1. 背景）"]
+        },
+        {
+          "title": "Microsoft Learn の一次情報を集める",
+          "aim": "マネージド環境の概要・有効化・ライセンス・共有制限・分析情報を、公式ページの原文で確かめる。",
+          "screen": { "type": "browser", "title": "https://learn.microsoft.com/ja-jp/power-platform/admin/" },
+          "ops": [
+            { "text": "マネージド環境の 5 ページを開く", "lines": ["managed-environment-overview", "managed-environment-enable", "managed-environment-licensing", "managed-environment-sharing-limits", "managed-environment-usage-insights"], "style": "plain" },
+            { "text": "ライセンス使用とエージェント共有のページを開く", "lines": ["view-license-consumption-issues", "copilot-studio/security-and-governance", "copilot-studio/admin-share-bots（英語版）"], "style": "plain" },
+            { "text": "ライセンスガイド（PDF）を最終判断の根拠にする", "lines": ["go.microsoft.com/fwlink/?linkid=2085130"], "style": "plain", "mark": "対象ライセンス一覧の一次情報", "stamp": "参考リンク 9 件" }
+          ],
+          "ok": ["9 章の参考リンク集に 9 件がそろっている"],
+          "pit": ["日本語版は機械翻訳を含む。ライセンスの判断はライセンスガイドで確かめる"],
+          "ref": ["managed-environment-impact-check\\managed-env-precheck-procedure.html（9. 参考リンク集）"]
+        }
+      ]
+    },
+    {
+      "title": "影響の全体像と最重要論点を書く",
+      "steps": [
+        {
+          "title": "影響を重要度で並べる",
+          "aim": "マネージド化で変わることを重要度順に並べ、Go/No-Go の分水嶺がライセンスにあることを先に示す。",
+          "screen": { "type": "doc", "title": "2. 結論サマリー ─ 影響の全体像" },
+          "ops": [
+            { "text": "影響領域を重要度付きで並べる", "columns": ["重要度", "影響領域"], "rows": [["!最重要", "ライセンス要件（Apps / Automate）"], ["+プラス材料", "Copilot Studio 関連ライセンス"], ["?中", "週次ダイジェストメール"], ["低", "共有制限そのもの"], ["低", "その他のマネージド環境機能"]] },
+            { "text": "分水嶺を 1 行で書く", "lines": ["*Go/No-Go の分水嶺はライセンス"], "style": "plain", "mark": "結論" },
+            { "text": "マネージド環境で構成できる機能を整理する", "boxes": [ { "title": "共有制限", "text": "本命（エージェント 4 ルール）", "tone": "blue" }, { "title": "週次ダイジェスト", "text": "管理者へメール", "tone": "orange" }, { "title": "その他", "text": "設定しない限り無関係", "tone": "gray" } ], "stamp": "全体像" }
+          ],
+          "ok": ["有効化に必要なロール・Dataverse 要件・解除方法が 3 章にある"],
+          "pit": ["有効化で全機能が自動で有効になるわけではない、と明記する"],
+          "ref": ["managed-environment-impact-check\\managed-env-precheck-procedure.html（2. と 3.）"]
+        },
+        {
+          "title": "ライセンス要件と準拠通知を書く",
+          "aim": "誰に Premium 相当のライセンスが要るかを原文で整理し、2026 年 6 月から始まった利用者向け通知の時系列を示す。",
+          "screen": { "type": "doc", "title": "4. 最重要論点 ─ ライセンス要件" },
+          "ops": [
+            { "text": "要件を対象ごとに整理する", "columns": ["対象", "要件"], "rows": [["アプリを実行する全員", "!Premium 系が必要"], ["単独フローを実行する全員", "!Premium 系が必要"], ["アプリ・エージェント文脈のフロー", "+各ライセンスでカバー"], ["両方使う人", "どちらか 1 つで可"]] },
+            { "text": "準拠通知の時系列を書く", "columns": ["時期", "内容"], "rows": [["2026年3月〜", "管理者向け事前通知"], ["2026年6月〜", "!利用者向けアプリ内通知"], ["2026年7月", "上記が稼働中"]] },
+            { "text": "実務上のリスクを書き添える", "note": { "title": "リスク", "text": "1,000 名規模で通知が出るとヘルプデスク負荷が急増", "tone": "red" }, "stamp": "最重要" }
+          ],
+          "ok": ["当社への当てはめが「仮説」と明記されている"],
+          "pit": ["マネージド化した瞬間から通知が出る前提で計画する"],
+          "ref": ["managed-environment-impact-check\\managed-env-precheck-procedure.html（4. 最重要論点）"]
+        }
+      ]
+    },
+    {
+      "title": "確認手順 STEP 1〜8 を書く",
+      "steps": [
+        {
+          "title": "STEP 1〜3 権限と棚卸しを書く",
+          "aim": "有効化できる権限があるかを確かめ、既定環境のアプリ・フロー・エージェントを棚卸しして影響の範囲をつかむ。",
+          "screen": { "type": "doc", "title": "5. 確認手順（STEP 1〜3）" },
+          "ops": [
+            { "text": "STEP 1 権限と環境の基本情報", "lines": ["Power Platform 管理者ロールを持っているか", "既定環境の Dataverse の有無", "環境 ID を記録（PowerShell で使う）"], "style": "bullets", "heading": "STEP 1（Excel No.1〜3）" },
+            { "text": "STEP 2 アプリを棚卸しする", "lines": ["PPAC > 環境 > 既定環境 > リソース > Power Apps", "PPAC > 分析 > Power Apps で利用者数"], "style": "bullets", "heading": "STEP 2（No.4〜6）" },
+            { "text": "STEP 3 フローをトリガー種別で分ける", "columns": ["トリガー", "扱い"], "rows": [["アプリ・エージェント文脈", "+カバーされる"], ["スケジュール・自動化の単独フロー", "!Premium 要件の対象"]], "mark": "STEP 3（No.7〜9）" }
+          ],
+          "ok": ["各 STEP の見出しに Excel の No. の範囲が書かれている"],
+          "pit": ["Global Reader では有効化できない。調査と実施で必要なロールが違う"],
+          "ref": ["managed-environment-impact-check\\managed-env-precheck-procedure.html（STEP 1〜3）"]
+        },
+        {
+          "title": "STEP 4〜6 ライセンス突合と設定・周知を書く",
+          "aim": "ライセンス不足で通知が出る人数を見積もり、有効化ダイアログの初期値を確かめ、利用者とヘルプデスクに備えさせる。",
+          "screen": { "type": "doc", "title": "5. 確認手順（STEP 4〜6）" },
+          "ops": [
+            { "text": "STEP 4 不足人数を出して方針を仮決めする", "lines": ["差分＝通知が出る想定人数", "(a) 整理 (b) Premium 付与 (c) 従量課金 (d) 許容", "自動要求ポリシーの設定も確かめる"], "style": "bullets", "heading": "STEP 4（No.10〜12）" },
+            { "text": "STEP 5 有効化ダイアログの初期値を画面で確かめる", "checks": ["共有の管理（共有制限）", "使用状況の分析情報（週次メール）", "-ソリューションチェッカーの強制", "メーカーウェルカムコンテンツ"], "mark": "STEP 5（No.13〜17）" },
+            { "text": "STEP 6 周知文とヘルプデスクの一次回答を用意する", "lines": ["「業務停止ではない」と明記", "要求ボタンは押す前に情シスへ"], "style": "bullets", "heading": "STEP 6（No.18〜19）" }
+          ],
+          "ok": ["想定人数が Excel の「確認結果・数値」列に数字で残る"],
+          "pit": ["自動要求ポリシーが自動承認だと、意図せぬ割当で課金される"],
+          "ref": ["managed-environment-impact-check\\managed-env-precheck-procedure.html（STEP 4〜6）"]
+        },
+        {
+          "title": "STEP 7〜8 ロールバックと Go/No-Go を書く",
+          "aim": "戻し方と戻す条件を先に決め、「重大」がゼロになってから有効化し、実際の共有操作で効き目を確かめる。",
+          "screen": { "type": "doc", "title": "5. 確認手順（STEP 7〜8）" },
+          "ops": [
+            { "text": "STEP 7 解除手順の読み合わせと検証ルールを決める", "lines": ["実行者と「どうなったら戻すか」を決める", "*共有ルールの反映は最大 1 時間かかる"], "style": "bullets", "heading": "STEP 7（No.20〜21）" },
+            { "text": "STEP 8 判定して有効化する", "boxes": [ { "title": "判定", "text": "重大（要対策）がゼロ", "tone": "green" }, { "title": "実施", "text": "夕方以降・週末", "tone": "blue" }, { "title": "実測", "text": "実際に共有してエラーを確認", "tone": "orange" } ], "flow": true },
+            { "text": "サポートケースに実施日時を追記する", "lines": ["M365 側の共有制限の切り分け情報として共有"], "style": "plain", "stamp": "STEP 8 本" }
+          ],
+          "ok": ["8 つの STEP で Excel の No.1〜25 がすべて使われている"],
+          "pit": ["設定画面の表示だけで判定しない（M365 側の教訓）。共有先で使えないことまで確かめる"],
+          "ref": ["managed-environment-impact-check\\managed-env-precheck-procedure.html（STEP 7〜8）"]
+        }
+      ]
+    },
+    {
+      "title": "設定例と未確認事項を書く",
+      "steps": [
+        {
+          "title": "共有ルールと解除の PowerShell を書く",
+          "aim": "有効化後に掛けるエージェント共有ルール 4 つと、UI の代わりに使う PowerShell、解除の手順を示す。",
+          "screen": { "type": "editor", "title": "6. 共有ルール / 7. ロールバック（PowerShell）" },
+          "ops": [
+            { "text": "エージェント専用の共有ルール 4 つを表にする", "columns": ["設定項目", "推奨"], "rows": [["「編集」権限の共有", "オフ"], ["「閲覧者」権限の共有", "運用方針次第"], ["個人に限定（SG なし）", "閲覧者共有を許すならオン"], ["閲覧者の人数を制限", "小さい値（5〜20）"]] },
+            { "text": "SG 共有の禁止と人数制限を PowerShell で書く", "style": "code", "lines": ["$environment = Get-AdminPowerAppEnvironment -EnvironmentName <EnvironmentId>", "$g = $environment.Internal.properties.governanceConfiguration", "… -Name 'bot-limitSharingMode' -Value \"ExcludeSharingToSecurityGroups\"", "… -Name 'bot-maxLimitUserSharing' -Value \"20\"", "Set-AdminPowerAppEnvironmentGovernanceConfiguration …"] },
+            { "text": "解除は protectionLevel を Basic に戻す", "style": "code", "lines": ["$UpdatedGovernanceConfiguration = [pscustomobject]@{", "    protectionLevel = \"Basic\"", "}"], "mark": "ロールバック" }
+          ],
+          "ok": ["共有制限だけ外す方法（bot-limitSharingMode を noLimit）も書かれている"],
+          "pit": ["既に共有済みのアクセスは、ルールを掛けても自動では剥がれない"],
+          "ref": ["managed-environment-impact-check\\managed-env-precheck-procedure.html（6. と 7.）"]
+        },
+        {
+          "title": "未確認事項を 5 件にまとめる",
+          "aim": "公開ドキュメントで確定できなかった点を、当社への影響と並べて Microsoft への確認リストにする。",
+          "screen": { "type": "doc", "title": "8. 未確認事項・Microsoft への確認推奨事項" },
+          "ops": [
+            { "text": "確認事項を 5 件並べる", "columns": ["#", "確認事項", "影響"], "rows": [["1", "M365 Copilot の CS 資格の範囲", "費用計画"], ["2", "通知が将来ブロックになるか", "許容の成立性"], ["3", "通知を抑止できるか", "ヘルプデスク負荷"], ["4", "既定環境に固有の制約", "実施可否"], ["5", "Teams 環境の共有ルール範囲", "抜け道の有無"]] },
+            { "text": "分からないことは分からないと書く方針を明記する", "note": { "title": "方針", "text": "判断に影響するものは事前にサポートへ確認", "tone": "blue" }, "stamp": "5 件" }
+          ],
+          "ok": ["Excel で「要追加確認」にした項目の送り先が 8 章になっている"],
+          "pit": ["推測で埋めると、Go/No-Go の判断を誤らせる"],
+          "ref": ["managed-environment-impact-check\\managed-env-precheck-procedure.html（8. 未確認事項）"]
+        }
+      ]
+    },
+    {
+      "title": "結果一覧を作って仕上げる",
+      "steps": [
+        {
+          "title": "確認結果一覧を Excel で作る",
+          "aim": "手順書の STEP と 1 対 1 に対応する 25 項目の記入表を作り、「重大」が残る間は有効化に進めない仕組みにする。",
+          "screen": { "type": "doc", "title": "マネージド環境有効化_事前影響確認結果一覧.xlsx - Excel" },
+          "ops": [
+            { "text": "列を決める", "lines": ["No / 分類（STEP） / 確認項目 / 確認方法・場所", "判定観点 / *ステータス / *影響判定", "*確認結果・数値 / 対応方針 / 確認者 / 確認日"], "style": "plain" },
+            { "text": "STEP ごとに 25 行を並べる", "columns": ["分類", "No."], "rows": [["STEP1 権限・環境", "1〜3"], ["STEP2 アプリ棚卸し", "4〜6"], ["STEP3 フロー・エージェント", "7〜9"], ["STEP4 ライセンス", "10〜12"], ["STEP5 機能設定", "13〜17"], ["STEP6 周知", "18〜19"], ["STEP7 ロールバック", "20〜21"], ["STEP8 実施・判定", "22〜25"]] },
+            { "text": "プルダウンの選択肢を決める", "lines": ["ステータス: 未着手 / 確認中 / 完了", "影響判定: 未評価 / 影響なし / 軽微（許容）", "　/ 重大（要対策） / 要追加確認"], "style": "plain" },
+            { "text": "記入ルールと進捗の自動集計を別シートに置く", "lines": ["黄色セル（F〜L 列）のみ記入", "*「重大」が 1 件でも残れば No.23 に進まない"], "style": "bullets", "stamp": "25 項目" }
+          ],
+          "ok": ["灰色の「例」行が集計の対象外になっている"],
+          "pit": ["数値は文章でなく「確認結果・数値」列に数字で残す"],
+          "ref": ["managed-environment-impact-check\\マネージド環境有効化_事前影響確認結果一覧.xlsx"]
+        },
+        {
+          "title": "手順書と一覧の対応を確かめて保管する",
+          "aim": "手順書の No. と Excel の行がずれていないことを確かめ、README を添えて記録する。",
+          "screen": { "type": "stage", "title": "手順書 ⇔ 結果一覧" },
+          "ops": [
+            { "text": "2 つの資料の対応を確かめる", "boxes": [ { "title": "手順書（HTML）", "text": "STEP 1〜8・確認方法", "tone": "blue" }, { "title": "結果一覧（Excel）", "text": "No.1〜25・判定", "tone": "green" } ], "flow": true },
+            { "text": "突き合わせる", "checks": ["STEP 見出しの No. 範囲が Excel と同じ", "Excel の確認方法が手順書の章を指す", "版数 v1.0 と基準日がそろう"] },
+            { "text": "README を足して保管する", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\managed-environment-impact-check" }, "files": ["managed-env-precheck-procedure.html", "マネージド環境有効化_事前影響確認結果一覧.xlsx", "README.md"], "stamp": "保管" }
+          ],
+          "ok": ["git log に初期取り込みと README 追加の 2 件がある"],
+          "pit": ["手順書の STEP を足したら、Excel の No. と集計範囲も直す"],
+          "ref": ["managed-environment-impact-check\\README.md"]
+        }
+      ]
+    }
+  ]
+}

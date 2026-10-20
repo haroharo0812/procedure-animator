@@ -1,0 +1,253 @@
+{
+  "id": "ec-web-shop",
+  "title": "EC Web Shop — 製品販売 Web サイト",
+  "category": "業務システム（C# / .NET）",
+  "kind": "dev",
+  "summary": "ショップと管理画面を持つ製品販売サイトを ASP.NET Core MVC と EF Core で作り、専用の LocalDB インスタンス・金額計算の一本化・決済代行会社に依存しない決済連携と疑似決済会社を備え、128 件のテストと設計書・操作手順書まで仕上げた流れ",
+  "tech": ["C#", ".NET 10", "ASP.NET Core MVC", "EF Core 10", "SQL Server LocalDB", "xUnit"],
+  "chapters": [
+    {
+      "title": "要件と環境を決める",
+      "steps": [
+        {
+          "title": "作るサイトと条件を決める",
+          "aim": "購入者のショップと管理画面の範囲を決め、外部通信なしでローカルだけで動くことを条件にする。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "2 つの入口を決める", "columns": ["画面", "URL"], "rows": [["ショップ", "http://localhost:5280/"], ["管理画面", "http://localhost:5280/admin"]] },
+            { "text": "購入者側の機能を並べる", "heading": "■ 購入者側", "lines": ["商品カタログ・商品詳細・買い物かご", "注文手続き・マイページ・レビュー・お問い合わせ", "カード決済・コンビニ払い"] },
+            { "text": "管理側の機能を並べる", "heading": "■ 管理側", "lines": ["ダッシュボード・受注・商品・カテゴリ・会員", "クーポン・レビュー・お問い合わせ・売上レポート", "サイト設定・決済管理"] },
+            { "text": "外部通信をしないと決める", "note": { "title": "外部通信なし", "text": "CDN を使わず、画像も決済もアプリ内で完結", "tone": "orange" }, "stamp": "要件決定" }
+          ],
+          "ok": ["購入者側と管理側の機能が README の一覧と一致している"],
+          "pit": ["Bootstrap などを CDN から読むと、オフラインで画面が崩れる"],
+          "ref": ["ec-web-shop\\README.md", "ec-web-shop\\docs\\設計書.html"]
+        },
+        {
+          "title": "専用の LocalDB インスタンスを作る",
+          "aim": "既存の SQL Server には触れず、この案件だけの LocalDB インスタンス EcShop を新しく作る。",
+          "screen": { "type": "terminal", "title": "EC Web Shop - データベースの準備" },
+          "ops": [
+            { "text": "setup-database.cmd を実行する", "lines": ["> setup-database.cmd"] },
+            { "text": "インスタンス EcShop を作って起動する", "lines": ["[1/3] インスタンス \"EcShop\" を作成しています...", "> sqllocaldb create EcShop -s", "[2/3] インスタンスを開始しています...", "> sqllocaldb start EcShop"] },
+            { "text": "sqlcmd があればスキーマを流す", "lines": ["[3/3] スキーマを適用しています...", "> sqlcmd -S \"(localdb)\\EcShop\" -d EcShopDb -E -C", "    -i db\\01_schema.sql"], "mark": "無ければ起動時に自動作成" },
+            { "text": "接続先を確かめる", "screen": { "type": "editor", "title": "src\\EcShop.Web\\appsettings.json" }, "lines": ["\"EcShop\": \"Server=(localdb)\\\\EcShop;Database=EcShopDb;…\""], "stamp": "専用インスタンス" }
+          ],
+          "ok": ["sqllocaldb info EcShop でインスタンスが見える"],
+          "pit": [".\\SQLEXPRESS や MSSQLLocalDB など既存のインスタンスを使わない"],
+          "ref": ["ec-web-shop\\setup-database.cmd", "ec-web-shop\\src\\EcShop.Web\\appsettings.json"]
+        }
+      ]
+    },
+    {
+      "title": "ソリューションとデータを作る",
+      "steps": [
+        {
+          "title": "Core・Web・Tests の 3 プロジェクトを作る",
+          "aim": "ドメインと業務処理の Core、MVC の Web、xUnit の Tests に分け、EF Core を Core に入れる。",
+          "screen": { "type": "editor", "title": "EcShop.slnx" },
+          "ops": [
+            { "text": "src と tests に分けてソリューションに入れる", "lines": ["<Folder Name=\"/src/\">", "  <Project Path=\"src/EcShop.Core/EcShop.Core.csproj\" />", "  <Project Path=\"src/EcShop.Web/EcShop.Web.csproj\" />", "<Folder Name=\"/tests/\">", "  <Project Path=\"tests/EcShop.Tests/EcShop.Tests.csproj\" />"] },
+            { "text": "Core に EF Core と鍵導出のパッケージを入れる", "screen": { "type": "editor", "title": "src\\EcShop.Core\\EcShop.Core.csproj" }, "lines": ["<PackageReference Include=\"Microsoft.EntityFrameworkCore.SqlServer\"", "                  Version=\"10.0.12\" />", "<PackageReference Include=\"Microsoft.AspNetCore.Cryptography", "                  .KeyDerivation\" Version=\"10.0.12\" />"] },
+            { "text": "Core の中を役割で分ける", "screen": { "type": "explorer", "title": "src\\EcShop.Core" }, "files": ["Entities/", "Enums/", "Pricing/", "Payments/", "Common/", "Data/", "Services/"], "stamp": "3 プロジェクト" }
+          ],
+          "ok": ["Web と Tests が Core を参照している"],
+          "pit": ["業務処理を Controller に書かない。テストから呼べるよう Core の Services に置く"],
+          "ref": ["ec-web-shop\\EcShop.slnx", "ec-web-shop\\src\\EcShop.Core\\EcShop.Core.csproj"]
+        },
+        {
+          "title": "エンティティと DbContext を作る",
+          "aim": "カタログ・会員・販売・決済のエンティティを作り、同時更新の検知と在庫のマイナス防止を DB で守る。",
+          "screen": { "type": "editor", "title": "src\\EcShop.Core\\Data\\EcShopDbContext.cs" },
+          "ops": [
+            { "text": "テーブルを区分ごとに用意する", "columns": ["区分", "テーブル"], "rows": [["カタログ", "Categories・Products・StockTransactions・Reviews"], ["会員", "Customers・CustomerAddresses・Favorites"], ["販売", "Carts・Orders・OrderItems・OrderStatusHistories"], ["マスタ", "ShippingMethods・PaymentMethods・Coupons"], ["決済", "Payments・PaymentTransactions・PaymentWebhookEvents"]] },
+            { "text": "商品と注文に rowversion を付ける", "lines": ["e.Property(x => x.RowVersion).IsRowVersion();"] },
+            { "text": "在庫や評価の範囲を CHECK 制約で守る", "lines": ["HasCheckConstraint(\"CK_Products_StockQty\", \"[StockQty] >= 0\")", "HasCheckConstraint(\"CK_Reviews_Rating\", \"[Rating] BETWEEN 1 AND 5\")", "HasCheckConstraint(\"CK_CartItems_Quantity\", \"[Quantity] > 0\")"], "mark": "DB でも守る" },
+            { "text": "金額は decimal(18,2)、税率は decimal(5,4) にする", "stamp": "25 テーブル" }
+          ],
+          "ok": ["注文 1 件に決済 1 件（Payments.OrderId が一意）"],
+          "pit": ["カード番号の列は作らない。持つのはブランドと下 4 桁だけ"],
+          "ref": ["ec-web-shop\\src\\EcShop.Core\\Data\\EcShopDbContext.cs", "ec-web-shop\\src\\EcShop.Core\\Entities\\Sales.cs", "ec-web-shop\\src\\EcShop.Core\\Entities\\Payments.cs"]
+        },
+        {
+          "title": "マイグレーションと初期データを作る",
+          "aim": "マイグレーションで DB を作り、冪等な SQL も書き出し、起動時に初期データを自動で入れる。",
+          "screen": { "type": "explorer", "title": "src\\EcShop.Core\\Data\\Migrations" },
+          "ops": [
+            { "text": "最初のマイグレーションと決済追加のマイグレーションを作る", "files": ["20260909080811_InitialCreate.cs", "20260909232917_AddPaymentIntegration.cs", "EcShopDbContextModelSnapshot.cs"] },
+            { "text": "冪等な SQL スクリプトを書き出す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ec-web-shop）" }, "lines": ["> dotnet ef migrations script --idempotent", "    -o db\\01_schema.sql"], "mark": "SQL だけでも作れる" },
+            { "text": "初期データを起動時に入れる", "screen": { "type": "editor", "title": "src\\EcShop.Core\\Data\\DataSeeder.cs" }, "columns": ["データ", "件数"], "rows": [["商品", "47"], ["カテゴリ", "大分類 5／小分類 14"], ["会員", "3"], ["受注", "45"]], "stamp": "初期データ" }
+          ],
+          "ok": ["空の EcShopDb で起動すると初期データが入る"],
+          "pit": ["商品・価格・レビュー・会員はすべて架空のサンプルにする"],
+          "ref": ["ec-web-shop\\src\\EcShop.Core\\Data\\Migrations\\20260909080811_InitialCreate.cs", "ec-web-shop\\db\\01_schema.sql", "ec-web-shop\\src\\EcShop.Core\\Data\\DataSeeder.cs"]
+        }
+      ]
+    },
+    {
+      "title": "金額と注文の処理を作る",
+      "steps": [
+        {
+          "title": "金額計算を 1 か所にまとめる",
+          "aim": "税・クーポン・送料・手数料・ポイントの計算を PricingCalculator に集め、表示額と請求額をそろえる。",
+          "screen": { "type": "doc", "title": "README.md（3. 金額計算の仕様）" },
+          "ops": [
+            { "text": "計算の順番を決める", "lines": ["1. 商品計（税抜）= Σ（税抜単価 × 数量）", "2. クーポン割引を算出", "3. 割引額を税率ごとに按分", "4. 税額を 8%／10% 別に切り捨てで集計", "5. 送料（通常配送は 10,000 円以上で 0 円）", "6. 手数料（代引 330 円・コンビニ 220 円）", "7. 利用ポイントを上限で切り詰め"] },
+            { "text": "税は税率ごとに合計してから切り捨てる", "screen": { "type": "editor", "title": "src\\EcShop.Core\\Pricing\\PricingCalculator.cs" }, "lines": ["public static PricingResult Calculate(PricingInput input)", "var tax = Math.Floor(taxable * groups[i].Rate);", "var share = Math.Floor(amount * bases[i] / total);", "var earned = (int)Math.Floor(earnBase * input.PointEarnRate);"] },
+            { "text": "かご・確認・確定が同じ計算を通る", "boxes": [ { "title": "カート", "tone": "gray" }, { "title": "注文確認", "tone": "gray" }, { "title": "注文確定", "tone": "gray" }, { "title": "PricingCalculator", "tone": "blue" } ], "stamp": "計算を一本化" }
+          ],
+          "ok": ["按分した割引の合計が割引額と必ず一致する"],
+          "pit": ["付与ポイントの対象に送料・手数料を入れない"],
+          "ref": ["ec-web-shop\\src\\EcShop.Core\\Pricing\\PricingCalculator.cs", "ec-web-shop\\README.md"]
+        },
+        {
+          "title": "かごと注文確定を作る",
+          "aim": "かごをログイン前後で引き継ぎ、在庫の引き当てからポイント・クーポンまでを 1 トランザクションで確定する。",
+          "screen": { "type": "editor", "title": "src\\EcShop.Core\\Services\\CheckoutService.cs" },
+          "ops": [
+            { "text": "未ログインのかごは Cookie で持ち、ログイン時に合算する", "screen": { "type": "explorer", "title": "src\\EcShop.Web\\Infrastructure" }, "files": ["CartCookieAccessor.cs", "Auth.cs", "LayoutDataFilter.cs"] },
+            { "text": "注文確定をトランザクションで囲む", "screen": { "type": "editor", "title": "src\\EcShop.Core\\Services\\CheckoutService.cs" }, "lines": ["await using var tx =", "    await db.Database.BeginTransactionAsync(ct);", "…", "await tx.CommitAsync(ct);"] },
+            { "text": "在庫は条件付き UPDATE で引き当てる", "lines": ["UPDATE Products SET StockQty = StockQty - {qty}", "WHERE Id = {productId} AND StockQty >= {qty}"], "mark": "足りなければ全体を取り消す", "stamp": "注文確定" }
+          ],
+          "ok": ["在庫が足りない商品があると、注文全体が取り消される"],
+          "pit": ["決済代行会社の呼び出しはトランザクションの外で行う"],
+          "ref": ["ec-web-shop\\src\\EcShop.Core\\Services\\CheckoutService.cs", "ec-web-shop\\src\\EcShop.Core\\Services\\CartService.cs"]
+        },
+        {
+          "title": "注文ステータスの遷移規則を作る",
+          "aim": "ステータスごとに進める先を決め、管理画面のボタンと更新処理が同じ規則を見るようにする。",
+          "screen": { "type": "editor", "title": "src\\EcShop.Core\\Common\\OrderWorkflow.cs" },
+          "ops": [
+            { "text": "主な経路を決める", "boxes": [ { "title": "受付", "tone": "gray" }, { "title": "入金確認済", "tone": "blue" }, { "title": "出荷準備中", "tone": "blue" }, { "title": "出荷済", "tone": "green" }, { "title": "完了", "tone": "green" } ], "flow": true },
+            { "text": "許される遷移を表にする", "lines": ["[Pending]   = [Paid, Preparing, Cancelled],", "[Paid]      = [Preparing, Cancelled, Refunded],", "[Preparing] = [Shipped, Cancelled, Refunded],", "[Shipped]   = [Completed, Refunded],", "[Completed] = [Refunded],", "[Cancelled] = [], [Refunded] = [],"] },
+            { "text": "キャンセル・返金では在庫などを戻す", "lines": ["public static bool RestoresStock(OrderStatus to) =>", "    to is OrderStatus.Cancelled or OrderStatus.Refunded;"], "mark": "在庫・ポイント・クーポンを戻す", "stamp": "遷移規則" }
+          ],
+          "ok": ["規則にない遷移は直接 POST しても拒否される"],
+          "pit": ["出荷後はキャンセルできない。返金済への変更だけを許す"],
+          "ref": ["ec-web-shop\\src\\EcShop.Core\\Common\\OrderWorkflow.cs", "ec-web-shop\\src\\EcShop.Core\\Services\\AdminService.cs"]
+        }
+      ]
+    },
+    {
+      "title": "決済連携を作る",
+      "steps": [
+        {
+          "title": "決済代行会社に依存しない入口を作る",
+          "aim": "IPaymentGateway という 1 つの入口だけを使い、同梱の疑似決済会社 SandboxPay で与信から返金まで動かす。",
+          "screen": { "type": "editor", "title": "src\\EcShop.Core\\Payments\\PaymentContracts.cs" },
+          "ops": [
+            { "text": "入口のメソッドを決める", "lines": ["public interface IPaymentGateway", "{", "    string ProviderCode { get; }", "    Task<GatewayResult> AuthorizeAsync(…);", "    Task<GatewayResult> CaptureAsync(…);", "    // 与信取消・返金 …", "}"] },
+            { "text": "接続方式を 2 つから選べるようにする", "boxes": [ { "title": "inprocess（既定）", "text": "SandboxPaymentGateway", "tone": "blue" }, { "title": "rest", "text": "/sandbox-psp を HTTP で呼ぶ", "tone": "purple" } ], "mark": "Payments:Transport" },
+            { "text": "決済方式ごとの流れを決める", "columns": ["方式", "注文確定時", "入金の確定"], "rows": [["カード", "与信（必要なら 3-D セキュア）", "出荷時に売上確定"], ["コンビニ払い", "払込票番号・期限を発行", "入金通知で確定"], ["銀行振込", "入金待ちを記録", "管理画面で確定"], ["代金引換", "決済不要を記録", "完了で回収済み"]], "stamp": "PSP 非依存" }
+          ],
+          "ok": ["rest にしても API キー・冪等キー・タイムアウトの経路で動く"],
+          "pit": ["決済が通らなければ注文を取り消し、かごの中身も元に戻す"],
+          "ref": ["ec-web-shop\\src\\EcShop.Core\\Payments\\PaymentContracts.cs", "ec-web-shop\\src\\EcShop.Core\\Payments\\SandboxPaymentProcessor.cs", "ec-web-shop\\src\\EcShop.Core\\Payments\\RestPaymentGateway.cs"]
+        },
+        {
+          "title": "通知の署名と二重処理の防止を作る",
+          "aim": "決済通知を HMAC-SHA256 の署名で確かめ、通知 ID と冪等キーで再送による二重処理を防ぐ。",
+          "screen": { "type": "editor", "title": "src\\EcShop.Core\\Payments\\WebhookSignature.cs" },
+          "ops": [
+            { "text": "本文と共有シークレットから署名を計算する", "lines": ["public const string HeaderName = \"X-Sandboxpay-Signature\";", "using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));", "return Convert.ToHexStringLower(hmac.ComputeHash(…));"] },
+            { "text": "比較は時間が一定になる方法で行う", "lines": ["return CryptographicOperations.FixedTimeEquals(", "    Encoding.ASCII.GetBytes(expected),", "    Encoding.ASCII.GetBytes(signature));"], "mark": "偽の入金通知を防ぐ" },
+            { "text": "カード番号は Luhn で検査し、保存しない", "screen": { "type": "editor", "title": "src\\EcShop.Core\\Payments\\CardValidator.cs" }, "lines": ["/// Luhn アルゴリズムでカード番号の検査数字を確認する。", "public static bool IsLuhnValid(string digits)"] },
+            { "text": "動作確認用のテストカードを決める", "columns": ["カード番号", "結果"], "rows": [["4242 4242 4242 4242", "+承認"], ["4000 0000 0000 3220", "?3-D セキュアへ"], ["4000 0000 0000 0002", "!カード会社が拒否"], ["4000 0000 0000 9995", "!残高不足"]], "stamp": "安全な決済" }
+          ],
+          "ok": ["通知 ID に一意制約があり、同じ通知を 2 回受けても 1 回だけ処理される"],
+          "pit": ["カード番号とセキュリティコードは DB・通信ログ・画面のどこにも残さない"],
+          "ref": ["ec-web-shop\\src\\EcShop.Core\\Payments\\WebhookSignature.cs", "ec-web-shop\\src\\EcShop.Core\\Payments\\CardValidator.cs", "ec-web-shop\\src\\EcShop.Core\\Services\\PaymentService.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（Web）",
+      "steps": [
+        {
+          "title": "購入者の画面を作る",
+          "aim": "カタログからかご・注文手続き・確認・完了までの画面と、マイページ・3-D セキュアの認証画面を作る。",
+          "screen": { "type": "browser", "title": "http://localhost:5280/" },
+          "ops": [
+            { "text": "カタログに絞り込みと並び替えを置く", "checks": ["在庫ありのみ表示"], "menu": { "items": ["おすすめ順", "新着順", "価格の安い順", "価格の高い順", "評価の高い順"], "selected": 0 } },
+            { "text": "注文手続きで選び直すとその場で請求額を再計算する", "screen": { "type": "browser", "title": "http://localhost:5280/checkout" }, "fields": [ { "label": "配送方法", "value": "通常配送" }, { "label": "支払方法", "value": "クレジットカード" }, { "label": "クーポン", "value": "（コード）" }, { "label": "利用ポイント", "value": "100" } ] },
+            { "text": "金額の内訳を共通の部品で見せる", "columns": ["項目", "金額"], "rows": [["商品計（税抜）", "（金額）"], ["消費税（8%／10%）", "（金額）"], ["送料・手数料", "（金額）"], ["請求額", "+（金額）"]], "mark": "_OrderAmounts" },
+            { "text": "3-D セキュアが必要なカードは認証画面へ進む", "screen": { "type": "browser", "title": "http://localhost:5280/payments/…" }, "button": "認証する", "stamp": "購入できる" }
+          ],
+          "ok": ["未ログインで入れたかごが、ログイン後も残っている"],
+          "pit": ["更新系の POST にはすべて ValidateAntiForgeryToken を付ける"],
+          "ref": ["ec-web-shop\\src\\EcShop.Web\\Controllers\\CheckoutController.cs", "ec-web-shop\\src\\EcShop.Web\\Views\\Shared\\_OrderAmounts.cshtml", "ec-web-shop\\src\\EcShop.Web\\Views\\Payments\\ThreeDSecure.cshtml"]
+        },
+        {
+          "title": "管理画面を Admin エリアに作る",
+          "aim": "購入者とは別の認証で入る管理画面を作り、受注・商品・決済などを扱えるようにする。",
+          "screen": { "type": "editor", "title": "src\\EcShop.Web\\Program.cs" },
+          "ops": [
+            { "text": "購入者用と管理用で Cookie 認証を分ける", "lines": [".AddAuthentication(AuthSchemes.Customer)", ".AddCookie(AuthSchemes.Customer, options => …)", ".AddCookie(AuthSchemes.Admin, options => …)"], "mark": "同時にログインできる" },
+            { "text": "管理画面のメニューを並べる", "screen": { "type": "browser", "title": "http://localhost:5280/admin" }, "lines": ["ダッシュボード", "受注管理・商品管理・カテゴリ管理", "会員管理・クーポン管理・レビュー管理", "お問い合わせ管理・売上レポート", "サイト設定・決済管理"], "style": "bullets" },
+            { "text": "決済管理で売上確定・取消・返金を行う", "boxes": [ { "title": "売上確定", "tone": "green" }, { "title": "与信取消", "tone": "orange" }, { "title": "返金（一部可）", "tone": "red" }, { "title": "Webhook ログ", "tone": "gray" } ] },
+            { "text": "運用担当はサイト設定とポイント調整を使えない", "note": { "title": "役割", "text": "管理者は全操作、運用担当は一部を除く", "tone": "blue" }, "stamp": "管理画面" }
+          ],
+          "ok": ["ダッシュボードに直近 14 日の売上グラフが出る"],
+          "pit": ["商品画像は外から取らず /image/product/{id} で SVG を作る"],
+          "ref": ["ec-web-shop\\src\\EcShop.Web\\Program.cs", "ec-web-shop\\src\\EcShop.Web\\Areas\\Admin\\Controllers\\PaymentsController.cs", "ec-web-shop\\src\\EcShop.Web\\Controllers\\ImageController.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて文書にする",
+      "steps": [
+        {
+          "title": "テストを流す",
+          "aim": "金額・遷移・カード・署名の単体テストと、専用インスタンス上のテスト DB を使う結合テストを流す。",
+          "screen": { "type": "doc", "title": "README.md（7. テスト）" },
+          "ops": [
+            { "text": "テストを区分ごとに用意する", "columns": ["区分", "件数"], "rows": [["金額計算", "20"], ["ステータス遷移", "22"], ["パスワード", "9"], ["かご・注文（DB）", "18"], ["集計（DB）", "6"], ["カード検査", "26"], ["通知の署名", "7"], ["決済フロー（DB）", "20"]] },
+            { "text": "DB を使うテストは EcShopDb_Test を毎回作り直す", "lines": ["アプリ用の EcShopDb には影響しない"], "style": "plain", "mark": "同じ専用インスタンス" },
+            { "text": "run-tests.cmd で流す", "screen": { "type": "terminal", "title": "ターミナル - コマンド プロンプト（ec-web-shop）" }, "lines": ["> run-tests.cmd", "> dotnet test tests\\EcShop.Tests\\EcShop.Tests.csproj"], "progress": "テスト", "stamp": "128 件成功" }
+          ],
+          "ok": ["128 件がすべて成功する"],
+          "pit": ["決済フローのテストで、カード番号が DB に残っていないことまで確かめる"],
+          "ref": ["ec-web-shop\\run-tests.cmd", "ec-web-shop\\tests\\EcShop.Tests\\PaymentFlowTests.cs", "ec-web-shop\\tests\\EcShop.Tests\\PricingCalculatorTests.cs"]
+        },
+        {
+          "title": "起動とリセットのスクリプトを用意する",
+          "aim": "ダブルクリックで起動できる start.cmd と、初期状態に戻す reset-database.cmd を用意する。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\ec-web-shop" },
+          "ops": [
+            { "text": "4 つのスクリプトを置く", "files": ["setup-database.cmd", "start.cmd", "reset-database.cmd", "run-tests.cmd"] },
+            { "text": "start.cmd はインスタンスを確かめてから HTTP だけで起動する", "screen": { "type": "terminal", "title": "EC Web Shop" }, "lines": ["> sqllocaldb start EcShop", "> start \"\" http://localhost:5280/", "> dotnet run --project src\\EcShop.Web\\EcShop.Web.csproj", "    --launch-profile \"EcShop (HTTP only)\""] },
+            { "text": "reset-database.cmd は EcShopDb を消す", "lines": ["> sqlcmd -S \"(localdb)\\EcShop\" -E -C -Q \"… DROP DATABASE EcShopDb …\""], "mark": "次の起動で初期状態", "stamp": "スクリプト" }
+          ],
+          "ok": ["start.cmd を実行するとブラウザでショップが開く"],
+          "pit": ["初回はビルドと初期データの投入で 1 分ほどかかる"],
+          "ref": ["ec-web-shop\\start.cmd", "ec-web-shop\\reset-database.cmd", "ec-web-shop\\src\\EcShop.Web\\Properties\\launchSettings.json"]
+        },
+        {
+          "title": "設計書と操作手順書を HTML で書く",
+          "aim": "ブラウザでそのまま読めて、印刷すると本文だけが PDF になる設計書と操作手順書を作る。",
+          "screen": { "type": "browser", "title": "docs/設計書.html" },
+          "ops": [
+            { "text": "設計書の章立てを決める", "lines": ["1. はじめに  2. システム概要  3. システム構成", "4. 機能一覧  5. 画面設計  6. データベース設計", "7. 業務ロジック仕様  8. 決済連携", "9. セキュリティ設計  10. 初期データ  11. テスト設計"] },
+            { "text": "決済代行会社を差し替える手順を書く", "lines": ["8.8 決済代行会社を差し替える手順", "8.9 テストカードと REST API"], "mark": "実運用への道筋" },
+            { "text": "操作手順書の章立てを決める", "screen": { "type": "browser", "title": "docs/操作手順書.html" }, "lines": ["1. はじめに  2. 環境の準備と起動", "3. ショップの操作（購入者）", "4. 管理画面の操作", "5. 業務シナリオ別の手順", "6. こんなときは  7. 付録"], "stamp": "文書完成" }
+          ],
+          "ok": ["Ctrl + P で目次を除いた本文だけが印刷される"],
+          "pit": ["制限事項（実在の決済会社には接続しない・メールは送らない）を必ず書く"],
+          "ref": ["ec-web-shop\\docs\\設計書.html", "ec-web-shop\\docs\\操作手順書.html"]
+        },
+        {
+          "title": "依存の脆弱性を直す",
+          "aim": "EF Core の SqlClient が推移的に引き込む古い Pkcs を修正版で上書きし、テストを流し直す。",
+          "screen": { "type": "editor", "title": "src\\EcShop.Core\\EcShop.Core.csproj" },
+          "ops": [
+            { "text": "修正版を直接指定して上書きする", "lines": ["<PackageReference", "  Include=\"System.Security.Cryptography.Pkcs\"", "  Version=\"10.0.13\" />"], "mark": "推移的な依存" },
+            { "text": "テストを流し直す", "screen": { "type": "terminal", "title": "ターミナル - コマンド プロンプト（ec-web-shop）" }, "lines": ["> run-tests.cmd"], "progress": "テスト", "stamp": "完成" }
+          ],
+          "ok": ["上書き後も 128 件が成功する"],
+          "pit": ["推移的な依存は csproj に名前が出ないので見落としやすい"],
+          "ref": ["ec-web-shop\\src\\EcShop.Core\\EcShop.Core.csproj"]
+        }
+      ]
+    }
+  ]
+}

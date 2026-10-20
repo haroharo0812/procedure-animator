@@ -1,0 +1,241 @@
+{
+  "id": "silicon-quest",
+  "title": "シリコンクエスト ～砂から基板へ～",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "mixed",
+  "summary": "半導体の物理・マザーボードの挙動・珪石から各工場を経て出荷までを、PC・スマホ・AI サーバー・電子機器の 4 種で比べる 12 ステージのドット絵ゲームを、出典の確かさの札・計算する模型・この PC の SMBIOS 実測つきで作った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "Win32 API"],
+  "chapters": [
+    {
+      "title": "半導体と基板を調べる",
+      "steps": [
+        {
+          "title": "半導体の物理と製造を調べる",
+          "aim": "珪石からウェーハ、前工程・後工程・歩留まりまでを、出典・日付・確かさ（確認済 / 報道 / 推定）つきで表にする。",
+          "screen": { "type": "doc", "title": "docs\\調査メモ.md（第 1 部）" },
+          "ops": [
+            { "text": "材料の連鎖を段階ごとに書く", "heading": "■ 1. 材料の連鎖（珪石 → ウェーハ）", "columns": ["段階", "値", "状態"], "rows": [["アーク炉で金属シリコン", "約 98〜99%", "+確認済"], ["シーメンス法", "TCS を約 1100℃で析出", "+確認済"], ["300mm ウェーハ厚", "775 µm", "+確認済"], ["インゴットの長さ", "約 2m 前後", "?推定"]] },
+            { "text": "前工程とリソグラフィを書く", "heading": "■ 2. 前工程", "lines": ["成膜（酸化・CVD・ALD）→ 露光 → エッチ → 注入 → CMP", "ArF 液浸と EUV（スズのプラズマと鏡）"] },
+            { "text": "歩留まりの式と実例を書く", "heading": "■ 6. 歩留り", "columns": ["項目", "式・値", "状態"], "rows": [["ポアソン", "Y = e^(−A·D0)", "+確認済"], ["マーフィー", "((1−e^(−AD))/AD)²", "+確認済"], ["成熟ノードの D0", "0.05〜0.1 /cm²", "?推定"], ["SF2 の歩留り", "約 50〜60%", "?報道"]] },
+            { "text": "計算例を添える", "lines": ["D0 = 0.1、A = 1cm² → Y ≈ 90%", "A = 8cm²（800mm²）→ Y ≈ 45%"], "stamp": "第 1 部" }
+          ],
+          "ok": ["表の各行に出典 URL・日付・状態がある"],
+          "pit": ["報道値（歩留りの実例）を確認済と混ぜない"],
+          "ref": ["silicon-quest\\docs\\調査メモ.md（第 1 部）"]
+        },
+        {
+          "title": "基板と製造・出荷を調べる",
+          "aim": "マザーボードの層・ビア・電源・信号・電源投入の順番と、PCB 製造・実装・サプライチェーンを 4 種の機器で調べる。",
+          "screen": { "type": "doc", "title": "docs\\調査メモ.md（第 2 部）" },
+          "ops": [
+            { "text": "基板の構造を書く", "heading": "■ 1. 基板構造", "lines": ["層数の典型値（PC・スマホ・サーバー・電子機器）", "ビア 5 種: 貫通・ブラインド・ベリード・マイクロ・バックドリル", "差動インピーダンス 85 / 90 / 100Ω"] },
+            { "text": "電源と信号を書く", "heading": "■ 2〜3. 電源供給・信号", "lines": ["VRM の相数とロードライン、12V→48V 配電", "PCIe 3.0〜7.0 の損失予算（Gen5 36dB）", "DDR5 の等長配線、PoP と HBM"] },
+            { "text": "OS より前の電源投入の順番を書く", "heading": "■ 4. 基板レベル電源投入シーケンス", "boxes": [ { "title": "5VSB と EC", "tone": "gray" }, { "title": "PS_ON#", "tone": "blue" }, { "title": "PWR_OK", "text": "100〜500ms", "tone": "green" }, { "title": "メモリトレーニング", "tone": "orange" } ], "flow": true },
+            { "text": "推定・未確認の一覧を末尾にまとめる", "heading": "■ 推定・未確認一覧", "lines": ["?AI GPU ベースボードの層数", "?各機器の部品点数・VRM の部品の値", "?工程表の日数、Gen7 と DDR5 の損失予算"], "mark": "ゲームでは紫の札", "stamp": "第 2 部" }
+          ],
+          "ok": ["推定の項目が一覧になっている"],
+          "pit": ["Intel と AMD で起動の段取りが違う。AMD は括弧で併記する"],
+          "ref": ["silicon-quest\\docs\\調査メモ.md（第 2 部）"]
+        },
+        {
+          "title": "模型の前提を決める",
+          "aim": "画面で動かす値を「模型の計算」として出すため、式と実物との関係を調査メモの冒頭にまとめる。",
+          "screen": { "type": "doc", "title": "docs\\調査メモ.md（模型の前提）" },
+          "ops": [
+            { "text": "物理の模型を決める", "columns": ["模型", "式・前提"], "rows": [["真性キャリア密度", "Varshni + Nc・Nv（Green 1990）"], ["ダイオード", "Shockley の式（Is = 1e-14A）"], ["MOSFET", "EKV 型（弱反転〜強反転を 1 本で）"], ["DRAM", "85℃ で 128ms、10℃ で半減"]] },
+            { "text": "工場と基板の模型を決める", "rows": [["歩留まり", "ポアソン・マーフィー・格子で数える"], ["電源（VRM）", "導通 I²R + スイッチング + 固定分"], ["信号", "誘電損 2.3·f·Df·√Dk + 導体損"], ["工程表", "前の工程の後に始める"]] },
+            { "text": "実物の測定値ではないと明記する", "note": { "title": "README にも書く", "text": "値はこのゲームの模型の計算", "tone": "orange" }, "stamp": "模型の前提" }
+          ],
+          "ok": ["模型ごとに「実物との関係」の欄がある"],
+          "pit": ["Vdd・Vth は機器ごとの推定値。実際のプロセスの値は非公開"],
+          "ref": ["silicon-quest\\docs\\調査メモ.md（模型 (シミュレーター) の前提）"]
+        }
+      ]
+    },
+    {
+      "title": "構成を決めて土台を作る",
+      "steps": [
+        {
+          "title": "12 ステージと 4 種の機器を決める",
+          "aim": "半導体・基板・チップ工場・基板工場・出荷の 5 地方に 12 ステージを置き、どのステージでも 4 種の機器を並べる。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "比べる 4 種の機器を決める", "boxes": [ { "title": "PC 向け", "tone": "blue" }, { "title": "スマホ向け", "tone": "green" }, { "title": "ハイクラスサーバー向け", "tone": "purple" }, { "title": "電子デバイス向け", "tone": "orange" } ] },
+            { "text": "半導体と基板の 7 ステージを決める", "columns": ["#", "ステージ", "地方"], "rows": [["1〜3", "電子の通り道・スイッチの町・記憶と時計の塔", "半導体"], ["4〜7", "基板の地層・電源の滝・信号の高速道路・目覚めの手順", "基板"]] },
+            { "text": "工場と出荷の 5 ステージを決める", "rows": [["8〜10", "砂の山・光の工場・仕上げの工房", "チップ工場"], ["11", "基板と実装の工場", "基板工場"], ["12", "出荷の港", "出荷"]], "stamp": "75 コマ" }
+          ],
+          "ok": ["12 ステージ・75 コマ・用語 64 語がそろう"],
+          "pit": ["工場の話を先にすると挙動が分かりにくい。物理 → 基板 → 工場の順にする"],
+          "ref": ["silicon-quest\\README.md（12 のステージ）", "silicon-quest\\src\\SiliconQuest.Core\\Content\\StageCatalog.cs"]
+        },
+        {
+          "title": "ソリューションを作る",
+          "aim": "Core（Sim・Knowledge・Lab・Content）・App・Tests の 3 プロジェクトを、ビルドクエストと同じエンジンで作る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（silicon-quest）" },
+          "ops": [
+            { "text": "ソリューションと 3 プロジェクトを作る", "lines": ["> dotnet new sln -n SiliconQuest --format slnx", "> dotnet new classlib -n SiliconQuest.Core -o src\\SiliconQuest.Core", "> dotnet new winforms -n SiliconQuest.App -o src\\SiliconQuest.App", "> dotnet new console -n SiliconQuest.Tests -o tests\\SiliconQuest.Tests"] },
+            { "text": "Core のフォルダーを分ける", "screen": { "type": "explorer", "title": "src\\SiliconQuest.Core" }, "files": ["Sim/", "Knowledge/", "Lab/", "Content/", "Data/", "Game/", "Pixel/"] },
+            { "text": "エンジン（キャンバス・会話窓・効果音）を流用する", "files": ["Engine/PixelCanvas.cs", "Engine/Ui.cs", "Engine/Sfx.cs", "Engine/Game.cs"], "mark": "384×216 のキャンバス", "stamp": "土台" }
+          ],
+          "ok": ["SiliconQuest.slnx に 3 つのプロジェクトが入っている"],
+          "pit": ["外部パッケージは使わない（模型の数式も自前で書く）"],
+          "ref": ["silicon-quest\\SiliconQuest.slnx", "silicon-quest\\src\\SiliconQuest.App\\Engine\\PixelCanvas.cs"]
+        }
+      ]
+    },
+    {
+      "title": "模型を作る（Core/Sim）",
+      "steps": [
+        {
+          "title": "半導体とトランジスタの模型を作る",
+          "aim": "バンドギャップ・キャリア密度・ダイオードと、4 種の機器ごとの MOSFET・インバーター・加算器を計算できるようにする。",
+          "screen": { "type": "editor", "title": "src\\SiliconQuest.Core\\Sim\\Semi.cs" },
+          "ops": [
+            { "text": "温度でバンドギャップと ni を出す", "lines": ["public static double Bandgap(double celsius)", "    => 1.17 - 4.73e-4 * t * t / (t + 636);", "// 27℃ で ni は約 1×10^10 /cm³"] },
+            { "text": "機器ごとのトランジスタの値を決める", "screen": { "type": "editor", "title": "src\\SiliconQuest.Core\\Sim\\Mosfet.cs" }, "lines": ["Pc = new(\"PC 向け CPU\", 1.0, 0.30, 1.1e-6);", "Phone = new(\"スマホ向け SoC\", 0.75, 0.32, 1.1e-6);", "Server = new(\"サーバー向け GPU\", 0.80, 0.30, 1.1e-6);", "Mcu = new(\"電子機器のマイコン\", 1.1, 0.45, 0.6e-6);"] },
+            { "text": "NAND から 4 桁の加算器を組む", "lines": ["public static bool Nand(bool a, bool b) => !(a && b);", "public static (bool Sum, bool Carry) FullAdd(…)", "public static (int Result, …) Add(int a, int b, int bits = 4)"] },
+            { "text": "DRAM のリフレッシュ周期を温度で切り替える", "lines": ["RefreshWindowMs(c) => c > 85 ? 32 : 64;"], "stamp": "60mV で 10 倍" }
+          ],
+          "ok": ["ダイオードが 60mV で 10 倍・約 -2mV/℃ になる"],
+          "pit": ["弱反転の傾き（約 78mV/桁）は n = 1.3 の仮定から出る"],
+          "ref": ["silicon-quest\\src\\SiliconQuest.Core\\Sim\\Semi.cs", "silicon-quest\\src\\SiliconQuest.Core\\Sim\\Mosfet.cs"]
+        },
+        {
+          "title": "歩留まりの模型を作る",
+          "aim": "ウェーハにダイを格子で並べて数え、欠陥を落としたウェハーマップと、良品 1 個の値段を出す。",
+          "screen": { "type": "editor", "title": "src\\SiliconQuest.Core\\Sim\\Yield.cs" },
+          "ops": [
+            { "text": "端 3mm とスクライブ 0.1mm を除いてダイを並べる", "lines": ["Place(double diameterMm, double w, double h,", "    double edgeMm = 3, double scribeMm = 0.1)"] },
+            { "text": "ポアソンとマーフィーの式を書く", "lines": ["Poisson(a, d0) => Math.Exp(-a / 100 * d0);", "var y = (1 - Math.Exp(-ad)) / ad;", "return y * y;   // Murphy"] },
+            { "text": "欠陥をポアソン乱数で落としてマップを作る", "lines": ["public static WaferMap Map(double diameterMm,", "    double w, double h, double d0PerCm2, int seed = 7)"] },
+            { "text": "6 種のチップで比べる", "files": ["スマホ SoC", "PC の CPU タイル", "サーバー CPU", "AI GPU", "マイコン", "DRAM"], "stamp": "歩留まり" }
+          ],
+          "ok": ["近似式のダイ数と格子で数えたダイ数が近い"],
+          "pit": ["ダイ面積やウェハー価格は推定か報道値。画面に札を出す"],
+          "ref": ["silicon-quest\\src\\SiliconQuest.Core\\Sim\\Yield.cs", "silicon-quest\\src\\SiliconQuest.Core\\Knowledge\\Devices.cs"]
+        },
+        {
+          "title": "電源と信号の模型を作る",
+          "aim": "VRM の相ごとの電流・損失・効率と、基板の材料ごとに PCIe・DDR5 の信号が届く長さを計算する。",
+          "screen": { "type": "editor", "title": "src\\SiliconQuest.Core\\Sim\\Power.cs" },
+          "ops": [
+            { "text": "4 種の電源回路を決める", "columns": ["回路", "入力→出力・相"], "rows": [["PC の VRM", "12V→1.25V・16 相"], ["スマホ PMIC", "3.85V→0.75V・4 相"], ["AI GPU", "12V→0.80V・48 相"], ["マイコン LDO", "5V→3.3V"]] },
+            { "text": "相を減らす（S）と軽負荷の効率が上がるようにする", "lines": ["public static RegulatorResult Compute(", "    Regulator r, double load, bool shedding = false)"] },
+            { "text": "基板の材料と規格を並べる", "screen": { "type": "editor", "title": "src\\SiliconQuest.Core\\Sim\\Channel.cs" }, "lines": ["new(\"FR-4 (標準)\", 4.2, 0.020, …)", "new(\"超低損失 (MEGTRON 7/8 級)\", 3.3, 0.002, …)", "new(\"PCIe 5.0\", 32, 1, 16, 36, 15, false),", "new(\"PCIe 7.0\", 128, 2, 32, 36, 16, true),  // 推定"] },
+            { "text": "配電を 12V から 48V にすると損失が 1/16 になる", "boxes": [ { "title": "12V", "text": "損失 1", "tone": "red" }, { "title": "48V", "text": "損失 1/16", "tone": "green" } ], "flow": true, "stamp": "電源と信号" }
+          ],
+          "ok": ["材料の損失が小さいほど届く長さが伸びる"],
+          "pit": ["Gen7 と DDR5 の予算は推定。BudgetEstimated で札を出す"],
+          "ref": ["silicon-quest\\src\\SiliconQuest.Core\\Sim\\Power.cs", "silicon-quest\\src\\SiliconQuest.Core\\Sim\\Channel.cs"]
+        },
+        {
+          "title": "材料から出荷までの工程表を作る",
+          "aim": "4 種の機器ごとに、材料・チップ・基板と部品・組立と出荷の 4 段のガント図を工程の前後関係から計算する。",
+          "screen": { "type": "editor", "title": "src\\SiliconQuest.Core\\Knowledge\\SupplyChain.cs" },
+          "ops": [
+            { "text": "工程に場所・日数・前の工程・確かさを持たせる", "lines": ["S(\"mg\", \"珪石→金属シリコン\", \"アーク炉 (…)\", 0, 10, Certainty.Estimated),", "S(\"poly\", \"ポリシリコン (11N)\", \"シーメンス法 (…)\", 0, 14, …, \"mg\"),", "S(\"wafer\", \"単結晶→ウェハー\", \"信越化学・SUMCO など\", 0, 30, …, \"poly\"),"] },
+            { "text": "段を 4 つに分ける", "boxes": [ { "title": "材料", "tone": "gray" }, { "title": "チップ", "tone": "blue" }, { "title": "基板・部品", "tone": "green" }, { "title": "組立・出荷", "tone": "orange" } ], "flow": true },
+            { "text": "基板と部品は組立に間に合うよう後ろから合わせる", "note": { "title": "日数は推定", "text": "在庫や待ちは含めない", "tone": "purple" }, "stamp": "工程表" }
+          ],
+          "ok": ["どの工程も前の工程が終わってから始まる"],
+          "pit": ["前後関係の名前を間違えると工程が 0 日目に始まってしまう"],
+          "ref": ["silicon-quest\\src\\SiliconQuest.Core\\Knowledge\\SupplyChain.cs"]
+        }
+      ]
+    },
+    {
+      "title": "この PC の基板を読む",
+      "steps": [
+        {
+          "title": "SMBIOS と PCI デバイスを読む",
+          "aim": "管理者権限なしで、この PC のボード・BIOS・CPU・メモリ・スロットと PCI デバイスを数十ミリ秒で読む。",
+          "screen": { "type": "editor", "title": "src\\SiliconQuest.Core\\Lab\\PcProbe.cs" },
+          "ops": [
+            { "text": "読む手段を 3 つにする", "lines": ["// GetSystemFirmwareTable('RSMB') … SMBIOS の生データ", "// cfgmgr32 (CM_*) … PnP のデバイスツリー", "// レジストリの CPU 名"] },
+            { "text": "製造番号・UUID・資産番号は読まない", "note": { "title": "読まないもの", "text": "製造番号・UUID・資産番号", "tone": "red" } },
+            { "text": "控えを書き出す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（silicon-quest）" }, "lines": ["> dotnet run --project tests\\SiliconQuest.Tests `", "    -- --dump-pc src\\SiliconQuest.Core\\Data\\pc-snapshot.json","書き出しました: … (SMBIOS … 構造・PCI … 個)"] },
+            { "text": "ボード名をそのまま題材にする", "screen": { "type": "viewer", "title": "シリコンクエスト - 実験室（この PC）" }, "lines": ["ボード: Default string（メーカーの未記入）", "CPU: Intel N95"], "style": "plain", "stamp": "この PC" }
+          ],
+          "ok": ["R で調べ直すと %APPDATA%\\SiliconQuest\\pc.json に残る"],
+          "pit": ["読めない PC では控え（作者の PC、2026-10-10）を出す"],
+          "ref": ["silicon-quest\\src\\SiliconQuest.Core\\Lab\\PcProbe.cs", "silicon-quest\\src\\SiliconQuest.Core\\Data\\pc-snapshot.json"]
+        }
+      ]
+    },
+    {
+      "title": "台本と画面を作る",
+      "steps": [
+        {
+          "title": "12 ステージの台本を書く",
+          "aim": "台詞に模型の計算値と、この PC の実測を差し込み、確かさの札（確認済・報道・推定）を表示する。",
+          "screen": { "type": "editor", "title": "src\\SiliconQuest.Core\\Content\\StageCatalog.cs" },
+          "ops": [
+            { "text": "ステージの番号・名前・地方を書く", "lines": ["No = 9, Title = \"光の工場\",", "MapName = \"前工程の工場\", Phase = Phase.Fab,"] },
+            { "text": "差し込み値を QuestFacts で作る", "screen": { "type": "editor", "title": "src\\SiliconQuest.Core\\Content\\QuestFacts.cs" }, "lines": ["// 模型の計算値（60mV/桁・78mV/桁・ダイ数）", "// この PC の SMBIOS（ボード名・メモリ）"] },
+            { "text": "確かさの札を決める", "boxes": [ { "title": "確認済", "text": "緑の札", "tone": "green" }, { "title": "報道", "text": "紫の札", "tone": "purple" }, { "title": "推定", "text": "紫の札", "tone": "purple" } ], "stamp": "75 コマ" }
+          ],
+          "ok": ["長い名前の PC・空の PC でも台詞が 3 行に収まる"],
+          "pit": ["推定の値を言い切りの台詞にしない"],
+          "ref": ["silicon-quest\\src\\SiliconQuest.Core\\Content\\StageCatalog.cs", "silicon-quest\\src\\SiliconQuest.Core\\Content\\QuestFacts.cs"]
+        },
+        {
+          "title": "75 コマのアニメーションを描く",
+          "aim": "半導体・基板・工場・出荷の 4 つのファイルに分けて、結晶から出荷の港までをドット絵で描く。",
+          "screen": { "type": "explorer", "title": "src\\SiliconQuest.App\\Art" },
+          "ops": [
+            { "text": "絵のファイルを地方ごとに分ける", "files": ["StageArt.cs", "StageArt.Semi.cs", "StageArt.Board.cs", "StageArt.Fab.cs", "StageArt.Ship.cs"] },
+            { "text": "CZ 法やEUV など工場の場面を描く", "screen": { "type": "stage", "title": "s09 光の工場" }, "boxes": [ { "title": "成膜", "tone": "gray" }, { "title": "露光", "text": "ArF 液浸・EUV", "tone": "purple" }, { "title": "エッチ", "tone": "blue" }, { "title": "注入", "tone": "orange" }, { "title": "CMP", "tone": "green" } ], "flow": true },
+            { "text": "撮った場面名を確かめる", "screen": { "type": "explorer", "title": "silicon-quest\\docs\\screenshots" }, "files": ["s02_04_t2_cmos.png", "s04_06_b4_thispc.png", "s08_02_w8_siemens.png", "s09_04_f9_euv.png", "s10_02_a10_yield.png", "s12_01_x12_flow.png"], "stamp": "75 コマ" }
+          ],
+          "ok": ["全場面が会話窓にはみ出さずに描ける"],
+          "pit": ["絵のファイルが大きくなりやすい。地方で分ける"],
+          "ref": ["silicon-quest\\src\\SiliconQuest.App\\Art\\StageArt.Fab.cs", "silicon-quest\\src\\SiliconQuest.App\\Art\\StageArt.Semi.cs"]
+        },
+        {
+          "title": "7 タブの実験室を作る",
+          "aim": "トランジスタ・歩留まり・電源・信号・工程表・この PC・4 種の機器のタブで、模型をキーで動かせるようにする。",
+          "screen": { "type": "viewer", "title": "シリコンクエスト - 実験室" },
+          "ops": [
+            { "text": "タブを 7 つ並べる", "boxes": [ { "title": "トランジスタ" }, { "title": "歩留まり" }, { "title": "電源" }, { "title": "信号" }, { "title": "工程表" }, { "title": "この PC", "tone": "green" }, { "title": "4 種の機器", "tone": "orange" } ] },
+            { "text": "タブごとのキーを決める", "columns": ["タブ", "操作"], "rows": [["トランジスタ", "Q / E でゲート電圧、T で温度"], ["電源", "負荷を変える、S で相を減らす"], ["この PC", "R で調べ直す"]] },
+            { "text": "マップから L で実験室を開く", "button": "実験室", "click": "L キー", "stamp": "実験室" }
+          ],
+          "ok": ["7 タブすべてで値が動く"],
+          "pit": ["Id-Vg は桁が大きく変わる。縦軸は対数で描く"],
+          "ref": ["silicon-quest\\src\\SiliconQuest.App\\Scenes\\LabScene.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "43 件のテストを流す",
+          "aim": "模型の値が教科書どおりか、SMBIOS の解析、台詞の長さ、全場面の描画と自動撮影を確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（silicon-quest）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet run --project tests\\SiliconQuest.Tests"] },
+            { "text": "模型の値を確かめる", "checks": ["ni が約 1e10、60mV/桁・-2mV/℃", "インバーターが反転・加算器の全組合せ", "相を減らすと軽負荷の効率が上がる", "配電損失 1/16、材料と届く長さ", "工程の順序"] },
+            { "text": "失敗 0 を確かめる", "lines": ["+43 件 合格"], "stamp": "テスト合格" }
+          ],
+          "ok": ["43 件すべて合格"],
+          "pit": ["模型の定数を変えたら、教科書の値と比べるテストも見直す"],
+          "ref": ["silicon-quest\\tests\\SiliconQuest.Tests\\CoreTests.cs", "silicon-quest\\tests\\SiliconQuest.Tests\\AppTests.cs"]
+        },
+        {
+          "title": "発行し、全画面を撮って README を書く",
+          "aim": "dist に発行して起動.cmd で起動し、--shots で 94 画面を撮り、情報の確かさを README に書く。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（silicon-quest）" },
+          "ops": [
+            { "text": "dist に発行する", "lines": ["> dotnet publish src\\SiliconQuest.App -c Release -o dist"], "progress": "発行" },
+            { "text": "全画面を書き出す", "lines": ["> dist\\SiliconQuest.exe --shots docs\\screenshots"] },
+            { "text": "README に情報の確かさを書く", "screen": { "type": "doc", "title": "README.md" }, "heading": "■ 情報の確かさ", "lines": ["2026-10-10 に調べた一次情報・報道にもとづく", "画面に 確認済（緑）・報道 / 推定（紫）の札", "模型の値は実物の測定値ではない"], "stamp": "完成" }
+          ],
+          "ok": ["起動.cmd のダブルクリックでタイトルが出る"],
+          "pit": ["進み具合は progress.json、実測は pc.json。保存先を分ける"],
+          "ref": ["silicon-quest\\起動.cmd", "silicon-quest\\src\\SiliconQuest.App\\Shots.cs", "silicon-quest\\README.md"]
+        }
+      ]
+    }
+  ]
+}

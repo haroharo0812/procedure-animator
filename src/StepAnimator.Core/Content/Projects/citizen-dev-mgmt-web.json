@@ -1,0 +1,263 @@
+{
+  "id": "citizen-dev-mgmt-web",
+  "title": "市民開発アプリ管理システム Web版（React）",
+  "category": "Web・モバイル アプリ（JavaScript / TypeScript）",
+  "kind": "dev",
+  "summary": "WinForms 版と同じ仕様・同じ SQL Server の DB を使う Web 版を、React・Express・共通ロジック（shared）の 3 つに分けて作り、95 件のテストと設計書までそろえた流れ",
+  "tech": ["React 19", "TypeScript", "Vite", "Node.js 24", "Express 5", "SQL Server", "Vitest"],
+  "chapters": [
+    {
+      "title": "要件と構成を決める",
+      "steps": [
+        {
+          "title": "WinForms 版と同じ範囲を決める",
+          "aim": "既存の WinForms 版と同じ 4 つの要件と付帯機能を、同じ DB のままブラウザーで扱えるようにすると決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "4 つの要件と画面を対応させる", "columns": ["#", "要件", "画面"], "rows": [["①", "タスク一覧と詳細", "タスク一覧・詳細"], ["②", "ガントチャート", "ガントチャート"], ["③", "月別開発状況確認", "月別開発状況"], ["④", "各タスクへのチャット", "詳細の「チャット」タブ"]] },
+            { "text": "付帯機能も同じだけ備えると決める", "lines": ["ダッシュボード / アプリ台帳 / マスタ管理", "ログイン（役割 5 種）/ 変更履歴", "依存関係の循環チェック"] },
+            { "text": "DB は WinForms 版と共有すると決める", "heading": "■ 条件", "lines": ["DB: CitizenDevMgmtDb（WinForms 版と同じ）", "どちらで更新しても即反映"], "mark": "同一仕様・同一 DB", "stamp": "範囲決定" }
+          ],
+          "ok": ["要件 ①〜④ と付帯機能が一覧になっている"],
+          "pit": ["業務ルールは WinForms 版の設計書が正。Web 版で別のルールを作らない"],
+          "ref": ["citizen-dev-mgmt-web\\README.md（実装した機能）"]
+        },
+        {
+          "title": "3 層の構成と共通ロジックの置き場を決める",
+          "aim": "画面・API・DB の 3 層に分け、日程計算や集計は shared に置いて画面とサーバーの両方から使う。",
+          "screen": { "type": "stage", "title": "システム構成" },
+          "ops": [
+            { "text": "3 層をつなぐ", "boxes": [ { "title": "ブラウザー", "text": "React SPA", "tone": "blue" }, { "title": "Express", "text": "localhost:5180", "tone": "green" }, { "title": "SQL Server", "text": "CitizenDevMgmtDb", "tone": "orange" } ], "flow": true },
+            { "text": "サーバーの中を 5 つに分ける", "clear": true, "boxes": [ { "title": "routes", "text": "API の入口", "tone": "blue" }, { "title": "middleware", "text": "セッション・権限", "tone": "purple" }, { "title": "services", "text": "業務ロジック", "tone": "green" }, { "title": "repositories", "text": "SQL（パラメータ化）", "tone": "orange" }, { "title": "db", "text": "接続プール", "tone": "gray" } ], "flow": true },
+            { "text": "共通ロジックは shared に置く", "boxes": [ { "title": "shared/", "text": "日程・ガント座標・集計・入力チェック・CSV", "tone": "red" } ], "mark": "判定が 2 か所に分かれない" },
+            { "text": "本番は 1 プロセス・1 ポートで動かす", "lines": ["npm start: Express が client/dist も配信", "npm run dev: Vite(5173) が /api を 5180 へ中継"], "stamp": "構成決定" }
+          ],
+          "ok": ["グラフ・ガントは依存ライブラリなしの自前 SVG で描くと決まっている"],
+          "pit": ["画面とサーバーで別々に判定を書くと、同じタスクで結果が食い違う"],
+          "ref": ["citizen-dev-mgmt-web\\docs\\設計書.md（1. システム構成）"]
+        }
+      ]
+    },
+    {
+      "title": "環境とプロジェクトを用意する",
+      "steps": [
+        {
+          "title": "npm workspaces で server と client を作る",
+          "aim": "ルートの package.json で server・client をまとめ、起動・ビルド・テスト・型検査を 1 か所から打てるようにする。",
+          "screen": { "type": "editor", "title": "package.json" },
+          "ops": [
+            { "text": "workspaces に server と client を並べる", "lines": ["\"type\": \"module\",", "\"workspaces\": [\"server\", \"client\"],"] },
+            { "text": "スクリプトを書く", "columns": ["スクリプト", "中身"], "rows": [["dev", "concurrently で server と client"], ["build", "client を vite build"], ["start", "build → server を tsx で起動"], ["test", "vitest run"], ["typecheck", "tsc --noEmit（両方）"]] },
+            { "text": "server と client の依存を決める", "columns": ["側", "主な依存"], "rows": [["server", "express ^5.1.0 / mssql ^11.0.1 / tsx"], ["client", "react ^19.0.0 / react-router-dom ^7.1.3"], ["client", "vite ^6.0.7 / @vitejs/plugin-react"]] },
+            { "text": "依存パッケージを入れる", "screen": { "type": "terminal", "title": "ターミナル - citizen-dev-mgmt-web" }, "lines": ["> npm install"], "progress": "インストール", "stamp": "準備完了" }
+          ],
+          "ok": ["ルートで npm install するだけで両方の依存が入る"],
+          "pit": ["server は tsx で直接動かすのでビルド不要。tsc は型検査だけに使う"],
+          "ref": ["citizen-dev-mgmt-web\\package.json", "citizen-dev-mgmt-web\\server\\package.json", "citizen-dev-mgmt-web\\client\\package.json"]
+        },
+        {
+          "title": "Web 版専用の SQL ログインを作る",
+          "aim": "Node のドライバは Windows 統合認証に対応しないため、混合モードにして参照・更新だけの専用ログインを作る。",
+          "screen": { "type": "editor", "title": "build\\setup-sql-login.ps1" },
+          "ops": [
+            { "text": "認証モードを混合モードにする", "lines": ["EXEC xp_instance_regwrite N'HKEY_LOCAL_MACHINE',", "  N'Software\\Microsoft\\MSSQLServer\\MSSQLServer',", "  N'LoginMode', REG_DWORD, 2;"] },
+            { "text": "専用ログインを作り、最小の権限だけ付ける", "lines": ["CREATE LOGIN [$LoginName] WITH PASSWORD = …,", "  CHECK_POLICY = ON", "ALTER ROLE db_datareader ADD MEMBER [$LoginName];", "ALTER ROLE db_datawriter ADD MEMBER [$LoginName];"], "mark": "DDL 権限は与えない" },
+            { "text": "パスワードは自動生成して server\\.env にだけ書く", "screen": { "type": "terminal", "title": "ターミナル - citizen-dev-mgmt-web" }, "lines": ["> pwsh -File build/setup-sql-login.ps1", "+SQLログイン citizendev_web を作成し、認証モードを混合モードに設定しました。"] },
+            { "text": "SQL Server を再起動して反映する（UAC で昇格）", "lines": ["> pwsh -File build/restart-sql-service.ps1", "  Restart-Service 'MSSQL$SQLEXPRESS' -Force"], "stamp": "接続準備" }
+          ],
+          "ok": ["WinForms 版は Windows 認証のまま動き、sa も無効のまま"],
+          "pit": ["server\\.env にはパスワードが平文で入る。.gitignore に入れ、共有しない"],
+          "ref": ["citizen-dev-mgmt-web\\build\\setup-sql-login.ps1", "citizen-dev-mgmt-web\\build\\restart-sql-service.ps1", "citizen-dev-mgmt-web\\.gitignore"]
+        }
+      ]
+    },
+    {
+      "title": "共通ロジックを移植する（shared）",
+      "steps": [
+        {
+          "title": "型と日付の受け渡しを決める",
+          "aim": "エンティティの型・区分名・権限判定を types.ts にまとめ、日付と rowversion は文字列で往復させる。",
+          "screen": { "type": "editor", "title": "shared\\types.ts" },
+          "ops": [
+            { "text": "区分の表示名と権限判定を書く", "lines": ["export const ROLE_NAMES: Record<RoleCode, string>", "export const LIFECYCLE_CODES =", "  ['PLAN','DEV','PILOT','PROD','SUSPENDED','RETIRED'];", "export function canEdit(user) …", "export function canManageMaster(user) …"] },
+            { "text": "日付・日時・排他の受け渡し形を決める", "columns": ["種別", "DB", "API"], "rows": [["日付", "date", "\"YYYY-MM-DD\""], ["日時", "datetime2", "\"YYYY-MM-DDTHH:mm:ss\""], ["排他制御", "rowversion", "16 進文字列"]], "mark": "Date 型で JSON 化しない" },
+            { "text": "日付の計算は文字列のまま行う関数にする", "screen": { "type": "editor", "title": "shared\\dateUtil.ts" }, "files": ["parseDate()", "formatDate()", "addDays()", "addMonths()", "diffDays()", "monthEnd()"], "stamp": "型と日付" }
+          ],
+          "ok": ["API の日付がすべて YYYY-MM-DD で返る"],
+          "pit": ["Date のまま JSON にすると UTC に変わって前日になる。SQL 側で char(10) にする"],
+          "ref": ["citizen-dev-mgmt-web\\shared\\types.ts", "citizen-dev-mgmt-web\\shared\\dateUtil.ts", "citizen-dev-mgmt-web\\docs\\設計書.md（2. 日付・数値の受け渡し）"]
+        },
+        {
+          "title": "日程・ガント・集計・入力チェックを移植する",
+          "aim": "WinForms 版の Core.Services を TypeScript に移し、画面とサーバーが同じ計算を使うようにする。",
+          "screen": { "type": "doc", "title": "shared の移植表" },
+          "ops": [
+            { "text": "移植元と移植先を対応させる", "columns": ["shared", "WinForms 版"], "rows": [["ganttLayout.ts", "GanttLayout.cs"], ["monthlyReport.ts", "MonthlyReportBuilder.cs"], ["scheduleAnalyzer.ts", "ScheduleAnalyzer.cs"], ["taskValidator.ts", "TaskValidator.cs"], ["csv.ts", "CsvExporter.cs"]] },
+            { "text": "ガントの 1 日の幅を決める", "screen": { "type": "editor", "title": "shared\\ganttLayout.ts" }, "lines": ["export const PIXELS_PER_DAY = {", "  day: 26,", "  week: 8,", "  month: 3,", "};", "export const DEFAULT_ROW_HEIGHT = 26;"] },
+            { "text": "依存関係の循環を見つける", "screen": { "type": "editor", "title": "shared\\scheduleAnalyzer.ts" }, "lines": ["export function wouldCreateCycle(", "  existing, predecessorTaskId, successorTaskId) {", "  if (predecessorTaskId === successorTaskId)", "    return true;"] },
+            { "text": "遅延日数・工数按分・入力チェックを足す", "files": ["calculateDelayDays()", "prorateHours()", "buildCategoryMatrix()", "validateTask()", "normalizeTask()"], "stamp": "shared 完成" }
+          ],
+          "ok": ["shared が DB にもブラウザーにも依存していない"],
+          "pit": ["件名は 120 字、コードは 20 字まで（MAX_TITLE_LENGTH / MAX_CODE_LENGTH）"],
+          "ref": ["citizen-dev-mgmt-web\\shared\\ganttLayout.ts", "citizen-dev-mgmt-web\\shared\\scheduleAnalyzer.ts", "citizen-dev-mgmt-web\\shared\\monthlyReport.ts", "citizen-dev-mgmt-web\\shared\\taskValidator.ts"]
+        }
+      ]
+    },
+    {
+      "title": "API サーバーを作る（server）",
+      "steps": [
+        {
+          "title": "設定と接続プールを作る",
+          "aim": "server\\.env を Node の組み込み機能で読み、値は必ず名前付きパラメーターで渡す接続プールを作る。",
+          "screen": { "type": "editor", "title": "server\\src\\config.ts" },
+          "ops": [
+            { "text": "dotenv を使わずに .env を読む", "lines": ["if (existsSync(envPath)) {", "  // Node 20.6 以降の組み込み機能", "  process.loadEnvFile(envPath);", "}"] },
+            { "text": "既定値を決める", "columns": ["設定", "既定値"], "rows": [["PORT", "5180"], ["DB_INSTANCE", "SQLEXPRESS"], ["DB_NAME", "CitizenDevMgmtDb"], ["SESSION_MAX_AGE", "12 時間"], ["CHAT_REFRESH_SECONDS", "30"]] },
+            { "text": "接続プールを 1 つだけ作る", "screen": { "type": "editor", "title": "server\\src\\db\\pool.ts" }, "lines": ["poolPromise = new sql.ConnectionPool({", "  server, database, user, password,", "  options: { instanceName, encrypt: false },", "  pool: { max: 10, min: 0 },", "}).connect()"] },
+            { "text": "値の型に合わせてパラメーターを付ける", "lines": ["request.input(name, sql.Int, value);", "request.input(name, sql.NVarChar, String(value));"], "mark": "SQL インジェクション対策", "stamp": "DB 接続" }
+          ],
+          "ok": [".env が無いときは「setup-sql-login.ps1 を実行して」と案内が出る"],
+          "pit": ["接続に失敗したら poolPromise を null に戻す。戻さないと再接続しない"],
+          "ref": ["citizen-dev-mgmt-web\\server\\src\\config.ts", "citizen-dev-mgmt-web\\server\\src\\db\\pool.ts"]
+        },
+        {
+          "title": "認証とセッションを作る",
+          "aim": "WinForms 版と同じハッシュ方式でパスワードを確かめ、署名付きのセッションを HttpOnly Cookie に入れる。",
+          "screen": { "type": "editor", "title": "server\\src\\services\\authService.ts" },
+          "ops": [
+            { "text": "パスワードを WinForms 版と同じ方式で計算する", "lines": ["createHash('sha256')", "  .update(Buffer.from(salt + password, 'utf16le'))", "  .digest('hex').toUpperCase();"], "mark": "UTF-16LE" },
+            { "text": "セッションは userId.有効期限.HMAC にする", "lines": ["createHmac('sha256', config.sessionSecret)", "  .update(payload).digest('base64url');"] },
+            { "text": "Cookie に入れる", "screen": { "type": "editor", "title": "server\\src\\middleware\\auth.ts" }, "lines": ["res.cookie('citizendev.sid', token, {", "  httpOnly: true, sameSite: 'lax',", "  secure: false, // ローカル実行（http）"] },
+            { "text": "ログイン必須とマスタ権限のミドルウェアを作る", "boxes": [ { "title": "requireAuth", "text": "未ログインは 401", "tone": "orange" }, { "title": "requireMasterRole", "text": "管理者・推進事務局以外は 403", "tone": "red" } ], "stamp": "認証" }
+          ],
+          "ok": ["Cookie を消すと /api/auth/me が 401 になる"],
+          "pit": ["UTF-8 でハッシュすると DB の初期データと一致せずログインできない"],
+          "ref": ["citizen-dev-mgmt-web\\server\\src\\services\\authService.ts", "citizen-dev-mgmt-web\\server\\src\\middleware\\auth.ts"]
+        },
+        {
+          "title": "リポジトリ・サービス・API を作る",
+          "aim": "タスク・チャット・アプリ・マスタ・集計の SQL をリポジトリに書き、サービスで業務ルールを通して API に出す。",
+          "screen": { "type": "editor", "title": "server\\src\\routes\\index.ts" },
+          "ops": [
+            { "text": "主な API を並べる", "columns": ["メソッド", "パス"], "rows": [["POST", "/api/auth/login"], ["GET/POST/PUT/DELETE", "/api/tasks/:taskId"], ["PATCH", "/api/tasks/:taskId/progress"], ["GET/POST", "/api/tasks/:taskId/comments"], ["GET/POST/DELETE", "/api/dependencies"], ["GET", "/api/reports/gantt"]] },
+            { "text": "rowversion を 2 段階で 16 進文字列にする", "screen": { "type": "editor", "title": "server\\src\\repositories\\taskRepository.ts" }, "lines": ["CONVERT(char(18),", "  CONVERT(binary(8), t.row_version), 1)", "…", "AND row_version = CONVERT(binary(8), @rowVersion, 1)"], "mark": "一致しなければ 409" },
+            { "text": "エラーを状態コードにそろえる", "columns": ["コード", "意味"], "rows": [["400", "入力エラー"], ["401", "未ログイン"], ["403", "権限不足"], ["409", "更新競合"]] },
+            { "text": "本番はビルド済みの React も配信する", "screen": { "type": "editor", "title": "server\\src\\app.ts" }, "lines": ["app.use('/api', loadUser, api);", "app.use(express.static(clientDist));"], "stamp": "API 完成" }
+          ],
+          "ok": ["WinForms 版と同時に更新しても、後から保存した側に 409 が返る"],
+          "pit": ["CONVERT(char(18), row_version, 1) ではスタイル指定が効かず生バイトが返る"],
+          "ref": ["citizen-dev-mgmt-web\\server\\src\\routes\\index.ts", "citizen-dev-mgmt-web\\server\\src\\repositories\\taskRepository.ts", "citizen-dev-mgmt-web\\server\\src\\app.ts"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（client）",
+      "steps": [
+        {
+          "title": "Vite の設定とログイン・ナビを作る",
+          "aim": "@shared の別名で共通ロジックを読み込み、ログイン後に 6 画面を左のナビで切り替える。",
+          "screen": { "type": "editor", "title": "client\\vite.config.ts" },
+          "ops": [
+            { "text": "@shared の別名と /api の中継を書く", "lines": ["alias: { '@shared': … '../shared' },", "server: { port: 5173, strictPort: true,", "  proxy: { '/api': {", "    target: 'http://localhost:5180' } } }"] },
+            { "text": "6 画面をナビに並べる", "screen": { "type": "editor", "title": "client\\src\\App.tsx" }, "columns": ["パス", "画面"], "rows": [["/dashboard", "ダッシュボード"], ["/tasks", "タスク一覧・詳細"], ["/gantt", "ガントチャート"], ["/monthly", "月別開発状況"], ["/apps", "アプリ台帳"], ["/masters", "マスタ管理"]] },
+            { "text": "未ログインならログイン画面を出す", "lines": ["if (!user) {", "  return <LoginPage />;", "}"], "stamp": "画面の枠" }
+          ],
+          "ok": ["上部にログイン中の利用者と役割、部署が出る"],
+          "pit": ["strictPort にしないと、5173 が使用中のとき別ポートで起動して中継先がずれる"],
+          "ref": ["citizen-dev-mgmt-web\\client\\vite.config.ts", "citizen-dev-mgmt-web\\client\\src\\App.tsx", "citizen-dev-mgmt-web\\client\\src\\pages\\LoginPage.tsx"]
+        },
+        {
+          "title": "ダッシュボードとタスク詳細（チャット）を作る",
+          "aim": "全体の状況をひと目で見るダッシュボードと、詳細・チャット・依存関係・変更履歴のタブを持つダイアログを作る。",
+          "screen": { "type": "viewer", "title": "市民開発アプリ管理システム - ダッシュボード" },
+          "ops": [
+            { "text": "ダッシュボードに KPI と 5 つの枠を置く", "boxes": [ { "title": "KPI タイル 8 種", "tone": "blue" }, { "title": "カテゴリ別の件数", "tone": "green" }, { "title": "状態別の件数", "tone": "green" }, { "title": "要対応タスク", "text": "遅延・7 日以内", "tone": "red" }, { "title": "直近のチャット", "tone": "gray" }, { "title": "アプリの稼働状況", "tone": "orange" } ] },
+            { "text": "一覧は行のダブルクリックで詳細を開く", "screen": { "type": "viewer", "title": "タスク一覧・詳細" }, "columns": ["コード", "件名", "状態", "担当"], "rows": [["…", "（行頭にカテゴリ色）", "状態バッジ", "…"]], "click": "ダブルクリック" },
+            { "text": "詳細の右側に 3 つのタブを置く", "menu": { "items": ["チャット", "依存関係", "変更履歴"], "selected": 0 } },
+            { "text": "チャットは 30 秒ごとに新着を確かめる", "lines": ["自分＝右寄せの青 / 他人＝白 / システム記録＝黄", "未読の先頭に区切り線", "Ctrl+Enter で送信、自分の投稿だけ編集・削除"], "stamp": "要件 ①④" }
+          ],
+          "ok": ["状態を完了にすると進捗が 100 になり、チャットに自動で記録される"],
+          "pit": ["1150px 未満では 2 列を縦積みにする。狭い画面で入力欄が切れる"],
+          "ref": ["citizen-dev-mgmt-web\\client\\src\\pages\\DashboardPage.tsx", "citizen-dev-mgmt-web\\client\\src\\components\\TaskDialog.tsx", "citizen-dev-mgmt-web\\client\\src\\components\\ChatPanel.tsx"]
+        },
+        {
+          "title": "ガントチャートと月別開発状況を SVG で描く",
+          "aim": "座標は shared の ganttLayout に任せ、部品は 1 枚の SVG を描くことに専念する。",
+          "screen": { "type": "viewer", "title": "市民開発アプリ管理システム - ガントチャート" },
+          "ops": [
+            { "text": "日・週・月の切り替えと「本日へ移動」を置く", "menu": { "items": ["日", "週", "月"], "selected": 1 }, "button": "本日へ移動" },
+            { "text": "左の列を固定し、右に 1 枚の SVG を描く", "boxes": [ { "title": "左列", "text": "position: sticky", "tone": "gray" }, { "title": "SVG", "text": "予定・実績バー / 進捗 / 依存線 / 本日線 / マイルストーン", "tone": "blue" } ] },
+            { "text": "月別開発状況に縦棒と折れ線、集計表を置く", "screen": { "type": "viewer", "title": "市民開発アプリ管理システム - 月別開発状況" }, "boxes": [ { "title": "件数と工数", "text": "縦棒＋折れ線", "tone": "blue" }, { "title": "月別集計表", "tone": "green" }, { "title": "カテゴリ×月", "text": "クロス集計・CSV", "tone": "orange" } ], "stamp": "要件 ②③" }
+          ],
+          "ok": ["「本日へ移動」で本日線が時間軸の中央に来る"],
+          "pit": ["中央に寄せるときは左固定列の幅を差し引く"],
+          "ref": ["citizen-dev-mgmt-web\\client\\src\\components\\GanttChart.tsx", "citizen-dev-mgmt-web\\client\\src\\pages\\MonthlyPage.tsx", "citizen-dev-mgmt-web\\client\\src\\components\\charts.tsx"]
+        },
+        {
+          "title": "アプリ台帳とマスタ管理を作る",
+          "aim": "市民開発アプリの台帳と、カテゴリ・利用者の保守画面を作り、権限のない役割では更新できないようにする。",
+          "screen": { "type": "viewer", "title": "市民開発アプリ管理システム - アプリ台帳" },
+          "ops": [
+            { "text": "台帳は高リスク・棚卸超過を強調する", "columns": ["アプリ", "状態", "リスク"], "rows": [["…", "PROD", "!HIGH"], ["…", "PILOT", "MID"]] },
+            { "text": "長い選択肢でも列が崩れないようにする", "lines": ["grid-template-columns:", "  110px minmax(0, 1fr);"], "style": "code", "mark": "900px 未満は 1 項目 1 行" },
+            { "text": "マスタ管理でカテゴリと利用者を保守する", "screen": { "type": "viewer", "title": "市民開発アプリ管理システム - マスタ管理" }, "menu": { "items": ["カテゴリ", "利用者", "状態（参照）", "プラットフォーム（参照）"], "selected": 0 }, "stamp": "6 画面完成" }
+          ],
+          "ok": ["閲覧のみの利用者では登録・編集のボタンが使えない"],
+          "pit": ["1fr だけにすると長いセレクトの幅に列が引きずられ、カードからはみ出す"],
+          "ref": ["citizen-dev-mgmt-web\\client\\src\\pages\\AppLedgerPage.tsx", "citizen-dev-mgmt-web\\client\\src\\pages\\MasterPage.tsx", "citizen-dev-mgmt-web\\client\\src\\styles\\app.css"]
+        }
+      ]
+    },
+    {
+      "title": "テストして起動する",
+      "steps": [
+        {
+          "title": "共通ロジックと API 結合のテストを流す",
+          "aim": "DB 不要の共通ロジック 74 件と、実際の SQL Server に対する API 結合 21 件をまとめて流す。",
+          "screen": { "type": "editor", "title": "tests\\shared.test.ts" },
+          "ops": [
+            { "text": "共通ロジックのテストを分類ごとに書く", "files": ["日付ユーティリティ", "タスクの入力チェック", "日程と依存関係", "ガントチャートの座標計算", "月別開発状況の集計", "CSV出力と区分の表示"] },
+            { "text": "API 結合テストを書く", "screen": { "type": "editor", "title": "tests\\api.test.ts" }, "lines": ["it('未ログインでは 401 を返す'", "it('タスクを登録・更新・削除でき、履歴が残る'", "it('依存関係を追加でき、重複と循環はエラーになる'", "it('閲覧のみの利用者は更新できない'"] },
+            { "text": "テストを流す", "screen": { "type": "terminal", "title": "ターミナル - citizen-dev-mgmt-web" }, "lines": ["> npm test"], "columns": ["分類", "件数"], "rows": [["共通ロジック", "74"], ["API 結合", "21"], ["合計", "+95"]], "stamp": "テスト合格" }
+          ],
+          "ok": ["95 件すべて合格し、デモデータの件数が変わらない"],
+          "pit": ["API 結合テストで作ったタスク WT-*・アプリ WA-* は後始末で必ず消す"],
+          "ref": ["citizen-dev-mgmt-web\\tests\\shared.test.ts", "citizen-dev-mgmt-web\\tests\\api.test.ts"]
+        },
+        {
+          "title": "起動して 5 つの役割で確かめる",
+          "aim": "npm start でビルドと起動を行い、役割ごとにできる操作が違うことをブラウザーで確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - citizen-dev-mgmt-web" },
+          "ops": [
+            { "text": "ビルドしてサーバーを起動する", "lines": ["> npm start"], "progress": "ビルド" },
+            { "text": "ブラウザーで開いてログインする", "screen": { "type": "browser", "title": "http://localhost:5180/" }, "fields": [ { "label": "ログインID", "value": "yamada" } ], "button": "ログイン" },
+            { "text": "役割ごとの権限を確かめる", "columns": ["ログインID", "役割", "主な権限"], "rows": [["admin", "システム管理者", "すべての操作"], ["yamada", "推進事務局", "マスタの保守"], ["suzuki", "市民開発者", "タスク・アプリの編集"], ["yamamoto", "レビュア", "タスク編集・チャット"], ["kimura", "閲覧のみ", "参照のみ"]] },
+            { "text": "全 6 画面とタスク詳細を一巡する", "checks": ["チャットの投稿・編集・削除", "依存関係の追加", "変更履歴", "保存"], "stamp": "動作確認" }
+          ],
+          "ok": ["kimura では更新・投稿ができない"],
+          "pit": ["初回は SQL Server の再起動が済んでいないとログインできない"],
+          "ref": ["citizen-dev-mgmt-web\\README.md（4. 起動する / 5. ログインする）"]
+        }
+      ]
+    },
+    {
+      "title": "文書にまとめる",
+      "steps": [
+        {
+          "title": "README と設計書を書く",
+          "aim": "セットアップの手順と、Web 版固有の設計（構成・日付・認証・API・画面・テスト・運用）を文書に残す。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md" },
+          "ops": [
+            { "text": "設計書の章立てを作る", "lines": ["1. システム構成", "2. 日付・数値の受け渡し（重要）", "3. 認証とセッション", "4. API 一覧", "5. 画面設計", "6. テスト", "7. 運用上の注意", "8. 今後の拡張候補"] },
+            { "text": "README に WinForms 版との違いを表にする", "screen": { "type": "doc", "title": "README.md" }, "columns": ["観点", "WinForms 版", "Web 版"], "rows": [["起動", "exe を実行", "npm start → ブラウザー"], ["DB 接続", "直接（Windows 認証）", "Express 経由（SQL 認証）"], ["データ", "CitizenDevMgmtDb", "同左"]] },
+            { "text": "既知の制約を書く", "lines": ["認証はローカル検証用（Cookie の secure 無効）", "チャットの添付・メンション通知は未実装", "ガントのドラッグでの日程変更は未対応"] },
+            { "text": "git に取り込む", "screen": { "type": "terminal", "title": "ターミナル - citizen-dev-mgmt-web" }, "lines": ["> git add .", "> git commit -m \"初期取り込み\""], "stamp": "完成" }
+          ],
+          "ok": ["server\\.env と dist がコミットに入っていない"],
+          "pit": ["社外に出すなら HTTPS 化と認証基盤（Entra ID など）の見直しが要る"],
+          "ref": ["citizen-dev-mgmt-web\\docs\\設計書.md", "citizen-dev-mgmt-web\\README.md"]
+        }
+      ]
+    }
+  ]
+}

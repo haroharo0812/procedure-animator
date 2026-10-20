@@ -1,0 +1,184 @@
+{
+  "id": "copilot-studio-powerapps-integration",
+  "title": "Copilot Studio × Power Platform 連携 仕様解説・実装手順書",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "「フォーム操作のため Power Apps と連携したい」という相談を受け、連携方式・ライセンス境界・環境の棚卸しを調べて仕様解説・実装手順書にまとめ、追加費用ゼロの連携パターン集と、OneDrive を受け皿にしたパイロット実践ガイドの 3 本の HTML に広げた流れ",
+  "tech": ["HTML", "CSS", "Copilot Studio", "Power Automate", "Adaptive Cards", "SharePoint"],
+  "chapters": [
+    {
+      "title": "相談と前提を整理する",
+      "steps": [
+        {
+          "title": "相談内容と組織の状況を整理する",
+          "aim": "相談・ライセンス構成・環境の状態・自分の権限を書き出し、結論を先に 2 つ置く。",
+          "screen": { "type": "doc", "title": "この文書の前提（相談内容の整理）" },
+          "ops": [
+            { "text": "相談と組織の状況を書く", "lines": ["相談: フォーム操作のため Power Apps と連携したい", "M365 E3（約 1,000 名）＋一部だけ M365 Copilot", "管理されていない複数の環境（野良環境の疑い）", "自分のロール: グローバル閲覧者"] },
+            { "text": "結論1 を書く", "note": { "title": "結論1", "text": "フォーム操作の大半は Power Apps なしで実現できる", "tone": "green" } },
+            { "text": "結論2 を書く", "note": { "title": "結論2", "text": "ライセンスの最大の分岐点は Dataverse を使うかどうか", "tone": "orange" }, "stamp": "結論" }
+          ],
+          "ok": ["前提 5 点と結論が冒頭にある"],
+          "pit": ["キャンバス アプリへのエージェント埋め込みは 2026年2月2日に新規追加が廃止"],
+          "ref": ["copilot-studio-powerapps-integration\\copilot-studio-powerapps-guide.html（前提・1. 結論）"]
+        }
+      ]
+    },
+    {
+      "title": "① 仕様・ライセンス・環境を調べる",
+      "steps": [
+        {
+          "title": "フォーム操作の 5 方式とチャネル差を比べる",
+          "aim": "フォームを実現する方式を 5 つ比べて状態を付け、公開チャネルごとのカード対応の違いを表にする。",
+          "screen": { "type": "doc", "title": "2. 仕様解説編" },
+          "ops": [
+            { "text": "5 つの方式を比べる", "columns": ["#", "方式", "Power Apps"], "rows": [["A", "Adaptive Card", "+不要"], ["B", "エージェントフロー", "+不要"], ["C", "コネクタ ツール直接追加", "+不要"], ["D", "キャンバスへの埋め込み", "!新規は廃止"], ["E", "Power Apps へ誘導", "要"]] },
+            { "text": "チャネル別の対応を表にする", "columns": ["項目", "WebChat", "Teams", "M365 Copilot"], "rows": [["カードのスキーマ", "1.6", "1.5 まで", "?Action.Execute 不可"], ["挨拶メッセージ", "+対応", "+対応", "!非対応"]], "clear": true, "stamp": "A＋B を推奨" }
+          ],
+          "ok": ["2026年7月時点の状態が全方式に付いている"],
+          "pit": ["Teams に出すならカードはスキーマ 1.5 で作る"],
+          "ref": ["copilot-studio-powerapps-integration\\copilot-studio-powerapps-guide.html（2.2・2.4）"]
+        },
+        {
+          "title": "追加費用が発生する境界線を表にする",
+          "aim": "公式のレート表と価格ページから、構成ごとに追加費用がゼロか発生かを 11 行の表にし、日本円の価格を添える。",
+          "screen": { "type": "doc", "title": "3. ライセンス編" },
+          "ops": [
+            { "text": "構成ごとにゼロか発生かを付ける", "columns": ["構成", "追加費用"], "rows": [["Copilot 保有者が本人 ID で利用", "+ゼロ"], ["クラウドフローが標準コネクタのみ", "+ゼロ"], ["自律起動（スケジュール等）", "!発生"], ["アプリが Dataverse 本体を使う", "!発生"]] },
+            { "text": "日本円の価格を表にする", "columns": ["品目", "日本円（税抜）"], "rows": [["Microsoft 365 Copilot", "¥4,497"], ["クレジットパック 25,000", "¥29,985"], ["Power Apps Premium", "¥2,998"], ["Power Automate Premium", "¥2,248"], ["Dataverse DB 追加容量", "¥5,997/GB"]], "clear": true },
+            { "text": "リセラーへの確認リストを付ける", "checks": ["-従量課金の円単価", "-Per App の円価格", "-超過時の強制措置"], "stamp": "境界線" }
+          ],
+          "ok": ["「発生」の行すべてに根拠（公式の記載）がある"],
+          "pit": ["従量課金の円単価は公式に無い。推測せずリセラーに聞く"],
+          "ref": ["copilot-studio-powerapps-integration\\copilot-studio-powerapps-guide.html（3.3・3.4・3.6）"]
+        },
+        {
+          "title": "環境の棚卸しと依頼する権限を決める",
+          "aim": "グローバル閲覧者で今日からできる棚卸しと、作成のために期限付きで依頼する権限を分けて書く。",
+          "screen": { "type": "browser", "title": "admin.powerplatform.microsoft.com - インベントリ" },
+          "ops": [
+            { "text": "ロードマップを段階で並べる", "boxes": [{ "title": "今すぐ", "text": "インベントリで全量棚卸し", "tone": "green" }, { "title": "棚卸し中", "text": "容量・DLP の確認", "tone": "blue" }, { "title": "作成", "text": "Sandbox を依頼", "tone": "purple" }], "flow": true },
+            { "text": "取得項目と閲覧者で取れるかを表にする", "columns": ["取得項目", "手段", "閲覧者"], "rows": [["環境名・種別", "インベントリ", "+可"], ["アプリ・フロー数", "フィルター＋件数", "+可"], ["容量", "容量ページ", "?要確認"]] },
+            { "text": "依頼内容を書く", "lines": ["Power Platform 管理者: 開発用 Sandbox（日本・Dataverse あり）", "開発メンバーに Environment Maker＋agent author"], "style": "plain", "stamp": "依頼文例付き" }
+          ],
+          "ok": ["依頼ごとに「範囲／期間」が書いてある"],
+          "pit": ["Power Platform 管理者ロールは PIM で時限付与にしてもらう"],
+          "ref": ["copilot-studio-powerapps-integration\\copilot-studio-powerapps-guide.html（1. ロードマップ・4.2・4.3）"]
+        }
+      ]
+    },
+    {
+      "title": "① 実装手順を書く",
+      "steps": [
+        {
+          "title": "Step 0〜3：リスト・エージェントフロー・ツール",
+          "aim": "登録先の SharePoint リストを作り、Copilot Studio の中でエージェントフローを作って、ツールとして追加する。",
+          "screen": { "type": "viewer", "title": "copilotstudio.microsoft.com - エージェント > フロー" },
+          "ops": [
+            { "text": "Step 0 の事前準備を確かめる", "checks": ["Dataverse 付き環境と作成者ロール", "Copilot Studio User License", "SharePoint サイトの編集権限"] },
+            { "text": "Step 1 リスト「申請受付」を作る", "fields": [{ "label": "リスト名", "value": "申請受付" }, { "label": "列", "value": "申請者名・申請種別・申請内容・希望日" }] },
+            { "text": "Step 2 フローの 4 要件を守る", "lines": ["① トリガー: エージェントがフローを呼び出すとき", "② 末尾に「エージェントに応答する」", "③ 非同期応答はオフ", "④ 公開済み＋100 秒以内に応答"], "clear": true, "mark": "ツール一覧に出る条件" },
+            { "text": "Step 3 ツールに追加し、説明文を書く", "button": "追加して構成", "stamp": "ツール化" }
+          ],
+          "ok": ["デザイナーのテストで、リストに行が 1 件増える"],
+          "pit": ["保存だけで公開し忘れると、ツールの一覧に出てこない"],
+          "ref": ["copilot-studio-powerapps-integration\\copilot-studio-powerapps-guide.html（5. Step 0〜3）"]
+        },
+        {
+          "title": "Step 4〜6：Adaptive Card・テスト・公開",
+          "aim": "トピックに入力欄の並んだカードを置き、テストチャットで確かめてから Teams に公開する。",
+          "screen": { "type": "editor", "title": "Adaptive Card（スキーマ 1.5）" },
+          "ops": [
+            { "text": "カードの JSON を書く", "lines": ["\"version\": \"1.5\",", "\"body\": [", "  { \"type\": \"Input.Text\", \"id\": \"applicantName\" },", "  { \"type\": \"Input.ChoiceSet\", \"id\": \"requestType\" },", "  { \"type\": \"Input.Date\", \"id\": \"preferredDate\" }", "],", "\"actions\": [{ \"type\": \"Action.Submit\", \"title\": \"送信\" }]"], "style": "code" },
+            { "text": "Step 5 テストチャットで確かめる", "screen": { "type": "viewer", "title": "Copilot Studio - テスト" }, "lines": ["「申請したい」→ カード表示 → 送信", "空欄・長文・絵文字でエラー時も確かめる"], "note": { "title": "テストは無償", "text": "テストチャットはクレジットを消費しない", "tone": "green" } },
+            { "text": "Step 6 公開して Teams チャネルにつなぐ", "menu": { "items": ["Web サイト", "Teams + Microsoft 365 Copilot"], "selected": 1 } },
+            { "text": "トラブル早見表を付ける", "screen": { "type": "doc", "title": "5.8 トラブルシューティング早見表" }, "columns": ["症状", "対処"], "rows": [["フローが一覧に出ない", "4 要件を見直す"], ["タイムアウトする", "100 秒以内。重い処理は分ける"]], "stamp": "公開" }
+          ],
+          "ok": ["Teams の 1:1 チャットでカードが出て、送信できる"],
+          "pit": ["JSON を Power Fx 数式に切り替えると元に戻せない"],
+          "ref": ["copilot-studio-powerapps-integration\\copilot-studio-powerapps-guide.html（5. Step 4〜6・5.8）"]
+        }
+      ]
+    },
+    {
+      "title": "② 追加費用ゼロのパターン集を作る",
+      "steps": [
+        {
+          "title": "ゼロコストの 3 原則と課金の境界を決める",
+          "aim": "個々のパターンを覚えなくても安全な 3 原則を先に決め、費用はフローのトリガーで決まることを表にする。",
+          "screen": { "type": "doc", "title": "copilot-studio-powerplatform-zero-cost-patterns.html" },
+          "ops": [
+            { "text": "3 原則を並べる", "boxes": [{ "title": "原則1", "text": "受け皿は SharePoint リスト", "tone": "blue" }, { "title": "原則2", "text": "人が話しかけたときだけ動く", "tone": "green" }, { "title": "原則3", "text": "重い処理はキューで切り離す", "tone": "purple" }] },
+            { "text": "トリガーごとの課金の帰属を表にする", "columns": ["トリガー", "課金の帰属"], "rows": [["エージェントがフローを呼び出す", "Copilot Studio 側"], ["自動化・スケジュール・ボタン", "Power Automate 側"], ["エージェントフローをスケジュール起動", "!ゼロ化不可"]] },
+            { "text": "役割分担を 1 文で添える", "lines": ["聞き取りはエージェント、確定処理は Power Platform"], "style": "plain", "stamp": "3 原則" }
+          ],
+          "ok": ["3 原則それぞれに公式の根拠が付いている"],
+          "pit": ["Copilot 保有者でも、自律起動のエージェントフローはゼロにならない"],
+          "ref": ["copilot-studio-powerapps-integration\\copilot-studio-powerplatform-zero-cost-patterns.html（1・2）"]
+        },
+        {
+          "title": "10 パターン・判定フロー・地雷を書く",
+          "aim": "連携パターンを 10 個カタログにし、どれを使うかの判定フローと、費用が発生する地雷の一覧を付ける。",
+          "screen": { "type": "doc", "title": "3. 連携パターンカタログ" },
+          "ops": [
+            { "text": "10 パターンを並べる", "lines": ["P1 フォーム受付 / P2 状況照会 / P3 承認連携", "P4 非同期キュー / P5 通知・エスカレーション", "P6 定期ダイジェスト / *P7 二重入口", "P8 キャンバス併用 / P9 タスク展開 / P10 共通部品"] },
+            { "text": "判定フローの問いを書く", "columns": ["質問", "Yes", "No"], "rows": [["Q1 全員 Copilot ライセンス？", "エージェント入口", "P7 二重入口"], ["Q2 10 項目以内・添付なし？", "P1＋P2", "P8 アプリ併用"]] },
+            { "text": "地雷とゼロコスト代替を書く", "columns": ["地雷", "代替"], "rows": [["!Dataverse 本体を受け皿", "SharePoint リスト"], ["!クラウドフローで Premium", "標準コネクタで組み直す"]], "clear": true, "stamp": "10 パターン" }
+          ],
+          "ok": ["各パターンに部品・課金・地雷の欄がある"],
+          "pit": ["E3 シード権にも実行数の上限がある（6.1 節）"],
+          "ref": ["copilot-studio-powerapps-integration\\copilot-studio-powerplatform-zero-cost-patterns.html（3〜5）"]
+        }
+      ]
+    },
+    {
+      "title": "③ パイロット実践ガイドを作る",
+      "steps": [
+        {
+          "title": "OneDrive を受け皿にひとりで動かす",
+          "aim": "全員 Copilot の前提で何が変わるかを整理し、SharePoint も管理者承認も無しで「受付→登録→照会」を一人で動かす。",
+          "screen": { "type": "stage", "title": "2.1 パイロット構成" },
+          "ops": [
+            { "text": "構成を並べる", "boxes": [{ "title": "自分", "text": "Teams 1:1", "tone": "gray" }, { "title": "エージェント", "text": "聞き取り", "tone": "blue" }, { "title": "エージェントフロー", "text": "テーブルに行を追加", "tone": "purple" }, { "title": "OneDrive", "text": "申請受付.xlsx", "tone": "green" }], "flow": true },
+            { "text": "Step 0〜6 を書く", "screen": { "type": "doc", "title": "3. 実装手順（Step 0〜6）" }, "lines": ["0 事前チェック（5 分）", "1 Excel ブックを作る（テーブル化が必須）", "2 エージェント / 3 エージェントフロー", "4 ツール追加と説明文", "5（任意）OneDrive をナレッジに追加", "6 公開して自分だけの Teams で使う"] },
+            { "text": "Excel 受け皿の制約を書く", "note": { "title": "公式の制約", "text": "使用後は最大 6 分ロック。xlsx を開きっぱなしにしない", "tone": "orange" }, "stamp": "承認ゼロ" }
+          ],
+          "ok": ["管理者承認なしでできる範囲が公式根拠付きで表になっている"],
+          "pit": ["Excel はテーブル化していないと行を追加できない"],
+          "ref": ["copilot-studio-powerapps-integration\\copilot-studio-pilot-onedrive-guide.html（1〜4）"]
+        },
+        {
+          "title": "Dataverse の残量を確かめ、本番移行を書く",
+          "aim": "既存エージェントが使う Dataverse の内訳と付与量を説明し、管理センターでの確認手順と本番への移行手順を書く。",
+          "screen": { "type": "browser", "title": "Power Platform 管理センター - ライセンス > 容量アドオン" },
+          "ops": [
+            { "text": "何が容量を使うかを表にする", "columns": ["消費源", "容量の種類"], "rows": [["会話トランスクリプト", "Database（既定 30 日で削除）"], ["ナレッジのファイル", "File＋Database"]] },
+            { "text": "残量の確認手順を書く", "lines": ["A ライセンス > 容量アドオン > Summary", "B Dataverse タブ → 環境別 CSV をダウンロード", "  → 環境の詳細でテーブル別の内訳"] },
+            { "text": "本番への移行を並べる", "checks": ["受け皿を SharePoint か Dataverse に", "専用環境へ引っ越す", "フロー所有者をサービス アカウントに", "公開範囲を広げる", "パイロット資材を片付ける"], "stamp": "本番へ" }
+          ],
+          "ok": ["グローバル閲覧者では容量ページが見えないと書いてある"],
+          "pit": ["テーブル別内訳のエクスポートは公式に無い。画面キャプチャで残す"],
+          "ref": ["copilot-studio-powerapps-integration\\copilot-studio-pilot-onedrive-guide.html（5・6）"]
+        }
+      ]
+    },
+    {
+      "title": "不明事項と出典で 3 本を仕上げる",
+      "steps": [
+        {
+          "title": "不明事項と出典を付けて 3 本をそろえる",
+          "aim": "実機で確かめるべき不明事項を明示し、3 本それぞれに公式の出典と作成日・情報基準日を入れてシリーズとしてそろえる。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\copilot-studio-powerapps-integration" },
+          "ops": [
+            { "text": "不明事項を確認方法付きで書く", "screen": { "type": "doc", "title": "6. 不明事項・要検証一覧" }, "columns": ["区分", "項目", "確認方法"], "rows": [["実機", "M365 Copilot でのカード入力", "テスト用エージェント"], ["実機", "閲覧者で容量ページが見えるか", "PPAC にサインイン"]] },
+            { "text": "3 本のファイルと出典数を確かめる", "columns": ["ファイル", "外部リンク"], "rows": [["① copilot-studio-powerapps-guide", "63"], ["② …-zero-cost-patterns", "18"], ["③ copilot-studio-pilot-onedrive-guide", "19"]], "clear": true },
+            { "text": "表紙の日付とシリーズ名をそろえる", "lines": ["作成日: 2026年7月22日", "情報基準日: 2026年7月時点の Microsoft Learn", "シリーズ ① 仕様解説 ② パターン集 ③ パイロット"], "style": "plain", "stamp": "3 本" }
+          ],
+          "ok": ["3 本の表紙に同じ作成日と情報基準日がある"],
+          "pit": ["UI はよく変わる。画面名の差は M365 Copilot に聞く手も書いておく"],
+          "ref": ["copilot-studio-powerapps-integration\\README.md", "copilot-studio-powerapps-integration\\copilot-studio-powerapps-guide.html（6・7）"]
+        }
+      ]
+    }
+  ]
+}

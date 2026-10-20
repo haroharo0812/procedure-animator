@@ -1,0 +1,176 @@
+{
+  "id": "copilot-studio-vs-m365-atk",
+  "title": "Copilot Studio × Microsoft 365 Agents Toolkit 比較・徹底解説",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "Copilot Studio（ローコード）と M365 Agents Toolkit（プロコード）のどちらで作るかを判断できるよう、Learn の公開情報で仕様を整理し、架空の設備保守会社の 3 エージェントで作成手順をたどって比較表と判断フローにまとめた流れ",
+  "tech": ["HTML", "CSS", "Copilot Studio", "M365 Agents Toolkit", "Agents SDK", "VS Code"],
+  "chapters": [
+    {
+      "title": "対象と架空例を決める",
+      "steps": [
+        {
+          "title": "4 つの作成手段から比較対象を絞る",
+          "aim": "Learn の公式整理にある 4 系統を並べ、本書が比べる「二大手法」を決める。",
+          "screen": { "type": "doc", "title": "第1章 全体像 — 1.1 4つの作成手段" },
+          "ops": [
+            { "text": "4 つの作成手段をコーディングの度合いで並べる", "columns": ["作成手段", "アプローチ", "本書"], "rows": [["Agent Builder", "ノーコード", "対象外"], ["SharePoint エージェント", "ノーコード", "対象外"], ["Copilot Studio", "ローコード", "+第3〜4章"], ["M365 ATK", "プロコード", "+★重点 第5〜8章"]] },
+            { "text": "二大手法の関係を 1 文で書く", "lines": ["対立する製品ではなく、", "同じエージェント基盤への異なる入口"], "style": "plain", "mark": "二大手法", "stamp": "対象決定" }
+          ],
+          "ok": ["対象外の 2 手段も「比較の文脈でのみ言及」と明記している"],
+          "pit": ["Agent Builder を比較に混ぜると、論点がノーコードの是非にずれる"],
+          "ref": ["copilot-studio-vs-m365-atk\\copilot-studio-vs-m365-agents-toolkit.html（第1章）"]
+        },
+        {
+          "title": "架空の会社と 3 つのエージェントを決める",
+          "aim": "全章で同じ架空例を使い、ツールの違いが同じ題材で比べられるようにする。",
+          "screen": { "type": "stage", "title": "架空シナリオ — 株式会社ソラリス設備サービス" },
+          "ops": [
+            { "text": "架空の会社を設定する", "lines": ["ビル空調設備の保守を全国展開・従業員 1,000 名", "M365 E3＋Copilot ライセンスを全員に割当"], "style": "plain" },
+            { "text": "3 つのエージェントを各章に割り当てる", "boxes": [ { "title": "保守契約 Q&A", "text": "第4章 Copilot Studio", "tone": "blue" }, { "title": "点検ハンドブック", "text": "第7章 ATK 宣言型", "tone": "green" }, { "title": "フィールド報告アシスタント", "text": "第8章 ATK＋Agents SDK", "tone": "purple" } ] },
+            { "text": "架空であることを表紙に明記する", "note": { "title": "表紙の注記", "text": "会社名・設備台帳 API・URL はすべて架空", "tone": "orange" }, "stamp": "2026-07-26" }
+          ],
+          "ok": ["3 つのエージェントがそれぞれ 1 つの章に対応している"],
+          "pit": ["架空の API・URL を実在のように書かない"],
+          "ref": ["copilot-studio-vs-m365-atk\\copilot-studio-vs-m365-agents-toolkit.html（4.1・表紙）"]
+        }
+      ]
+    },
+    {
+      "title": "仕様を解説する",
+      "steps": [
+        {
+          "title": "エージェントの二類型を整理する",
+          "aim": "宣言型（DA）とカスタムエンジン（CEA）を定義し、二類型×二ツールの表で位置を示す。",
+          "screen": { "type": "doc", "title": "第2章 前提概念 — エージェントの二類型" },
+          "ops": [
+            { "text": "二類型を定義する", "boxes": [ { "title": "宣言型（DA）", "text": "Copilot のモデル・オーケストレーターを使う", "tone": "green" }, { "title": "カスタムエンジン（CEA）", "text": "モデル・オーケストレーションを自前で持つ", "tone": "purple" } ] },
+            { "text": "二類型×二ツールのマトリクスを作る", "columns": ["", "Copilot Studio", "M365 ATK"], "rows": [["宣言型", "GUI で構成", "JSON マニフェストを直接編集"], ["カスタムエンジン", "フルマネージド SaaS", "Agents SDK でコード"]] }
+          ],
+          "ok": ["どのエージェントが 4 マスのどこに入るか言える"],
+          "pit": ["「宣言型＝ノーコード」ではない。ATK でも宣言型を作る"],
+          "ref": ["copilot-studio-vs-m365-atk\\copilot-studio-vs-m365-agents-toolkit.html（第2章）"]
+        },
+        {
+          "title": "Copilot Studio と ATK の仕様を書く",
+          "aim": "Copilot Studio の構成要素と、ATK の提供形態・Agents SDK・ライフサイクルを公式の定義で書く。",
+          "screen": { "type": "doc", "title": "第3章・第5章 仕様解説" },
+          "ops": [
+            { "text": "Copilot Studio の構成要素を並べる", "lines": ["ナレッジ / トピック / アクション / チャネル", "ALM と、公式に明記された制約"] },
+            { "text": "ATK の提供形態を表にする", "columns": ["形態", "主な対象"], "rows": [["VS Code 拡張", "TS/JS 開発者（本書の例）"], ["Visual Studio", "C# / .NET 開発者"], ["CLI", "ターミナル・CI/CD"]] },
+            { "text": "Agents SDK の対応言語を書く", "lines": ["C# —— .NET 8.0 SDK", "JavaScript —— Node.js 18 以降", "Python —— 3.9〜3.11"] },
+            { "text": "ライフサイクル 3 段階を置く", "boxes": [ { "title": "Provision", "text": "リソース作成・登録", "tone": "blue" }, { "title": "Deploy", "text": "Azure 等へ配置", "tone": "purple" }, { "title": "Publish", "text": "組織カタログ・ストア", "tone": "green" } ], "flow": true, "stamp": "★重点" }
+          ],
+          "ok": ["ATK が Teams Toolkit の進化形であることが書いてある"],
+          "pit": ["宣言型はホスティング不要。Deploy の段は実質ない"],
+          "ref": ["copilot-studio-vs-m365-atk\\copilot-studio-vs-m365-agents-toolkit.html（第3章・第5章）"]
+        }
+      ]
+    },
+    {
+      "title": "架空例で作成手順をたどる",
+      "steps": [
+        {
+          "title": "Copilot Studio で保守契約 Q&A を作る",
+          "aim": "ブラウザーだけで完結する 7 ステップを、各ステップの仕様ポイント付きで示す。",
+          "screen": { "type": "browser", "title": "https://copilotstudio.microsoft.com" },
+          "ops": [
+            { "text": "サインインして作成先の環境を選ぶ", "lines": ["右上の環境ピッカーで Power Platform 環境を選ぶ"], "style": "plain" },
+            { "text": "「作成」→「新しいエージェント」で骨格を作る", "button": "作成" },
+            { "text": "ナレッジ・トピック・アクションを足す", "lines": ["ナレッジ: 契約書式・料金表・SLA 文書", "トピック: 解約手続きの案内を定型化", "アクション: Dataverse の契約テーブル"] },
+            { "text": "テストパネルで確かめて公開する", "lines": ["公開 → チャネルで Teams＋M365 Copilot を有効化"], "style": "plain", "stamp": "7 ステップ" }
+          ],
+          "ok": ["コードもローカル環境も使わずに公開まで進む"],
+          "pit": ["生成 AI 任せにしたくない話題はトピックで定型化する"],
+          "ref": ["copilot-studio-vs-m365-atk\\copilot-studio-vs-m365-agents-toolkit.html（第4章）"]
+        },
+        {
+          "title": "ATK の開発環境を整える",
+          "aim": "Node.js・VS Code・ATK 拡張を入れ、テナントでカスタムアプリのアップロードが許可されているか確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell" },
+          "ops": [
+            { "text": "Node.js（LTS・18 以降）を確かめる", "lines": ["> node -v"] },
+            { "text": "VS Code に ATK 拡張を入れる", "screen": { "type": "dialog", "title": "VS Code - 拡張機能" }, "fields": [ { "label": "検索", "value": "Microsoft 365 Agents Toolkit" } ], "button": "インストール" },
+            { "text": "Accounts で M365 にサインインし、サイドローディングを確かめる", "checks": ["Microsoft 365 アカウント", "Custom App Upload が有効", "-Azure アカウント（カスタムエンジン時のみ）"] },
+            { "text": "事前に管理部門と合意する 3 点を書く", "note": { "title": "最初の関門はテナント側", "text": "①サイドローディング ②組織カタログの承認 ③Entra アプリ登録", "tone": "orange" }, "stamp": "環境準備" }
+          ],
+          "ok": ["ATK サイドバーでサイドローディングのチェックが通る"],
+          "pit": ["CLI のパッケージ名は版で変わる。公式の CLI ページを見る"],
+          "ref": ["copilot-studio-vs-m365-atk\\copilot-studio-vs-m365-agents-toolkit.html（第6章）"]
+        },
+        {
+          "title": "ATK で宣言型エージェントを作る",
+          "aim": "点検ハンドブックエージェントを、プロジェクト作成→Provision→指示・ナレッジ→API アクションの順で作る。",
+          "screen": { "type": "vs", "title": "Visual Studio Code - 点検ハンドブックエージェント" },
+          "ops": [
+            { "text": "Create a New Agent/App から Declarative Agent を選ぶ", "menu": { "items": ["Declarative Agent", "Custom Engine Agent", "Teams App", "Office Add-in"], "selected": 0 } },
+            { "text": "No Action の基本形でプロジェクトを作る", "screen": { "type": "explorer", "title": "点検ハンドブックエージェント" }, "lines": ["m365agents.yml", "env/.env.dev", "appPackage/", "  manifest.json", "  declarativeAgent.json", "  instruction.txt"] },
+            { "text": "Lifecycle ペインで Provision する", "screen": { "type": "vs", "title": "Visual Studio Code - Lifecycle" }, "button": "Provision", "lines": ["env/.env.dev にアプリ ID が書き込まれる"] },
+            { "text": "指示文と OpenAPI のアクションを足す", "screen": { "type": "editor", "title": "appPackage\\declarativeAgent.json" }, "lines": ["\"instructions\": \"$[file('instruction.txt')]\",", "\"capabilities\": [ { \"name\": \"OneDriveAndSharePoint\" } ],", "\"conversation_starters\": [ { \"title\": \"点検手順\" } ],", "\"actions\": [ { \"id\": \"equipmentRegistry\",", "  \"file\": \"ai-plugin.json\" } ]"], "style": "code", "stamp": "宣言型" }
+          ],
+          "ok": ["m365.cloud.microsoft/chat でエージェントが応答する"],
+          "pit": ["コード例は概念を示すもの。実在の設備台帳 API ではない"],
+          "ref": ["copilot-studio-vs-m365-atk\\copilot-studio-vs-m365-agents-toolkit.html（第7章）"]
+        },
+        {
+          "title": "ATK でカスタムエンジンエージェントを作る",
+          "aim": "フィールド報告アシスタントを Agents SDK で作り、Playground で試してから Azure へ展開する。",
+          "screen": { "type": "stage", "title": "第8章 カスタムエンジンの構成" },
+          "ops": [
+            { "text": "構成を描く", "boxes": [ { "title": "Teams / Web ポータル", "text": "チャネル", "tone": "gray" }, { "title": "Agents SDK", "text": "Activity に正規化", "tone": "blue" }, { "title": "独自のモデル制御", "text": "応答ロジック", "tone": "purple" } ], "flow": true },
+            { "text": "Agents Playground でローカルに試す", "note": { "title": "Playground", "text": "サイドローディングなしで反復できる", "tone": "green" } },
+            { "text": "Provision → Deploy で Azure に載せる", "progress": "Deploy", "stamp": "カスタムエンジン" }
+          ],
+          "ok": ["Teams と Web の両方で同じロジックが動く"],
+          "pit": ["実機確認・公開の段階では、サイドローディングの許可が必ず要る"],
+          "ref": ["copilot-studio-vs-m365-atk\\copilot-studio-vs-m365-agents-toolkit.html（第8章）"]
+        }
+      ]
+    },
+    {
+      "title": "比較して判断基準にまとめる",
+      "steps": [
+        {
+          "title": "項目別の徹底比較表を作る",
+          "aim": "基本属性・機能・公開チャネルの 3 表で、2 つのツールを同じ項目で比べる。",
+          "screen": { "type": "doc", "title": "第9章 徹底比較表" },
+          "ops": [
+            { "text": "基本属性を比べる", "columns": ["項目", "Copilot Studio", "M365 ATK"], "rows": [["開発アプローチ", "ローコード GUI", "プロコード IDE / CLI"]] },
+            { "text": "機能・技術面を比べる", "rows": [["API 統合", "+コネクタ数百種", "!PP コネクタ非対応"]] },
+            { "text": "公開チャネルを比べる", "rows": [["チャネル", "M365 Copilot・Teams 等", "+Web・メール・SMS ほか"]] },
+            { "text": "ツールのライセンスを添える", "rows": [["ツール自体", "Copilot Studio ライセンス", "+無料で入手可"]], "stamp": "3 表" }
+          ],
+          "ok": ["比較表の各行に公式の根拠がある"],
+          "pit": ["金額は検証していないため書かない（公式の料金ページを見る）"],
+          "ref": ["copilot-studio-vs-m365-atk\\copilot-studio-vs-m365-agents-toolkit.html（第9章・第11章）"]
+        },
+        {
+          "title": "判断フローと未確認事項をまとめる",
+          "aim": "公式の 4 つの考慮点を 3 つの問いに組み直し、併用時の注意と未確認事項を添える。",
+          "screen": { "type": "stage", "title": "10.3 判断フロー" },
+          "ops": [
+            { "text": "Q1 を置く", "boxes": [ { "title": "Q1 独自モデル・M365 外チャネル・ストア配布？", "text": "YES → ATK（カスタムエンジン）", "tone": "purple" } ] },
+            { "text": "Q2 と Q3 を置く", "boxes": [ { "title": "Q2 CI/CD・任意 API・先行機能？", "text": "YES → ATK 宣言型 / NO → CS", "tone": "blue" }, { "title": "Q3 プロ開発者が少ない？", "text": "→ Copilot Studio から", "tone": "green" } ], "flow": true },
+            { "text": "併用時の注意を書く", "note": { "title": "段階移行は作り直し", "text": "ATK 製は Copilot Studio で再利用できない", "tone": "red" } },
+            { "text": "未確認事項と参考リンクを巻末に置く", "screen": { "type": "doc", "title": "第12章・第13章" }, "lines": ["第12章 本書で確認できていない事項", "第13章 参考リンク（公式ドキュメント）"], "stamp": "判断フロー" }
+          ],
+          "ok": ["Q1〜Q3 のどこかで必ず答えが出る"],
+          "pit": ["将来プロコード要件が見えているなら、最初から ATK で始めるか判断する"],
+          "ref": ["copilot-studio-vs-m365-atk\\copilot-studio-vs-m365-agents-toolkit.html（第10章・第12章・第13章）"]
+        },
+        {
+          "title": "README を付けて取り込む",
+          "aim": "単一の HTML に README を添えてリポジトリに取り込む。",
+          "screen": { "type": "terminal", "title": "ターミナル - copilot-studio-vs-m365-atk" },
+          "ops": [
+            { "text": "フォルダーの中身を確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\copilot-studio-vs-m365-atk" }, "files": ["copilot-studio-vs-m365-agents-toolkit.html", "README.md", ".gitignore", ".gitattributes"] },
+            { "text": "初期取り込みと README の 2 回でコミットする", "screen": { "type": "terminal", "title": "ターミナル - copilot-studio-vs-m365-atk" }, "lines": ["> git log --oneline", "19b389d README を追加（概要・収録ファイル・補足）", "5a12007 初期取り込み"], "stamp": "取り込み" }
+          ],
+          "ok": ["README に「どちらで作るべきかを判断する資料」と書いてある"],
+          "pit": ["製品仕様は変わる。README にも最新の公式確認を促す一文を入れる"],
+          "ref": ["copilot-studio-vs-m365-atk\\README.md"]
+        }
+      ]
+    }
+  ]
+}

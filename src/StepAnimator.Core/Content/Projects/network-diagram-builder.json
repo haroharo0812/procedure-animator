@@ -1,0 +1,232 @@
+{
+  "id": "network-diagram-builder",
+  "title": "ネットワーク構成図ビルダー",
+  "category": "ビューアー・開発支援ツール",
+  "kind": "dev",
+  "summary": "企業規模・拠点構成・物理ネットワーク・マルチクラウドの要件を入れると、一般論の係数で機器をサイジングし、SVG の構成図 3 種・機器一覧・設計方針を出す、依存パッケージなし・オフラインのローカル Web アプリを作った流れ",
+  "tech": ["HTML", "CSS", "JavaScript", "SVG", "PowerShell"],
+  "chapters": [
+    {
+      "title": "入力と出力を決める",
+      "steps": [
+        {
+          "title": "入れる要件と出す図を決める",
+          "aim": "入力を 5 つの区分に分け、出力を構成図 3 種と表 2 種のタブにする。",
+          "screen": { "type": "doc", "title": "README.md - メモ帳" },
+          "ops": [
+            { "text": "入力の区分を決める", "heading": "■ 入力できる設定要件", "lines": ["1. 企業規模（利用者数・業種・クラウド利用度）", "2. 拠点構成（自動生成＋手動編集）", "3. 物理ネットワーク／接続デバイス", "4. マルチクラウド（5 社・主系／副系／DR）", "5. アイコン（内蔵／公式）"] },
+            { "text": "出力のタブを決める", "heading": "■ 出力", "columns": ["タブ", "内容"], "rows": [["広域ネットワーク構成図", "クラウド〜WAN〜拠点群"], ["拠点物理構成図", "WAN〜アクセス〜端末"], ["マルチクラウド構成図", "接続方式とクラウド"], ["機器一覧（BOM）", "全社サマリ・拠点別"], ["設計方針・根拠", "積算式と係数"]] },
+            { "text": "動かし方の条件を決める", "boxes": [{ "title": "依存パッケージなし", "text": "index.html を開くだけ", "tone": "green" }, { "title": "オフライン", "text": "入力を外部へ送らない", "tone": "blue" }], "stamp": "要件決定" }
+          ],
+          "ok": ["入力 5 区分と出力 5 タブが決まっている"],
+          "pit": ["出力は一般論の概算。実案件では実測に基づく見直しが要ると明記する"],
+          "ref": ["network-diagram-builder\\README.md"]
+        },
+        {
+          "title": "公式アイコンの扱いを決める",
+          "aim": "各社の公式アイコンは「改変不可」の配布が多いため同梱せず、内蔵はベンダー中立の形で描き起こすと決める。",
+          "screen": { "type": "doc", "title": "README.md - 公式アイコンについて" },
+          "ops": [
+            { "text": "取得元とライセンスを表にする", "columns": ["提供元", "条件"], "rows": [["Cisco", "!改変不可"], ["ヤマハ", "!CC BY-ND 4.0"], ["HPE Aruba", "Visio ステンシル"], ["AWS", "Architecture Icons 条件"], ["Azure", "変形は不可"], ["Google Cloud", "ブランドガイドライン"], ["Oracle Cloud", "Oracle の利用条件"], ["FJcloud-V", "配布ページの条件"]] },
+            { "text": "同梱せず、取得スクリプトで各自が取る形にする", "boxes": [{ "title": "内蔵アイコン", "text": "ベンダー中立の形", "tone": "green" }, { "title": "公式アイコン", "text": "スクリプトで取得・同梱しない", "tone": "orange" }] },
+            { "text": "再配布しない旨を書き添える", "note": { "title": "official-pack.js", "text": "各社アイコンの実データを含む。社外へ再配布しない", "tone": "red" }, "stamp": "方針決定" }
+          ],
+          "ok": ["8 社すべての取得元 URL と条件が表にある"],
+          "pit": ["内蔵アイコンを各社の意匠に似せない（中立の形にする）"],
+          "ref": ["network-diagram-builder\\README.md", "network-diagram-builder\\assets\\icons\\official\\README.txt"]
+        }
+      ]
+    },
+    {
+      "title": "画面の骨組みを作る",
+      "steps": [
+        {
+          "title": "index.html に入力とタブを並べる",
+          "aim": "左に 5 区分の入力欄、上にエクスポートのボタン、右に 5 つのタブと図の表示欄を置く。",
+          "screen": { "type": "editor", "title": "index.html" },
+          "ops": [
+            { "text": "入力の見出しを並べる", "lines": ["<h2>1. 企業規模</h2>", "<h2>2. 拠点構成</h2>", "<h2>3. 物理ネットワーク／接続デバイス</h2>", "<h2>4. マルチクラウド構成</h2>", "<h2>5. アイコン</h2>"], "style": "code" },
+            { "text": "タブのボタンを並べる", "lines": ["<button class=\"tab active\" data-view=\"wan\">", "<button class=\"tab\" data-view=\"site\">", "<button class=\"tab\" data-view=\"cloud\">", "<button class=\"tab\" data-view=\"bom\">", "<button class=\"tab\" data-view=\"policy\">"], "style": "code" },
+            { "text": "業種の選択肢を用意する", "screen": { "type": "browser", "title": "file:///…/network-diagram-builder/index.html" }, "menu": { "items": ["オフィス中心（一般事務）", "設計・製造（CAD/大容量）", "工場・現場（OT混在）", "店舗・多拠点小規模", "研究開発・高トラフィック"], "selected": 0 } },
+            { "text": "見た目を app.css にまとめる", "files": ["index.html", "css/app.css"], "stamp": "骨組み" }
+          ],
+          "ok": ["入力欄・ボタン・タブが 1 画面に収まる"],
+          "pit": ["data-view の名前は app.js の切り替えと合わせる"],
+          "ref": ["network-diagram-builder\\index.html", "network-diagram-builder\\css\\app.css"]
+        },
+        {
+          "title": "スクリプトの役割と読み込み順を決める",
+          "aim": "アイコン・カタログ・サイジング・描画・画面制御を 5 つの JS に分け、公式パックが無くても動くようにする。",
+          "screen": { "type": "editor", "title": "index.html" },
+          "ops": [
+            { "text": "読み込み順を決める", "lines": ["<script src=\"js/icons.js\"></script>", "<script src=\"assets/icons/official-pack.js\"", "  onerror=\"window.OFFICIAL_PACK_MISSING=true\">", "<script src=\"js/catalog.js\"></script>", "<script src=\"js/sizing.js\"></script>", "<script src=\"js/diagram.js\"></script>", "<script src=\"js/app.js\"></script>"], "style": "code", "mark": "パックが無くても止まらない" },
+            { "text": "役割を分ける", "screen": { "type": "stage", "title": "JS の役割" }, "boxes": [{ "title": "catalog.js", "text": "機器・クラウド", "tone": "gray" }, { "title": "sizing.js", "text": "サイジング", "tone": "blue" }, { "title": "diagram.js", "text": "SVG 3 ビュー", "tone": "green" }, { "title": "app.js", "text": "UI・エクスポート", "tone": "purple" }], "flow": true }
+          ],
+          "ok": ["official-pack.js が無いときも画面が開く"],
+          "pit": ["file:// で開くので ES モジュールは使わず、グローバル変数でつなぐ"],
+          "ref": ["network-diagram-builder\\index.html"]
+        }
+      ]
+    },
+    {
+      "title": "カタログとサイジングを作る",
+      "steps": [
+        {
+          "title": "機器カタログに確認済みの印を付ける",
+          "aim": "ベンダーごとの機器を規模の段階で並べ、公式で数値を確かめたかどうかを verified で区別する。",
+          "screen": { "type": "editor", "title": "js\\catalog.js" },
+          "ops": [
+            { "text": "印の意味を決める", "lines": ["verified:true  … ベンダー公式ページで数値を確認済み", "verified:false … 位置づけのみ公式準拠。", "                 型番・ポート数・性能値は要確認"], "style": "code" },
+            { "text": "ベンダーごとに機器を並べる", "boxes": [{ "title": "Cisco", "tone": "blue" }, { "title": "YAMAHA", "tone": "blue" }, { "title": "HPE Aruba Networking", "tone": "blue" }] },
+            { "text": "確認済みと要確認の数を数える", "columns": ["印", "件数"], "rows": [["+verified: true", "3"], ["?verified: false", "38"]], "stamp": "印つきカタログ" }
+          ],
+          "ok": ["BOM タブで「公式確認済」「要確認」が分かれて出る"],
+          "pit": ["要確認の機種の型番・性能値を確定値のように書かない"],
+          "ref": ["network-diagram-builder\\js\\catalog.js"]
+        },
+        {
+          "title": "利用者数から拠点を自動で作る",
+          "aim": "総利用者数の段階ごとに拠点の種類・数・人数の割合を決め、合計が総数に一致するよう本社で調整する。",
+          "screen": { "type": "editor", "title": "js\\sizing.js" },
+          "ops": [
+            { "text": "人数の段階ごとに拠点の割り振りを決める", "columns": ["総人数まで", "拠点"], "rows": [["50", "本社のみ"], ["150", "本社＋営業所 2"], ["500", "本社＋支店 2＋営業所 4"], ["1500", "＋支社・データセンター"], ["5000", "＋工場 2"], ["それ以上", "＋物流センター 3"]] },
+            { "text": "端数を本社で吸収する", "lines": ["// 端数調整：合計が総利用者数に一致するよう本社で吸収", "var diff = employees - sum;", "sites[0].users = Math.max(1, sites[0].users + diff);"], "style": "code" },
+            { "text": "画面で自動生成して手で直す", "screen": { "type": "browser", "title": "file:///…/network-diagram-builder/index.html" }, "fields": [{ "label": "総利用者数（名）", "value": "1000" }], "button": "利用者数から自動生成" }
+          ],
+          "ok": ["自動生成した拠点の人数の合計が総利用者数と一致する"],
+          "pit": ["同じ種類の拠点が多いときは、代表の 2 拠点だけを図に個別に描く"],
+          "ref": ["network-diagram-builder\\js\\sizing.js", "network-diagram-builder\\js\\app.js"]
+        },
+        {
+          "title": "拠点ごとに機器と帯域を計算する",
+          "aim": "係数をすべて K に集め、端末数からポート数・スイッチ台数・AP・WAN 帯域・ルータを順に決める。",
+          "screen": { "type": "editor", "title": "js\\sizing.js" },
+          "ops": [
+            { "text": "係数を K に集める", "lines": ["sparePortRatio: 0.20,     // ポート予備率 20%", "uplinkReserve: 4,         // アップリンク用", "wiredRatioWithWlan: 0.65, // 無線併用時の有線比率", "printerPerUsers: 50,      // 複合機 1台 / 50名", "cameraPerUsers: 40,       // カメラ 1台 / 40名", "concentration: 0.6,       // センタ集線係数", "routerHeadroom: 1.5,      // ルータ性能余裕", "sessionsPerUser: 150,     // 同時NATセッション"], "style": "code" },
+            { "text": "拠点の人数で構成の層を変える", "boxes": [{ "title": "30 名まで", "text": "ルータ＋アクセス SW", "tone": "gray" }, { "title": "2 層", "text": "コア＋アクセス", "tone": "blue" }, { "title": "300 名以上", "text": "3 層（ディストリ追加）", "tone": "green" }] },
+            { "text": "WAN 帯域を段階に丸めてルータを選ぶ", "lines": ["bwSteps: [100, 200, 300, 500, 1000, 2000, …]", "function selectRouter(vendor, bw, isCenter,", "    needTunnels, wanType, users)"], "style": "code", "mark": "VPN は IPsec 性能で判定" },
+            { "text": "クラウドの位置づけを計算する", "lines": ["main: '主系（基幹・業務システム）'", "sub: '副系（個別用途）'", "dr: 'DR／バックアップ'"], "style": "code", "stamp": "computeAll" }
+          ],
+          "ok": ["係数を変えると「設計方針・根拠」タブの式も変わる"],
+          "pit": ["係数は一般論。案件では実測値で置き換える前提にする"],
+          "ref": ["network-diagram-builder\\js\\sizing.js"]
+        }
+      ]
+    },
+    {
+      "title": "構成図を SVG で描く",
+      "steps": [
+        {
+          "title": "内蔵アイコンと描画の部品を作る",
+          "aim": "機器の形をベンダー中立の単純な SVG で描き、文字・枠・線・凡例などの部品をそろえる。",
+          "screen": { "type": "editor", "title": "js\\icons.js" },
+          "ops": [
+            { "text": "アイコンを形の部品から組み立てる", "lines": ["function chassis(c, h) { … }  // 箱", "function leds(c, y, n, x0, gap) { … }", "function wifiArcs(c, cx, cy) { … }", "function cloudPath(c, fill) { … }"], "style": "code" },
+            { "text": "図の部品をそろえる", "screen": { "type": "editor", "title": "js\\diagram.js" }, "lines": ["function txt(x, y, s, o) { … }", "function rect(x, y, w, h, o) { … }", "function elbow(x1, y1, x2, y2, o) { … }", "function legend(x, y, items) { … }", "function titleBlock(W, title, model) { … }"], "style": "code" },
+            { "text": "公式パックがあればそちらを使う", "screen": { "type": "editor", "title": "js\\icons.js" }, "lines": ["var pack = global.OFFICIAL_ICON_PACK;", "function packEntry(id, vendorKey) { … }"], "style": "code", "stamp": "部品" }
+          ],
+          "ok": ["公式パックの有無でアイコンだけが入れ替わる"],
+          "pit": ["文字は esc() で必ずエスケープする（拠点名に < や & が入る）"],
+          "ref": ["network-diagram-builder\\js\\icons.js", "network-diagram-builder\\js\\diagram.js"]
+        },
+        {
+          "title": "3 つの構成図を描く",
+          "aim": "広域・拠点物理・マルチクラウドの 3 ビューを、計算結果のモデルから SVG に描き分ける。",
+          "screen": { "type": "editor", "title": "js\\diagram.js" },
+          "ops": [
+            { "text": "3 ビューを公開する", "lines": ["global.Diagram = {", "  wan: renderWan,", "  site: renderSite,", "  cloud: renderCloud", "};"], "style": "code" },
+            { "text": "広域図では拠点をタイプ別に集約する", "lines": ["function groupSites(sites) { … }"], "style": "code", "screen": { "type": "stage", "title": "広域ネットワーク構成図" }, "boxes": [{ "title": "クラウド", "tone": "blue" }, { "title": "接続基盤", "tone": "gray" }, { "title": "WAN 網", "tone": "orange" }, { "title": "拠点群", "text": "タイプ別に集約", "tone": "green" }] },
+            { "text": "拠点図は階層ごとに行を分けて線でつなぐ", "boxes": [{ "title": "WAN", "tone": "orange" }, { "title": "エッジ", "tone": "gray" }, { "title": "コア", "tone": "blue" }, { "title": "ディストリ", "tone": "blue" }, { "title": "アクセス", "tone": "blue" }, { "title": "接続デバイス", "tone": "green" }], "flow": true },
+            { "text": "タブを押して図を切り替える", "screen": { "type": "browser", "title": "file:///…/network-diagram-builder/index.html" }, "button": "マルチクラウド構成図", "stamp": "3 ビュー" }
+          ],
+          "ok": ["拠点を選び直すと拠点物理構成図が描き直される"],
+          "pit": ["拠点が多いと広域図が横に伸びる。代表拠点だけ個別に描く"],
+          "ref": ["network-diagram-builder\\js\\diagram.js"]
+        }
+      ]
+    },
+    {
+      "title": "表とエクスポートを作る",
+      "steps": [
+        {
+          "title": "機器一覧と設計方針を表にする",
+          "aim": "計算結果を BOM の表に、採用した積算式と係数・選定理由・アイコンの取得元を根拠の表にする。",
+          "screen": { "type": "editor", "title": "js\\app.js" },
+          "ops": [
+            { "text": "BOM と根拠の HTML を作る", "lines": ["function buildBomHtml(m) { … }", "function buildPolicyHtml(m) { … }", "function refresh() { … }"], "style": "code" },
+            { "text": "BOM に確認状態を出す", "screen": { "type": "browser", "title": "機器一覧（BOM）" }, "columns": ["機種", "台数", "確認"], "rows": [["ルータ", "…", "?要確認"], ["アクセス SW", "…", "?要確認"]] },
+            { "text": "設計方針に係数と式を出す", "screen": { "type": "browser", "title": "設計方針・根拠" }, "columns": ["項目", "既定値"], "rows": [["ポート予備率", "20%"], ["無線 AP", "1台 / 25〜30名"], ["3 層構成の閾値", "300 名以上"]], "stamp": "根拠を表示" }
+          ],
+          "ok": ["BOM の台数と構成図の機器の数が一致する"],
+          "pit": ["根拠の表は K から作る。手で書くと係数を変えたときにずれる"],
+          "ref": ["network-diagram-builder\\js\\app.js"]
+        },
+        {
+          "title": "SVG・PNG・CSV・JSON で保存する",
+          "aim": "図を SVG と PNG で、機器一覧を CSV で、入力した要件を JSON で保存・読み込みできるようにする。",
+          "screen": { "type": "browser", "title": "file:///…/network-diagram-builder/index.html" },
+          "ops": [
+            { "text": "保存ボタンを並べる", "boxes": [{ "title": "SVG保存", "tone": "blue" }, { "title": "PNG保存", "tone": "blue" }, { "title": "機器一覧CSV", "tone": "green" }, { "title": "印刷", "tone": "gray" }, { "title": "要件保存 / 読込", "tone": "purple" }] },
+            { "text": "PNG は canvas に描いてから書き出す", "screen": { "type": "editor", "title": "js\\app.js" }, "lines": ["var cv = document.createElement('canvas');", "cv.toBlob(function (blob) {", "  download(blob, fileBase() + '.png'); });"], "style": "code" },
+            { "text": "CSV に BOM を付ける", "lines": ["// Excel での文字化け回避のため UTF-8 BOM を付与", "download(new Blob(['\\uFEFF' + csv], …));"], "style": "code", "mark": "Excel で開ける" },
+            { "text": "要件を JSON で保存・読み込みする", "lines": ["function saveJson() { … JSON.stringify(readReq()) }", "function loadJson(file) { … }"], "style": "code", "stamp": "エクスポート" }
+          ],
+          "ok": ["保存した要件 JSON を読み込むと同じ図に戻る"],
+          "pit": ["BOM なしの CSV は Excel で文字化けする"],
+          "ref": ["network-diagram-builder\\js\\app.js"]
+        }
+      ]
+    },
+    {
+      "title": "公式アイコンを取り込む",
+      "steps": [
+        {
+          "title": "取得スクリプトを書く",
+          "aim": "自動で取れる Cisco・ヤマハ・AWS は取得し、ほかは手動で落とした ZIP を展開して、1 つの official-pack.js にまとめる。",
+          "screen": { "type": "terminal", "title": "Windows PowerShell（network-diagram-builder）" },
+          "ops": [
+            { "text": "取得元とライセンスだけを確かめる", "lines": ["> powershell -ExecutionPolicy Bypass -File .\\tools\\Get-OfficialIcons.ps1 -ListOnly"] },
+            { "text": "自動で取れるものを取る", "lines": ["> powershell -ExecutionPolicy Bypass -File .\\tools\\Get-OfficialIcons.ps1", "  [OK]   取得: <Cisco の ZIP>", "  [OK]   取得: <AWS の ZIP>", "  [SKIP] 取れないものは手動へ"] },
+            { "text": "手動の ZIP を渡す", "lines": ["> … Get-OfficialIcons.ps1 -ManualZipDir \"$env:USERPROFILE\\Downloads\""], "mark": "Azure・GCP・Oracle・FJcloud-V" },
+            { "text": "Base64 の data URI にして 1 ファイルにする", "screen": { "type": "editor", "title": "tools\\Get-OfficialIcons.ps1" }, "lines": ["[void]$sb.AppendLine('window.OFFICIAL_ICON_PACK = {')", "$b64 = [Convert]::ToBase64String(...)", "'\"' + $k + '\": \"data:' + $mime + ';base64,' + $b64"], "style": "code", "stamp": "official-pack.js" }
+          ],
+          "ok": ["「official-pack.js を生成しました（n 点 / n KB）」と出る"],
+          "pit": ["マッピングできたアイコンが 0 件のときは生成しない"],
+          "ref": ["network-diagram-builder\\tools\\Get-OfficialIcons.ps1", "network-diagram-builder\\assets\\icons\\official\\README.txt"]
+        },
+        {
+          "title": "ファイル名の対応を明示する",
+          "aim": "自動の対応付けが外れたアイコンを icon-map.json で明示し、画面で公式アイコンを選べるようにする。",
+          "screen": { "type": "editor", "title": "tools\\icon-map.sample.json" },
+          "ops": [
+            { "text": "記入例を複製して icon-map.json にする", "lines": ["{", "  \"yamaha:router\": \"yamaha/rtx830.svg\",", "  \"cloud-aws\": \"aws/Architecture-Group-Icons/…\"", "}"], "style": "code" },
+            { "text": "展開先をベンダー別に分ける", "screen": { "type": "explorer", "title": "assets\\icons\\official" }, "files": ["cisco/", "yamaha/", "aruba/", "aws/", "azure/", "gcp/", "oci/", "fjcloud/"] },
+            { "text": "画面で公式アイコンを選ぶ", "screen": { "type": "browser", "title": "file:///…/network-diagram-builder/index.html" }, "menu": { "items": ["内蔵（ベンダー中立）", "公式アイコン（取得済みパック）"], "selected": 1 }, "stamp": "公式アイコン" }
+          ],
+          "ok": ["パックが無いときは「公式アイコン」が選べない"],
+          "pit": ["assets/icons/ は .gitignore で除き、取得物を社外に出さない"],
+          "ref": ["network-diagram-builder\\tools\\icon-map.sample.json", "network-diagram-builder\\js\\icons.js"]
+        }
+      ]
+    },
+    {
+      "title": "起動して確かめる",
+      "steps": [
+        {
+          "title": "start.cmd で開いて一通り確かめる",
+          "aim": "ダブルクリックで index.html を開き、入力から 5 タブ・エクスポートまで通しで動くことを確かめる。",
+          "screen": { "type": "editor", "title": "start.cmd" },
+          "ops": [
+            { "text": "既定のブラウザーで index.html を開く", "lines": ["@echo off", "setlocal", "cd /d \"%~dp0\"", "start \"\" \"%~dp0index.html\"", "endlocal"], "style": "code" },
+            { "text": "ダブルクリックで起動する", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\network-diagram-builder" }, "files": ["assets/", "css/", "js/", "tools/", "index.html", "README.md", "start.cmd"], "click": "ダブルクリック" },
+            { "text": "要件を変えて 5 タブを順に見る", "screen": { "type": "browser", "title": "file:///…/network-diagram-builder/index.html" }, "checks": ["広域ネットワーク構成図", "拠点物理構成図", "マルチクラウド構成図", "機器一覧（BOM）", "設計方針・根拠"] },
+            { "text": "通信が起きていないことを確かめる", "note": { "title": "オフライン動作", "text": "入力内容は外部へ送信しない", "tone": "green" }, "stamp": "動作確認" }
+          ],
+          "ok": ["サーバーなしで全タブとエクスポートが動く"],
+          "pit": ["*.cmd は CRLF で保存する（.gitattributes で eol=crlf）"],
+          "ref": ["network-diagram-builder\\start.cmd", "network-diagram-builder\\index.html"]
+        }
+      ]
+    }
+  ]
+}

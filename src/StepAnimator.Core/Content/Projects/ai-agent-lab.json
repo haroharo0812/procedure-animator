@@ -1,0 +1,254 @@
+{
+  "id": "ai-agent-lab",
+  "title": "ai-agent-lab — Claude Agent SDK で業務自動化エージェントを作る",
+  "category": "Web・モバイル アプリ（JavaScript / TypeScript）",
+  "kind": "mixed",
+  "summary": "CSV・Excel を読んで集計しレポートを書く業務自動化エージェントを、TypeScript と Claude Agent SDK で 4 段階に分けて組み立て、実測値とはまりどころを調査編・解説書にまとめた流れ",
+  "tech": ["TypeScript", "Node.js", "Claude Agent SDK", "Zod", "ExcelJS", "Vitest", "HTML"],
+  "chapters": [
+    {
+      "title": "調べて方針を決める",
+      "steps": [
+        {
+          "title": "エージェント構築の現在地を調べる",
+          "aim": "2026 年 9 月時点の選択肢を比べ、ループの持ち主で整理して Claude Agent SDK を選ぶ理由を固める。",
+          "screen": { "type": "doc", "title": "docs\\01_調査編と構築手順書.html（1 章）" },
+          "ops": [
+            { "text": "主な選択肢をループの持ち主で並べる", "columns": ["選択肢", "ループの持ち主"], "rows": [["Claude Agent SDK", "SDK（Anthropic）"], ["LangGraph", "自分"], ["OpenAI Agents SDK", "SDK（OpenAI）"], ["Claude API + Tool Runner", "SDK（薄い）"], ["Managed Agents", "Anthropic"]] },
+            { "text": "Tool Runner と Agent SDK の違いを書き分ける", "boxes": [{ "title": "Tool Runner", "text": "自作ツールだけを回す薄い補助", "tone": "gray" }, { "title": "Claude Agent SDK", "text": "組み込みツール・フック・権限入り", "tone": "blue" }] },
+            { "text": "MCP の現状を確かめる", "lines": ["最新仕様は 2026-07-28 版（ステートレス）", "*MCP サーバは別プロセスにせず in-process で使う"] },
+            { "text": "出典を公式・設計原則・MCP・参考記事に分けて残す", "heading": "■ 10 章 出典", "lines": ["Agent SDK overview / TypeScript SDK reference", "Configure permissions / hooks / Subagents", "Writing effective tools for AI agents"], "stamp": "方針決定" }
+          ],
+          "ok": ["Agent SDK を選んだ理由が 1 章の表で説明できる"],
+          "pit": ["第三者の比較記事は参考どまり。公式と一致する範囲だけ採る"],
+          "ref": ["ai-agent-lab\\docs\\01_調査編と構築手順書.html（1 章・10 章）"]
+        },
+        {
+          "title": "作るものと設計の約束を決める",
+          "aim": "題材を経理の請求データの集計にし、4 段階で機能を足す構成と、3 つの設計の約束を先に決める。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "4 段階の構成を決める", "columns": ["段階", "ファイル", "増えるもの"], "rows": [["1", "step1-minimal.ts", "query() と組み込みツール"], ["2", "step2-tools.ts", "自作ツール"], ["3", "step3-guardrails.ts", "フック・承認ゲート"], ["4", "step4-subagents.ts", "サブエージェント"], ["完成", "cli.ts", "任意の指示を受ける CLI"]] },
+            { "text": "設計の約束を 3 つ書く", "heading": "■ 設計上の 3 つの約束", "lines": ["1. 計算を LLM にさせない", "2. 権限は「存在させない」が第一手", "3. 例外なく効かせたい検査はフックに置く"], "mark": "全段階で守る" },
+            { "text": "権限の評価順を書き留める", "boxes": [{ "title": "フック", "tone": "purple" }, { "title": "deny", "tone": "red" }, { "title": "ask", "tone": "orange" }, { "title": "permissionMode", "tone": "gray" }, { "title": "allow", "tone": "green" }, { "title": "canUseTool", "tone": "blue" }], "flow": true, "stamp": "構成決定" }
+          ],
+          "ok": ["段階ごとに増えるものが 1 つずつになっている"],
+          "pit": ["allowedTools は自動承認の指定で、制限ではない"],
+          "ref": ["ai-agent-lab\\README.md（4段階の構成・設計上の3つの約束）"]
+        }
+      ]
+    },
+    {
+      "title": "環境とプロジェクトを作る",
+      "steps": [
+        {
+          "title": "プロジェクトを作り依存を入れる",
+          "aim": "Node.js 20 以上で ESM の TypeScript プロジェクトを作り、Agent SDK と表データ用の部品を入れる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-agent-lab）" },
+          "ops": [
+            { "text": "前提の版を確かめる", "lines": ["> node -v", "v24.18.0", "> npm -v", "11.16.0"] },
+            { "text": "プロジェクトを作る", "lines": ["> mkdir ai-agent-lab", "> cd ai-agent-lab", "> npm init -y"] },
+            { "text": "実行時の依存を入れる", "lines": ["> npm install @anthropic-ai/claude-agent-sdk", "  @anthropic-ai/sdk @modelcontextprotocol/sdk", "  exceljs zod"], "progress": "npm install" },
+            { "text": "開発用の依存を入れる", "lines": ["> npm install -D typescript tsx vitest", "  @types/node iconv-lite"] },
+            { "text": "peer 依存の要件を確かめる", "lines": ["> npm view @anthropic-ai/claude-agent-sdk peerDependencies", "!@anthropic-ai/sdk を ^0.74.0 にして ERESOLVE", "+^0.126.0 に直して解消"], "mark": "勘で版を書かない" }
+          ],
+          "ok": ["npm install がエラーなく終わる"],
+          "pit": ["--legacy-peer-deps で押し通さない。peerDependencies を見て版を合わせる"],
+          "ref": ["ai-agent-lab\\package.json", "ai-agent-lab\\docs\\01_調査編と構築手順書.html（3 章）"]
+        },
+        {
+          "title": "設定ファイルとスクリプトを書く",
+          "aim": "ESM と厳しい型検査を有効にし、段階ごとの実行コマンドを npm scripts にそろえる。",
+          "screen": { "type": "editor", "title": "tsconfig.json" },
+          "ops": [
+            { "text": "tsconfig.json の要点を書く", "lines": ["\"target\": \"ES2023\",", "\"module\": \"NodeNext\",", "\"moduleResolution\": \"NodeNext\",", "\"strict\": true,", "\"noUncheckedIndexedAccess\": true,", "\"noEmit\": true"] },
+            { "text": "package.json に type: module と scripts を書く", "screen": { "type": "editor", "title": "package.json" }, "lines": ["\"type\": \"module\",", "\"setup:data\": \"tsx scripts/make-sample-data.ts\",", "\"step1\": \"tsx src/step1-minimal.ts\",", "\"agent\": \"tsx src/cli.ts\",", "\"test\": \"vitest run\",", "\"doctor\": \"tsx scripts/doctor.ts\""] },
+            { "text": "設定を config.ts の 1 か所に集める", "screen": { "type": "editor", "title": "src\\config.ts" }, "lines": ["export const WORKSPACE_ROOT = path.resolve(", "  process.env.AGENT_WORKSPACE ??", "  path.join(PROJECT_ROOT, \"workspace\"));", "export const MODEL_MAIN =", "  process.env.AGENT_MODEL ?? \"claude-sonnet-5\";", "export const MAX_TURNS = Number(", "  process.env.AGENT_MAX_TURNS ?? 40);"], "stamp": "設定完了" }
+          ],
+          "ok": ["npm run typecheck がエラー 0 で終わる"],
+          "pit": ["ESM では __dirname が無い。import.meta.url から位置を求める", "import は .js 拡張子付きで書く"],
+          "ref": ["ai-agent-lab\\tsconfig.json", "ai-agent-lab\\src\\config.ts"]
+        },
+        {
+          "title": "認証を通して環境を診断する",
+          "aim": "SDK が内部で起動する claude CLI にログインし、doctor で Node・SDK・認証・作業フォルダを一度に確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-agent-lab）" },
+          "ops": [
+            { "text": "別のターミナルで claude にログインする", "lines": ["> claude", "/login", "（ブラウザーで承認）", "/exit"] },
+            { "text": "doctor を流す", "lines": ["> npm run doctor", "[ OK ] Node.js", "[ OK ] Claude Agent SDK", "[ OK ] claude CLI", "[ OK ] 認証", "[ OK ] 作業フォルダ", "[ OK ] Shift_JIS デコード"], "stamp": "診断 OK" },
+            { "text": "配布するときの認証を決めておく", "note": { "title": "利用条件", "text": "社内ツールとして配る段階では ANTHROPIC_API_KEY（従量課金）に切り替える", "tone": "orange" } }
+          ],
+          "ok": ["doctor の全項目が [ OK ] になる"],
+          "pit": ["デスクトップアプリでログイン済みでも、CLI は Not logged in になる"],
+          "ref": ["ai-agent-lab\\scripts\\doctor.ts", "ai-agent-lab\\README.md（認証と利用条件についての注意）"]
+        }
+      ]
+    },
+    {
+      "title": "土台の部品を作る",
+      "steps": [
+        {
+          "title": "わざと面倒なサンプルデータを作る",
+          "aim": "実務で出会う罠を混ぜた請求データを、固定シードで毎回同じに作り、正解値と突き合わせられるようにする。",
+          "screen": { "type": "editor", "title": "scripts\\make-sample-data.ts" },
+          "ops": [
+            { "text": "固定シードの乱数（xorshift32）を書く", "lines": ["let seed = 20260917;", "function rand(): number {", "  seed ^= seed << 13;", "  seed ^= seed >>> 17;", "  seed ^= seed << 5;", "  return (seed >>> 0) / 0xffffffff;", "}"] },
+            { "text": "部門 5・取引先 6 の請求明細を作る", "lines": ["const 部門 = [\"管理部\", \"営業1部\", \"営業2部\",", "  \"技術部\", \"工事部\"] as const;", "const 入金状況 = [\"入金済\", \"未入金\", \"一部入金\"];"] },
+            { "text": "混ぜる罠を決める", "columns": ["ファイル", "罠"], "rows": [["請求明細_2026-07.csv", "UTF-8（BOM 付き）"], ["請求明細_2026-08.csv", "?Shift_JIS・金額にカンマ"], ["（備考欄）", "?カンマと改行"], ["入金実績_2026-08.xlsx", "?数式セル"]] },
+            { "text": "生成して正解値を表示する", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-agent-lab）" }, "lines": ["> npm run setup:data"], "files": ["受信データ/", "未整理/", "取引先マスタ.csv", "請求明細_2026-08.csv", "入金実績_2026-08.xlsx"], "stamp": "正解値つき" }
+          ],
+          "ok": ["何度実行しても同じデータと正解値になる"],
+          "pit": ["split(\",\") で CSV を読むと備考欄で壊れる"],
+          "ref": ["ai-agent-lab\\scripts\\make-sample-data.ts"]
+        },
+        {
+          "title": "サンドボックスと表の集計を作る",
+          "aim": "作業フォルダの外に出られないパス検証と、文字コード判定・誤差の出ない合計を TypeScript で作る。",
+          "screen": { "type": "editor", "title": "src\\lib\\workspace.ts / table.ts" },
+          "ops": [
+            { "text": "パスを作業フォルダの中に閉じ込める", "lines": ["export function resolveInWorkspace(...)", "export function isInsideWorkspace(...)", "export class WorkspaceViolationError"] },
+            { "text": "CSV を自前で読む（クォート内のカンマ・改行）", "lines": ["export function decodeTextAuto(buf: Buffer)", "export function parseCsv(text: string)", "export function parseNumberLoose(value: string)"] },
+            { "text": "金額を整数にして足す", "lines": ["const scale = 10 ** maxDecimals;", "return values.reduce(", "  (a, b) => a + Math.round(b * scale), 0", ") / scale;"], "mark": "0.1 + 0.2 の誤差を出さない" },
+            { "text": "監査ログとレポート出力を足す", "files": ["audit.ts", "render.ts", "stream-view.ts"], "stamp": "計算は TS で" }
+          ],
+          "ok": ["0.1 + 0.2 の合計が 0.3 になる"],
+          "pit": ["../・絶対パス・UNC・兄弟フォルダーへの前方一致も脱出として止める"],
+          "ref": ["ai-agent-lab\\src\\lib\\workspace.ts", "ai-agent-lab\\src\\lib\\table.ts"]
+        },
+        {
+          "title": "自作ツール 5 本を作る",
+          "aim": "集計やレポート出力を in-process MCP サーバのツールにし、Claude からは mcp__office__名前 で呼べるようにする。",
+          "screen": { "type": "editor", "title": "src\\tools\\office-tools.ts" },
+          "ops": [
+            { "text": "ツールを 5 本、副作用の大きさで分けて作る", "columns": ["ツール", "副作用"], "rows": [["list_files", "+なし"], ["read_table", "+なし"], ["aggregate_table", "+なし"], ["write_report", "?書き込み"], ["move_file", "!破壊的"]] },
+            { "text": "省略できる引数は .optional() にする", "lines": ["// 悪い", "sheet: z.string().default(\"\"),", "// 良い", "sheet: z.string().optional(),", "const sheet = args.sheet ?? \"\";"], "mark": "呼び出し 10 回→5 回" },
+            { "text": "サーバ名 office で 1 つにまとめる", "lines": ["export const officeServer = createSdkMcpServer({", "  name: \"office\", tools: [...] });"], "stamp": "ツール 5 本" }
+          ],
+          "ok": ["読み取り 3 本と書き込み 2 本の一覧が READ_ONLY_TOOLS / WRITE_TOOLS にある"],
+          "pit": ["Zod の .default() は Claude 側で必須扱いになり、1 往復むだになる"],
+          "ref": ["ai-agent-lab\\src\\tools\\office-tools.ts", "ai-agent-lab\\docs\\01_調査編と構築手順書.html（6-1）"]
+        }
+      ]
+    },
+    {
+      "title": "4 段階でエージェントを組み立てる",
+      "steps": [
+        {
+          "title": "step1・step2：最小構成と自作ツール",
+          "aim": "組み込みツールだけで調べるエージェントを作り、差分 2 行で自作ツールを足して集計を正確にする。",
+          "screen": { "type": "editor", "title": "src\\step1-minimal.ts" },
+          "ops": [
+            { "text": "読み取りだけ許し、書き込み・実行は視界から消す", "lines": ["allowedTools: [\"Read\", \"Glob\", \"Grep\"],", "disallowedTools: [\"Write\", \"Edit\",", "  \"NotebookEdit\", \"Bash\", ...],", "permissionMode: \"dontAsk\",", "settingSources: [],"] },
+            { "text": "step1 を流して限界を見る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-agent-lab）" }, "lines": ["> npm run step1", "!Shift_JIS が文字化け・xlsx が読めない"] },
+            { "text": "step2 で mcpServers と allowedTools を差し替える", "screen": { "type": "editor", "title": "src\\step2-tools.ts" }, "lines": ["mcpServers: { office: officeServer },", "tools: [],", "allowedTools: [...ALL_OFFICE_TOOLS],"], "mark": "step1 との差は 2 行" },
+            { "text": "step2 を流して正解値と突き合わせる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-agent-lab）" }, "lines": ["> npm run step2", "+正解一致（呼び出し 5 回・21.5 秒）"], "stamp": "正解一致" }
+          ],
+          "ok": ["step2 の部門別合計が setup:data の正解値と一致する"],
+          "pit": ["tools: [] で組み込みツールを消さないと、Claude が自分で読みに行く"],
+          "ref": ["ai-agent-lab\\src\\step1-minimal.ts", "ai-agent-lab\\src\\step2-tools.ts"]
+        },
+        {
+          "title": "step3：フックと承認ゲートを付ける",
+          "aim": "全ツール呼び出しの手前で監査とパス検査を行い、書き込みだけ人に y/n を聞く運用の形にする。",
+          "screen": { "type": "editor", "title": "src\\guardrails\\hooks.ts" },
+          "ops": [
+            { "text": "PreToolUse でパスを検査して止める", "lines": ["if (!isInsideWorkspace(value)) {", "  appendAudit({ kind: \"hook.deny\", ... });", "  return { hookSpecificOutput: {", "    permissionDecision: \"deny\", ... } };", "}", "return {};  // 素通しは空オブジェクト"] },
+            { "text": "canUseTool で書き込みの承認を聞く", "screen": { "type": "editor", "title": "src\\guardrails\\approval.ts" }, "lines": ["export function createApprovalGate(", "  options: ApprovalOptions = {}): CanUseTool"] },
+            { "text": "読み取りだけ自動承認にして default で流す", "screen": { "type": "editor", "title": "src\\step3-guardrails.ts" }, "lines": ["allowedTools: [...READ_ONLY_TOOLS],", "permissionMode: \"default\","], "mark": "dontAsk だと canUseTool が呼ばれない" },
+            { "text": "無人モードと対話モードで試す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-agent-lab）" }, "lines": ["> npm run step3 -- --auto-deny", "書き込み拒否 → 文章で報告", "> npm run step3", "+未入金レポートを 2 形式で出力"], "stamp": "承認付き" }
+          ],
+          "ok": ["2026-08_未入金レポートの .md と .html ができる", "監査ログに tool.call と permission が残る"],
+          "pit": ["非 TTY で canUseTool が例外を投げると理由が残らない。fail closed にして監査へ"],
+          "ref": ["ai-agent-lab\\src\\step3-guardrails.ts", "ai-agent-lab\\src\\guardrails\\hooks.ts", "ai-agent-lab\\src\\guardrails\\approval.ts"]
+        },
+        {
+          "title": "step4：サブエージェントで分業する",
+          "aim": "月ごとの集計を安いモデルの子に任せ、親は数字を突き合わせて 7 月と 8 月の比較レポートを書く。",
+          "screen": { "type": "editor", "title": "src\\step4-subagents.ts" },
+          "ops": [
+            { "text": "子エージェント data-analyst を定義する", "lines": ["const dataAnalyst: AgentDefinition = {", "  description: \"1つの月次請求ファイルを…\",", "  tools: [...READ_ONLY_TOOLS],", "  model: MODEL_CHEAP,", "};"] },
+            { "text": "親と子の役割を分ける", "boxes": [{ "title": "親", "text": "claude-sonnet-5・比較と執筆", "tone": "blue" }, { "title": "子（7 月）", "text": "claude-haiku-4-5・集計だけ", "tone": "green" }, { "title": "子（8 月）", "text": "claude-haiku-4-5・集計だけ", "tone": "green" }] },
+            { "text": "子をフォアグラウンドで動かす", "lines": ["env: {", "  ...process.env,", "  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: \"1\",", "},"], "mark": "...process.env が必須" },
+            { "text": "流して比較レポートを確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-agent-lab）" }, "lines": ["> npm run step4", "+2026-07_08_比較レポート を出力", "監査ログ 4 件 → 47 件"], "stamp": "分業成功" }
+          ],
+          "ok": ["監査ログに subagent.start / subagent.stop が 2 件ずつ残る"],
+          "pit": ["背景実行の子は承認が通らず、フックにも届かない", "TS SDK の env は置き換え。展開しないと claude CLI が起動しない"],
+          "ref": ["ai-agent-lab\\src\\step4-subagents.ts", "ai-agent-lab\\workspace\\reports\\2026-07_08_比較レポート.md"]
+        },
+        {
+          "title": "完成版の CLI にまとめる",
+          "aim": "4 段階の要素を 1 本にまとめ、任意の指示を受けて動く業務自動化エージェントにする。",
+          "screen": { "type": "editor", "title": "src\\cli.ts" },
+          "ops": [
+            { "text": "守ることと進め方をシステムプロンプトに書く", "lines": ["- 数値の集計は必ず aggregate_table で行う", "- 作業フォルダの外のファイルには触らない", "- 書き込み・移動は利用者の承認が必要", "- 複数ファイルは data-analyst に分担させてよい"] },
+            { "text": "指示を引数で渡して動かす", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-agent-lab）" }, "lines": ["> npm run agent -- \"2026年8月の未入金を", "  部門別に集計してレポートにして\"", "> npm run agent -- --auto-deny \"8月の請求合計を教えて\""], "stamp": "CLI 完成" }
+          ],
+          "ok": ["--verbose・--auto-deny を付けても動く"],
+          "pit": ["実務ではプロンプトとツールを自分の業務に差し替えて使う"],
+          "ref": ["ai-agent-lab\\src\\cli.ts"]
+        }
+      ]
+    },
+    {
+      "title": "テストで確かめる",
+      "steps": [
+        {
+          "title": "LLM を呼ばないテスト 76 件を流す",
+          "aim": "出力が毎回変わるエージェントの土台（パス検証・集計・フック）を、LLM なしの決まった結果で確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-agent-lab）" },
+          "ops": [
+            { "text": "テストを 4 ファイルに分ける", "columns": ["ファイル", "件数", "確かめること"], "rows": [["workspace.test.ts", "14", "パス脱出の遮断"], ["table.test.ts", "33", "CSV・文字コード・誤差"], ["integration.test.ts", "11", "正解値との一致"], ["guardrails.test.ts", "18", "フック・監査・承認"]] },
+            { "text": "テストを流す", "lines": ["> npm test", "+Tests  76 passed (76)"], "progress": "vitest" },
+            { "text": "フックは関数を直接呼んで確かめる", "note": { "title": "Claude が断った ≠ 検証", "text": "プロンプトが変われば結果も変わる。7 種類の脱出パターンを機械的に拒否することを確かめる", "tone": "orange" }, "stamp": "76 件合格" }
+          ],
+          "ok": ["76 件すべて合格（約 1.5 秒）"],
+          "pit": ["Claude が気を利かせて止めたのは、ガードレールが効いた証拠にならない"],
+          "ref": ["ai-agent-lab\\tests\\guardrails.test.ts", "ai-agent-lab\\tests\\table.test.ts"]
+        },
+        {
+          "title": "実機で流して実測値を取る",
+          "aim": "段階ごとのツール呼び出し回数・時間・概算コストを実測し、改良の効果を数字で示す。",
+          "screen": { "type": "doc", "title": "docs\\01_調査編と構築手順書.html（5 章）" },
+          "ops": [
+            { "text": "段階ごとの実測値を表にする", "columns": ["実行", "呼び出し", "時間", "結果"], "rows": [["step1", "7 回", "45.6 秒", "!文字化け"], ["step2 修正後", "5 回", "21.5 秒", "+正解一致"], ["step3 対話承認", "18 回", "114.2 秒", "+レポート 2 種"], ["step4 前景実行", "21 回", "87.8 秒", "+比較レポート"]] },
+            { "text": "監査ログの内訳を数える", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-agent-lab）" }, "lines": ["> type workspace\\.audit\\agent-audit.jsonl", "8 tool.call mcp__office__read_table", "8 tool.call mcp__office__aggregate_table", "2 subagent.start / 2 subagent.stop", "（総イベント数 47）"], "stamp": "実測済み" }
+          ],
+          "ok": ["5 章の表の値が実行ログと合っている"],
+          "pit": ["コストは SDK が返す total_cost_usd の概算"],
+          "ref": ["ai-agent-lab\\docs\\01_調査編と構築手順書.html（5 章）", "ai-agent-lab\\workspace\\.audit\\agent-audit.jsonl"]
+        }
+      ]
+    },
+    {
+      "title": "文書にまとめる",
+      "steps": [
+        {
+          "title": "調査編と構築手順書を書く",
+          "aim": "調査・環境構築・4 段階の手順・実測値・はまりどころ 10 件・出典を 1 冊の HTML にまとめる。",
+          "screen": { "type": "browser", "title": "docs/01_調査編と構築手順書.html" },
+          "ops": [
+            { "text": "10 章の章立てにする", "lines": ["1. 現在地の調査 / 2. つくったもの", "3. 環境構築手順 / 4. 4段階の構築手順", "5. 実測値 / 6. はまりどころ 10件", "7. 検証の作り方 / 8. 業務に持っていくとき", "9. 確認していないこと / 10. 出典"] },
+            { "text": "はまりどころを症状と対処で書く", "columns": ["症状", "対処"], "rows": [["Zod の .default() が必須扱い", ".optional() にする"], ["子のツールが全部拒否", "背景実行を止める"], ["env で CLI が起動しない", "...process.env を展開"]] },
+            { "text": "業務に持っていくときのゲートを書く", "boxes": [{ "title": "読み取り", "text": "allowedTools で自動承認", "tone": "green" }, { "title": "状態変更", "text": "canUseTool で承認", "tone": "orange" }, { "title": "触らせない", "text": "disallowedTools で除外", "tone": "red" }], "stamp": "調査編" }
+          ],
+          "ok": ["確認していないこと（9 章）が分けて書かれている"],
+          "pit": ["監査ログはサンドボックス内にある。実運用では触れない場所へ出す"],
+          "ref": ["ai-agent-lab\\docs\\01_調査編と構築手順書.html"]
+        },
+        {
+          "title": "ソースコード解説書と README を仕上げる",
+          "aim": "全 19 ファイルを 5 層に分けて「なぜその書き方か」まで解説し、README に 30 秒で動かす手順を置く。",
+          "screen": { "type": "browser", "title": "docs/02_ソースコード解説書.html" },
+          "ops": [
+            { "text": "5 層に分けて解説する", "boxes": [{ "title": "基盤層", "text": "設定とサンドボックス", "tone": "gray" }, { "title": "計算層", "text": "表データと出力", "tone": "blue" }, { "title": "ツール層", "text": "Claude に渡す関数", "tone": "green" }, { "title": "統制層", "text": "フック・承認・監査", "tone": "orange" }, { "title": "実行層", "text": "エージェント本体", "tone": "purple" }], "flow": true },
+            { "text": "README に 30 秒で動かす手順を書く", "screen": { "type": "doc", "title": "README.md" }, "lines": ["npm install", "npm run setup:data", "npm run doctor", "npm test", "npm run step1"] },
+            { "text": "環境変数の表を添える", "columns": ["変数", "既定値"], "rows": [["AGENT_WORKSPACE", "./workspace"], ["AGENT_MODEL", "claude-sonnet-5"], ["AGENT_MODEL_CHEAP", "claude-haiku-4-5"], ["AGENT_MAX_TURNS", "40"]], "stamp": "文書完成" }
+          ],
+          "ok": ["README の 5 行で動かせる", "解説書に読む順番のおすすめがある"],
+          "pit": ["workspace/ は生成物なので .gitignore に入れ、setup:data で作り直す"],
+          "ref": ["ai-agent-lab\\docs\\02_ソースコード解説書.html", "ai-agent-lab\\README.md", "ai-agent-lab\\.gitignore"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+{
+  "id": "aihub-lab-manual",
+  "title": "AI ハブ実験ラボ手順書（管理部門ドキュメント支援パック）",
+  "category": "Copilot Studio・エージェント構築",
+  "kind": "research",
+  "summary": "個人検証環境で、AI ハブのカスタムプロンプト 3 本をエージェントのツールにし、エージェントフローで SharePoint に書き戻して承認を挟み、費用境界の実測と統制設定の棚卸しまで一周する手順を、1 枚の HTML にまとめた流れ",
+  "tech": ["Power Platform AI ハブ", "Copilot Studio", "Dataverse", "Power Automate", "SharePoint", "HTML"],
+  "chapters": [
+    {
+      "title": "完成形と費用の地図を決める",
+      "steps": [
+        {
+          "title": "完成形と技術前提を決める",
+          "aim": "管理部門の定番文書 3 つを扱うパックの構成を決め、前提は公式ドキュメントの調査と敵対的検証で固める。",
+          "screen": { "type": "doc", "title": "index.html - 0. 完成形" },
+          "ops": [
+            { "text": "作るものを並べる", "columns": ["部品", "中身"], "rows": [["P01 議事録整理", "決定事項・宿題を JSON に"], ["P02 点検報告書レビュー", "要約＋要フォロー抽出"], ["P03 旅費規程照合", "Dataverse ナレッジで判定"], ["エージェント", "ボタン＋チャットの複合"], ["エージェントフロー", "書き戻し＋承認"], ["統制棚卸し・費用実測", "設定一覧と実測記録"]] },
+            { "text": "実施環境を書く", "lines": ["Microsoft 365 Business Premium", "＋ M365 Copilot 各 1 席の個人検証環境"] },
+            { "text": "技術前提を調査と検証で確定する", "boxes": [{ "title": "調査 5 方面", "text": "Microsoft Learn", "tone": "blue" }, { "title": "敵対的検証", "text": "24 クレーム", "tone": "orange" }, { "title": "全 confirmed", "text": "前提を確定", "tone": "green" }], "flow": true, "stamp": "2026-08-29" }
+          ],
+          "ok": ["技術前提の 5 点（シード削除・No charge など）が本文冒頭にある"],
+          "pit": ["題材は参照系・人が最終判断・基幹非連携の範囲に収める"],
+          "ref": ["aihub-lab-manual\\index.html（0. 完成形）"]
+        },
+        {
+          "title": "費用設計の地図を描く",
+          "aim": "演習の全行動を無償・No charge・課金リスクに色分けし、プロンプトはエージェントのツールで動かすと決める。",
+          "screen": { "type": "doc", "title": "1. 費用設計の地図" },
+          "ops": [
+            { "text": "行動ごとの費用を表にする", "columns": ["行動", "費用"], "rows": [["プロンプトビルダー内テスト", "+無料"], ["テストパネル経由のプロンプト", "+無料"], ["公開後の本人利用", "+No charge"], ["エージェントフローのアクション", "+No charge"], ["フロー内の Run a prompt", "?実測対象"], ["クラシックフローからの実行", "!課金必須"]] },
+            { "text": "設計原則を 1 行にする", "lines": ["プロンプトはエージェントのツールとして実行", "フローにはプロンプトを置かない"], "mark": "一貫して無償で回る" },
+            { "text": "消費レートを参考に書く", "columns": ["階層", "1K トークンあたり"], "rows": [["Basic", "0.1"], ["Standard", "1.5"], ["Premium", "10"]], "note": { "title": "メタプロンプト", "text": "入力に約 1,200 トークンが常に加わる", "tone": "orange" } }
+          ],
+          "ok": ["すべての行動に費用の区分と根拠がある"],
+          "pit": ["個人テナントにはシードクレジットが無い。課金ゾーンに入るとブロックされる"],
+          "ref": ["aihub-lab-manual\\index.html（1. 費用設計の地図）"]
+        }
+      ]
+    },
+    {
+      "title": "環境とプロンプト 3 本を作る",
+      "steps": [
+        {
+          "title": "Step 0 環境と管理設定を確かめる",
+          "aim": "Dataverse 付きの環境を選び、PPAC の 4 つの設定と日本で選べるモデルを確かめる。",
+          "screen": { "type": "browser", "title": "https://admin.powerplatform.microsoft.com" },
+          "ops": [
+            { "text": "対象環境の生成 AI 機能を開く", "menu": { "items": ["Environments", "Generative AI features", "Settings > Features"], "selected": 1 }, "checks": ["Move data across regions"], "mark": "日本環境では実質必須" },
+            { "text": "Features のトグルを確かめる", "checks": ["AI prompts", "Preview and experimental AI models", "-External models（Claude を試すなら ON）"] },
+            { "text": "日本で選べるモデルを確かめる", "screen": { "type": "doc", "title": "0-3. 日本リージョンで選べるモデル" }, "columns": ["モデル", "階層", "方針"], "rows": [["GPT-4.1 mini", "Basic", "+まずこれで作る"], ["GPT-4.1 / GPT-5 chat", "Standard", "必要な所だけ"], ["GPT-5 reasoning", "Premium", "比較時のみ"], ["Claude Sonnet / Opus 4.6", "Std / Prem", "?比較実験用"]] },
+            { "text": "SharePoint に「議事録タスク」リストを作る", "screen": { "type": "browser", "title": "SharePoint - 議事録タスク" }, "columns": ["列", "種類"], "rows": [["担当者", "1 行テキスト"], ["期限", "日付"], ["出典会議", "1 行テキスト"], ["状態", "未着手・対応中・完了"]], "stamp": "環境準備" }
+          ],
+          "ok": ["4 つの設定の現在値を控えた（Step 6 の初回記入を兼ねる）"],
+          "pit": ["AI prompts が OFF だとプロンプト機能全体が使えない"],
+          "ref": ["aihub-lab-manual\\index.html（Step 0）"]
+        },
+        {
+          "title": "Step 1 P01 議事録整理を JSON で作る",
+          "aim": "議事録から決定事項・宿題・次回会議を抜き出し、出力の形を Custom の JSON に固定する。",
+          "screen": { "type": "browser", "title": "https://make.powerapps.com - AI hub > Prompts" },
+          "ops": [
+            { "text": "［Build your own prompt］で名前を付ける", "fields": [{ "label": "名前", "value": "P01_議事録整理" }], "mark": "命名規則は最初から" },
+            { "text": "指示文を貼り、最終行に入力変数を入れる", "lines": ["あなたは空調設備工事会社の管理部門の事務スタッフです。", "1. 決定事項 2. 宿題 3. 次回会議", "- 議事録に書かれていない情報を創作しない。", "議事録本文：/議事録テキスト"] },
+            { "text": "出力を JSON にしてテストし Custom に固定する", "style": "code", "lines": ["{ \"宿題\": [ { \"タスク\": \"追加配線替え費用…\",", "    \"担当者\": \"田中\", \"期限\": \"次回定例まで\" } ],", "  \"次回会議\": { \"日時\": \"2026年9月9日(火) 10:00\" } }"] },
+            { "text": "原文と突き合わせて確かめる", "checks": ["JSON 形式が Custom 固定", "期限なし宿題が「記載なし」", "385,000円が原文表記のまま", "テスト時の予測クレジット数をメモ"], "stamp": "P01 保存" }
+          ],
+          "ok": ["サンプル議事録で宿題 3 件が JSON に出る"],
+          "pit": ["入力に指示文を含めるのは公式に禁止。指示は指示文側に書く"],
+          "ref": ["aihub-lab-manual\\index.html（Step 1）"]
+        },
+        {
+          "title": "Step 2 P02 点検報告書レビューを作る",
+          "aim": "点検報告書を要約し、要フォロー事項と記載漏れを、技術判断をせずに整理するプロンプトを作る。",
+          "screen": { "type": "browser", "title": "AI hub - P02_点検報告書レビュー" },
+          "ops": [
+            { "text": "指示文に 3 つの出力を書く", "lines": ["1. 要約：3行以内", "2. 異常・要フォロー事項（無ければ「なし」）", "3. 事務処理チェック：点検日・実施者名・", "   号機表記・次回点検予定の 4 点"] },
+            { "text": "入力はテキストだけにする", "fields": [{ "label": "入力", "value": "報告書テキスト（Text）" }], "mark": "ツール化すると画像入力は不可" },
+            { "text": "簡易点検記録のサンプルでテストする", "columns": ["期待", "結果"], "rows": [["2 週間後に再確認", "+要フォローに入る"], ["部品保有期限の確認依頼", "+要フォローに入る"], ["次回点検予定", "!欠落を検出"]], "stamp": "P02 保存" }
+          ],
+          "ok": ["「次回点検予定」の欠落だけが事務処理チェックで出る"],
+          "pit": ["異常かどうかの判定そのものはさせない（事実の整理だけ）"],
+          "ref": ["aihub-lab-manual\\index.html（2-1. プロンプト②）"]
+        },
+        {
+          "title": "Step 2 旅費規程テーブルと P03 規程照合を作る",
+          "aim": "旅費規程を Dataverse のテーブルにしてナレッジに使い、経費申請を条番号付きで下書き判定させる。",
+          "screen": { "type": "browser", "title": "https://make.powerapps.com - Tables > + New table" },
+          "ops": [
+            { "text": "テーブル「旅費規程」に 4 列を作る", "columns": ["列", "種類"], "rows": [["条番号", "1 行テキスト"], ["項目", "1 行テキスト"], ["規定内容", "複数行テキスト"], ["上限額", "1 行テキスト（通貨型にしない）"]] },
+            { "text": "サンプル規程を 5 行入れる", "columns": ["条番号", "項目", "上限額"], "rows": [["第5条1項", "日帰り出張の交通費", "実費"], ["第5条2項", "タクシー利用", "実費（理由記載必須）"], ["第6条1項", "宿泊費（国内）", "12,000円/泊"], ["第6条2項", "日当", "2,000円/日"], ["第8条", "会議費・交際費との区分", "—"]] },
+            { "text": "P03 の指示文の後で「/」→ Knowledge から表を選ぶ", "screen": { "type": "browser", "title": "AI hub - P03_旅費規程照合" }, "lines": ["規程内 / 要確認 / 規程外の可能性", "必ず条番号を引用する"], "mark": "Dataverse だけが RAG 対応" },
+            { "text": "論点を 4 つ仕込んだ申請でテストする", "columns": ["費目", "期待"], "rows": [["帰路のタクシー", "第5条2項"], ["昼食 950円", "第8条（日当に含む）"], ["B社との飲食", "!第8条（交際費）"], ["日当", "第6条2項 1,000円"]], "stamp": "P03 保存" }
+          ],
+          "ok": ["4 論点が条番号付きで出る"],
+          "pit": ["上限額は「実費」「上限なし」を扱うためテキスト列にする"],
+          "ref": ["aihub-lab-manual\\index.html（2-2・2-3）"]
+        }
+      ]
+    },
+    {
+      "title": "エージェントとフローに組み込む",
+      "steps": [
+        {
+          "title": "Step 3 ボタン＋チャットの複合エージェントにする",
+          "aim": "3 本のプロンプトをツールに登録し、ボタン誘導トピックと生成オーケストレーションを併用する。",
+          "screen": { "type": "browser", "title": "https://copilotstudio.microsoft.com - 管理部門ドキュメント支援（検証）" },
+          "ops": [
+            { "text": "［Tools］→［Add a tool］で P01〜P03 を足す", "files": ["P01_議事録整理", "P02_点検報告書レビュー", "P03_旅費規程照合"], "lines": ["説明文がルーティング設計になる"] },
+            { "text": "Completion の動きを決める", "columns": ["ツール", "Completion"], "rows": [["P01（JSON）", "応答しない（トピックで整形）"], ["P02・P03", "生成 AI で応答を記述"]] },
+            { "text": "トピック「メニュー」に 3 つのボタンを置く", "screen": { "type": "browser", "title": "Copilot Studio - トピック > メニュー" }, "checks": ["①議事録を整理する", "②点検報告書をレビューする", "③経費申請を規程と照合する"] },
+            { "text": "ツールの入力はカスタム値で明示的に渡す", "fields": [{ "label": "入力", "value": "カスタム値（受け取った変数）" }], "mark": "決定論の芯を守る" },
+            { "text": "テストパネルで 3 ルートを通して公開する", "button": "公開", "stamp": "複合 UI" }
+          ],
+          "ok": ["ボタンでもチャットでも 3 本のプロンプトが動く"],
+          "pit": ["試用版ライセンスでは公開できない"],
+          "ref": ["aihub-lab-manual\\index.html（Step 3）"]
+        },
+        {
+          "title": "Step 4 フローで書き戻し、承認を挟む",
+          "aim": "P01 の JSON をフローに渡し、宿題を 1 件ずつ承認してから SharePoint に登録する。",
+          "screen": { "type": "stage", "title": "4-1. 設計（課金地図に従う）" },
+          "ops": [
+            { "text": "フローの流れを決める", "boxes": [{ "title": "エージェント", "text": "P01 の JSON", "tone": "blue" }, { "title": "JSON の解析", "tone": "gray" }, { "title": "Apply to each", "text": "宿題ごと", "tone": "gray" }, { "title": "承認", "text": "人が最終確定", "tone": "orange" }, { "title": "項目の作成", "text": "議事録タスク", "tone": "green" }], "flow": true },
+            { "text": "トリガーはエージェントが呼ぶときに限る", "screen": { "type": "browser", "title": "Copilot Studio - エージェントフロー" }, "lines": ["When an agent calls the flow", "Run a prompt ノードは置かない"], "mark": "No charge の条件" },
+            { "text": "承認アクションと条件を入れる", "lines": ["開始してテキストの承認を待機", "条件：結果 = 承認 のときだけ項目を作成"] },
+            { "text": "動作確認シナリオを流す", "columns": ["確認", "期待"], "rows": [["承認した", "+3 行が作られる"], ["却下した", "!行が作られない"], ["完了メッセージ", "件数とリンク"]], "stamp": "人が最終確定" }
+          ],
+          "ok": ["承認すると担当者・期限付きで 3 行が作られる"],
+          "pit": ["承認は Power Automate ポータルの［承認］→［受信済み］で処理する"],
+          "ref": ["aihub-lab-manual\\index.html（Step 4）"]
+        }
+      ]
+    },
+    {
+      "title": "費用を実測し統制を棚卸しする",
+      "steps": [
+        {
+          "title": "Step 5 費用境界を実測する",
+          "aim": "地図の理論値を自分のテナントで M1〜M8 として実測し、消費とエラーを記録する。",
+          "screen": { "type": "browser", "title": "Power Automate - Automation Center > Monitor > AI Builder activity" },
+          "ops": [
+            { "text": "監視画面を 2 つ開く", "lines": ["① AI Builder activity（実行ごとの消費）", "② PPAC > Licensing > Copilot Studio"] },
+            { "text": "無料と No charge の項目を測る", "columns": ["#", "実測項目", "予想"], "rows": [["M1", "ビルダー内テスト", "+消費 0"], ["M2", "テストパネル経由", "+消費 0"], ["M3", "公開後の本人利用", "+No charge"], ["M4", "フローのアクション", "+No charge"]] },
+            { "text": "実験の項目を測る", "columns": ["#", "実測項目", "予想"], "rows": [["M5", "クラシックフローから実行", "!ブロック"], ["M6", "フロー内の Run a prompt", "?不明（最大の成果）"], ["M7", "トークン数", "約 1,200 加算"], ["M8", "モデル昇格", "15 倍"]] },
+            { "text": "前後のスクリーンショットを記録表に移す", "screen": { "type": "doc", "title": "実測記録.xlsx" }, "lines": ["日付・実行経路・消費値・エラーコード全文"], "mark": "ブロックも一次証拠", "stamp": "実測記録" }
+          ],
+          "ok": ["M1〜M8 の結果欄が埋まっている"],
+          "pit": ["エラーで止まっても失敗ではない。EntitlementNotAvailable などを全文残す"],
+          "ref": ["aihub-lab-manual\\index.html（Step 5）"]
+        },
+        {
+          "title": "Step 6 統制設定を棚卸しする",
+          "aim": "テナント・環境・共有と監視の設定を実際に開いて現在値を書き、参画先で使える一覧の雛形にする。",
+          "screen": { "type": "browser", "title": "PPAC - Manage > Tenant settings" },
+          "ops": [
+            { "text": "テナント設定の現在値を書く", "columns": ["設定名", "既定"], "rows": [["Copilot Studio authors", "未設定（全員可）"], ["Publish Copilots with AI features", "On"], ["AI Builder credits", "On"], ["Data sharing for … Copilot AI Features", "Off"], ["Environment routing", "Off"]] },
+            { "text": "環境設定の現在値を書く", "screen": { "type": "browser", "title": "PPAC - Environments > Settings > Features" }, "columns": ["設定", "既定"], "rows": [["AI prompts", "On"], ["Preview and experimental AI models", "On"], ["External models", "On（要 M365 側許可）"], ["Copilot Studio agents", "On"]] },
+            { "text": "共有・監視・DLP の論点を課題の初期行にする", "screen": { "type": "doc", "title": "6-3. 共有・監視・DLP の要点" }, "columns": ["#", "論点"], "rows": [["G1", "プロンプトの共有統制"], ["G2", "DLP でのAI 統制"], ["G3", "ユーザー単位の作成統制"], ["G4", "実行ログ"], ["G5", "Purview 監査"], ["G6", "費用の月次監視"]], "stamp": "棚卸し完了" }
+          ],
+          "ok": ["すべての設定に「自環境の現在値」が記入されている"],
+          "pit": ["AI Builder 専用コネクタは無い。DLP では止められず、トグルとロールで止める"],
+          "ref": ["aihub-lab-manual\\index.html（Step 6）"]
+        }
+      ]
+    },
+    {
+      "title": "展開メモを付けて仕上げる",
+      "steps": [
+        {
+          "title": "読み替えメモと未確認事項を付け、HTML に仕上げる",
+          "aim": "参画先へ展開するときの読み替え、実測で埋める未確認事項、出典を付け、バッジで状態が分かる 1 枚にする。",
+          "screen": { "type": "doc", "title": "7. 参画先展開時の読み替えメモ" },
+          "ops": [
+            { "text": "展開時の読み替えを書く", "lines": ["接続先は Dataverse と SharePoint のみ（基幹非連携）", "費用説明は No charge ＋ Step 5 の実測記録", "External models はオフにしてマネージドのみ"] },
+            { "text": "未確認事項を並べる", "screen": { "type": "doc", "title": "8. 未確認事項" }, "columns": ["項目", "重さ"], "rows": [["M6 フロー内プロンプトの課金", "!最重要"], ["開発者環境での実行可否", "実測"], ["日本語 UI の正式名", "実機"], ["Purview への記録", "実機"]] },
+            { "text": "確認の状態をバッジで示す", "screen": { "type": "editor", "title": "index.html" }, "boxes": [{ "title": "b-ok", "text": "公式確認済", "tone": "green" }, { "title": "b-free", "text": "無償（確認済）", "tone": "blue" }, { "title": "b-pay", "text": "課金リスク", "tone": "red" }, { "title": "b-ng", "text": "未確認＝実測対象", "tone": "orange" }] },
+            { "text": "README を添えて収める", "screen": { "type": "explorer", "title": "Desktop\\Calude\\aihub-lab-manual" }, "files": ["index.html", "README.md"], "stamp": "完成" }
+          ],
+          "ok": ["目次から Step 0〜6 と付録の各章へ飛べる"],
+          "pit": ["画面名は英語版 Learn 準拠。日本語 UI では表記が違うことを明記する"],
+          "ref": ["aihub-lab-manual\\index.html（7〜9 章）", "aihub-lab-manual\\README.md"]
+        }
+      ]
+    }
+  ]
+}

@@ -9,6 +9,9 @@ namespace StepAnimator.App;
 public sealed class AppSettings
 {
     public string TrackId { get; set; } = "dev";
+
+    /// <summary>③ フォルダー別で最後に選んだフォルダー。</summary>
+    public string ProjectId { get; set; } = "";
     public Dictionary<string, int> StepByTrack { get; set; } = [];
     public Dictionary<string, List<int>> Viewed { get; set; } = [];
     public double Speed { get; set; } = 1.0;

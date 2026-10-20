@@ -1,0 +1,207 @@
+{
+  "id": "copilot-dlp-audit-governance",
+  "title": "Copilot DLP・監査・ガバナンス資料一式",
+  "category": "提案書・申請書・統制文書",
+  "kind": "research",
+  "summary": "E3 ＋ M365 Copilot の範囲で追加費用ゼロの DLP・監査ログ・ブラウザ統制を調べ、調査報告書を軸にパラメータシート 48 項目、進捗管理表 27 タスク、説明スライド 14 枚、統制情報一覧 62 件へ展開した流れ",
+  "tech": ["HTML", "Excel", "PowerPoint", "Microsoft Purview", "Power Platform", "Defender for Endpoint"],
+  "chapters": [
+    {
+      "title": "範囲と出典を決める",
+      "steps": [
+        {
+          "title": "前提と調べる問いを決める",
+          "aim": "ライセンスと現状を固定し、報告書で答える問いを先に並べて、調査の範囲がぶれないようにする。",
+          "screen": { "type": "doc", "title": "調査範囲.md - メモ帳" },
+          "ops": [
+            { "text": "前提条件を書く", "heading": "■ 前提", "lines": ["日本の上場企業", "M365 E3 ＋ M365 Copilot 有償", "エンタープライズデータ保護でのみ使用", "*DLP は現状未設定"] },
+            { "text": "答える問いを 5 つ並べる", "heading": "■ 問い", "lines": ["追加費用ゼロで設定できる DLP は？", "監査ログ有効化の費用は？", "有効化しない場合のリスクは？", "Dataverse 監査と Purview 監査の違いは？", "Copilot の管理項目の全量は？"] },
+            { "text": "あとから足した追加論点 2 つを書く", "lines": ["ブラウザ経由の個人 AI・ストレージ利用", "監査ログの設定・確認・退避の手順"], "style": "bullets", "mark": "第 6・7 章になる" },
+            { "text": "調査基準日を決める", "fields": [ { "label": "調査基準日", "value": "2026年7月18日" } ], "stamp": "範囲確定" }
+          ],
+          "ok": ["前提 4 つと問い 5＋2 がメモにある"],
+          "pit": ["「監査対象システムではない」現状を前提に入れないと、リスク整理が過大になる"],
+          "ref": ["copilot-dlp-audit-governance\\copilot-dlp-audit-report.html（冒頭・前提条件）", "copilot-dlp-audit-governance\\README.md"]
+        },
+        {
+          "title": "一次情報を集めて凡例を決める",
+          "aim": "Microsoft Learn の原文を引用しながら書けるように出典を集め、確度と費用の凡例をそろえる。",
+          "screen": { "type": "browser", "title": "https://learn.microsoft.com/ja-jp/" },
+          "ops": [
+            { "text": "DLP・監査・管理項目の Learn ページを開く", "lines": ["power-platform/admin/prevent-data-loss", "copilot-studio/admin-data-loss-prevention", "purview/audit-copilot", "copilot/microsoft-365/microsoft-365-copilot-page"], "style": "plain" },
+            { "text": "原文の一文を引用として控える", "lines": ["\"Audit (Standard) is enabled by default …\""], "style": "plain", "mark": "原文引用で根拠を示す" },
+            { "text": "本文で使う凡例を 6 つ決める", "boxes": [ { "title": "E3 で可・費用ゼロ", "tone": "green" }, { "title": "追加費用あり", "tone": "red" }, { "title": "条件付き", "tone": "orange" }, { "title": "副作用あり", "tone": "orange" }, { "title": "推論", "tone": "purple" }, { "title": "不明", "tone": "gray" } ], "stamp": "凡例 6 種" }
+          ],
+          "ok": ["凡例が報告書の冒頭に並び、本文の札と一致している"],
+          "pit": ["推論と事実を同じ書き方にしない。推論には必ず札を付ける"],
+          "ref": ["copilot-dlp-audit-governance\\copilot-dlp-audit-report.html（凡例・出典一覧）"]
+        }
+      ]
+    },
+    {
+      "title": "調査報告書を書く",
+      "steps": [
+        {
+          "title": "章立てとエグゼクティブサマリーを書く",
+          "aim": "8 章と出典一覧の骨組みを作り、各章の結論を先頭のサマリーに 1 行ずつ置く。",
+          "screen": { "type": "editor", "title": "copilot-dlp-audit-report.html" },
+          "ops": [
+            { "text": "目次に 8 章と出典一覧を並べる", "lines": ["第1章 費用ゼロの DLP 具体案（副作用付記）", "第2章 監査ログ有効化の費用の目安", "第3章 有効化しない場合のリスク", "第4章 Dataverse 監査と Purview の違い", "第5章 Copilot の管理項目全量", "第6章【追加】ブラウザ経由の利用の抑止", "第7章【追加】ログの設定・確認・退避", "第8章 不明点・要実機確認事項"], "style": "plain" },
+            { "text": "サマリーに章ごとの結論を書く", "lines": ["DLP は費用ゼロで 2 系統を即設定可能", "監査ログ有効化は原則費用ゼロ", "ブラウザ経路は DLP では止められない"], "style": "bullets" },
+            { "text": "各章の頭に「この章の結論」を置く", "note": { "title": "結論先出し", "text": "章を開いた人が最初の枠だけで判断できる", "tone": "blue" }, "stamp": "8 章" }
+          ],
+          "ok": ["サマリーの各項目が第 1〜7 章と対応している"],
+          "pit": ["追加論点を後から足したら、目次とサマリーも同時に直す"],
+          "ref": ["copilot-dlp-audit-governance\\copilot-dlp-audit-report.html（目次・エグゼクティブサマリー）"]
+        },
+        {
+          "title": "第 1 章 DLP の具体案を副作用付きで書く",
+          "aim": "追加費用ゼロの DLP を 4 案に分け、費用・性質・副作用を 1 表で比べられるようにする。",
+          "screen": { "type": "doc", "title": "1.1 施策の全体像と副作用サマリー" },
+          "ops": [
+            { "text": "4 つの施策を表にする", "columns": ["施策", "費用", "副作用"], "rows": [["① PP テナント全体ポリシー", "+E3 で可", "!違反フローが停止"], ["② CS 仮想コネクタのブロック", "+E3 で可", "項目による"], ["③ Purview DLP Japan PII", "+E3 で可", "!誤検知でブロック"], ["④ Copilot プロンプト保護", "+E3 で可", "!プロンプト拒否"]] },
+            { "text": "慎重判断が要る制限を付記する", "lines": ["回答精度・機能に大きく影響する制限（1.6）"], "style": "bullets" },
+            { "text": "E3 では不可の DLP 機能を分ける", "lines": ["E5 系アドオンが必要な機能（1.7）"], "style": "bullets", "mark": "できないことも明記", "stamp": "具体案 4 つ" }
+          ],
+          "ok": ["4 案すべてに費用・性質・副作用の 3 列がある"],
+          "pit": ["データポリシー違反の既存フローは 24 時間以内に止まる。事前の棚卸しが要る"],
+          "ref": ["copilot-dlp-audit-governance\\copilot-dlp-audit-report.html（第1章）"]
+        },
+        {
+          "title": "第 2〜4 章 監査ログの費用・リスク・違いを書く",
+          "aim": "監査ログを有効化する費用、しない場合のリスク、2 種類の監査の役割分担を順に整理する。",
+          "screen": { "type": "doc", "title": "第2章〜第4章" },
+          "ops": [
+            { "text": "費用ゼロの範囲と唯一の費用ケースを書く", "columns": ["項目", "費用"], "rows": [["Dataverse 監査の有効化・閲覧", "+ゼロ"], ["Purview 監査（Standard）", "+ゼロ（E3 包含）"], ["PP 管理アクティビティログ", "+ゼロ"], ["ログ容量の超過", "?発生し得る"]] },
+            { "text": "リスクを 2 群に分ける", "boxes": [ { "title": "(A) いま適用", "text": "監査対象か否かと無関係", "tone": "red" }, { "title": "(B) 条件付き", "text": "将来監査対象になったら", "tone": "orange" } ] },
+            { "text": "環境設定の 3 つのチェックボックスを説明する", "columns": ["設定", "記録内容", "行き先"], "rows": [["監査を開始する", "データの変更", "Dataverse 内"], ["アクセスのログ", "サインイン等", "Dataverse 内"], ["読み取りログ", "読み取り操作", "?Purview のみ"]], "mark": "PPAC > 環境 > 設定 > 監査とログ" }
+          ],
+          "ok": ["Dataverse 監査と Purview 監査の対比表がある"],
+          "pit": ["ログは遡って取れない。有効化を先送りした期間は空白のまま残る"],
+          "ref": ["copilot-dlp-audit-governance\\copilot-dlp-audit-report.html（第2章・第3章・第4章）"]
+        },
+        {
+          "title": "第 5 章 管理項目の全量を一覧にする",
+          "aim": "使う側の統制（M365 管理センター）と作る側の統制（PPAC）に分けて、Copilot の管理項目を漏れなく並べる。",
+          "screen": { "type": "stage", "title": "第5章 Copilot の管理項目全量" },
+          "ops": [
+            { "text": "2 つの管理センターの役割を分ける", "boxes": [ { "title": "M365 管理センター", "text": "使う側の統制", "tone": "blue" }, { "title": "Power Platform 管理センター", "text": "作る側の統制", "tone": "purple" } ] },
+            { "text": "M365 側は Copilot > Settings の 4 タブで並べる", "columns": ["#", "項目", "パス"], "rows": [["1", "ライセンス割り当て", "Billing > Licenses"], ["2", "Copilot Frontier", "User access タブ"], ["…", "…", "…"]] },
+            { "text": "UI が変わりやすい旨を添える", "note": { "title": "主出典", "text": "Manage M365 Copilot scenarios（2026-06-19 更新）", "tone": "gray" }, "stamp": "全量" }
+          ],
+          "ok": ["各項目にパス・内容・費用の列がある"],
+          "pit": ["管理センターの画面はよく変わる。パスは英語版 Learn と突き合わせる"],
+          "ref": ["copilot-dlp-audit-governance\\copilot-dlp-audit-report.html（第5章）"]
+        },
+        {
+          "title": "第 6〜8 章 追加論点と不明点を書く",
+          "aim": "ブラウザ経由の流出は DLP で止められないことを示して E3 の代替策を出し、ログの手順と不明点をまとめる。",
+          "screen": { "type": "doc", "title": "第6章〜第8章" },
+          "ops": [
+            { "text": "E3 の代替統制 3 点セットを書く", "boxes": [ { "title": "① MDE P1", "text": "Web フィルタ＋インジケーター", "tone": "blue" }, { "title": "② Edge URLBlocklist", "text": "Intune で配布", "tone": "green" }, { "title": "③ Tenant Restrictions v2", "text": "個人テナントを遮断", "tone": "purple" } ] },
+            { "text": "Copilot のログを二層構造で説明する", "columns": ["層", "どこに", "期間"], "rows": [["事実ログ", "Purview 監査", "180 日"], ["本文", "メールボックスの隠しフォルダー", "—"]] },
+            { "text": "180 日で消える前提の退避手段を並べる", "lines": ["CSV エクスポート（手動・5 万行まで）", "Search-UnifiedAuditLog の定期実行", "*AuditLog Query Graph API（推奨主軸）"], "style": "bullets" },
+            { "text": "不明点・要実機確認 10 件をまとめる", "lines": ["データポリシー「無償」の明文は無い", "Log Capacity add-on の公式円定価", "日本語 UI の正確なラベル文言 ほか"], "style": "bullets", "stamp": "不明点 10 件" }
+          ],
+          "ok": ["第 8 章の 10 件に確認の方向が書かれている"],
+          "pit": ["Endpoint DLP は E5 必須。E3 の代替であることをはっきり書く"],
+          "ref": ["copilot-dlp-audit-governance\\copilot-dlp-audit-report.html（第6章・第7章・第8章）"]
+        }
+      ]
+    },
+    {
+      "title": "パラメータシートに落とす",
+      "steps": [
+        {
+          "title": "設定パラメータを 48 項目にする",
+          "aim": "報告書の推奨を、設定場所・既定値・推奨値・副作用・根拠の列を持つ Excel に 1 項目 1 行で落とす。",
+          "screen": { "type": "doc", "title": "セキュリティ設定パラメータシート.xlsx - Excel" },
+          "ops": [
+            { "text": "列を決める", "lines": ["No / 大分類 / 設定項目 / 設定場所（パス）", "既定値 / 推奨値 / 追加費用 / 副作用", "優先度 / 根拠（出典）", "*現状値・実施日・備考（記入）"], "style": "plain" },
+            { "text": "9 分類で項目を並べる", "columns": ["大分類", "件数"], "rows": [["A. PP DLP（テナント全体）", "5"], ["B. CS 仮想コネクタ", "6"], ["C. Purview DLP（E3）", "5"], ["D. Dataverse 監査", "7"], ["E. Purview 監査・ログ運用", "4"], ["F. M365 管理センター", "7"], ["G. PPAC テナント設定", "5"], ["H. 環境の生成 AI 設定", "4"]] },
+            { "text": "残りの分類と優先度の凡例を足す", "rows": [["I. ブラウザ統制（E3 代替）", "5"]], "lines": ["★★★ 最優先 / ★★ 高 / ★ 中 / 判断"], "style": "plain", "stamp": "48 項目" }
+          ],
+          "ok": ["No.1〜48 に根拠（出典）の列が埋まっている"],
+          "pit": ["「判断」の項目は精度・利便性とのトレードオフ。必ず確認してから設定する"],
+          "ref": ["copilot-dlp-audit-governance\\セキュリティ設定パラメータシート.xlsx"]
+        },
+        {
+          "title": "使い方シートと記入版を用意する",
+          "aim": "記入するのは黄色セルだけ、という使い方を別シートに書き、現状を記入した版を別名で残す。",
+          "screen": { "type": "doc", "title": "凡例・使い方" },
+          "ops": [
+            { "text": "使い方を書く", "lines": ["黄色セル（現状値/実施日/備考）のみ記入", "推奨値は追加費用ゼロが前提", "副作用列で利便性・精度の低下を確認"], "style": "bullets" },
+            { "text": "根拠の書き方を注意事項に書く", "lines": ["根拠は Learn の文書名。URL は報告書の出典一覧"], "style": "plain" },
+            { "text": "記入した版を別名で保存する", "screen": { "type": "explorer", "title": "C:\\Users\\…\\copilot-dlp-audit-governance" }, "files": ["セキュリティ設定パラメータシート.xlsx", "セキュリティ設定パラメータシート_記載済.xlsx"], "stamp": "記載済" }
+          ],
+          "ok": ["2 つのシート（凡例・使い方／パラメータ一覧）がある"],
+          "pit": ["空の版を上書きしない。記入版は _記載済 として分ける"],
+          "ref": ["copilot-dlp-audit-governance\\セキュリティ設定パラメータシート_記載済.xlsx"]
+        }
+      ]
+    },
+    {
+      "title": "進め方と説明資料を作る",
+      "steps": [
+        {
+          "title": "進捗管理表を 27 タスクで作る",
+          "aim": "パラメータシートの設定を 5 つのフェーズのタスクに割り、ダッシュボードで状況が自動で集計されるようにする。",
+          "screen": { "type": "doc", "title": "セキュリティ対応_進捗管理表.xlsx - Excel" },
+          "ops": [
+            { "text": "フェーズを 5 つに分ける", "boxes": [ { "title": "Phase 0", "text": "事前準備・棚卸し", "tone": "gray" }, { "title": "Phase 1", "text": "DLP 導入", "tone": "blue" }, { "title": "Phase 2", "text": "監査ログ有効化", "tone": "green" }, { "title": "Phase 3", "text": "ブラウザ統制", "tone": "purple" }, { "title": "Phase 4", "text": "運用定着", "tone": "orange" } ], "flow": true },
+            { "text": "タスクに目安時期と証跡を付ける", "columns": ["No", "タスク", "目安時期"], "rows": [["1", "コネクタ利用の棚卸し", "第1〜2週"], ["6", "テナント全体ポリシー作成", "第2〜3週"], ["12", "環境監査設定の有効化", "第3週"], ["19", "Network protection 展開", "第5〜8週"], ["26", "四半期棚卸し", "四半期毎"]] },
+            { "text": "状況はプルダウン、集計は COUNTIF にする", "lines": ["未着手 / 進行中 / 完了 / 保留 / 対象外", "ダッシュボード: 未着手 27・合計 27"], "style": "plain", "stamp": "27 タスク" }
+          ],
+          "ok": ["ダッシュボードの合計が 27 になる"],
+          "pit": ["記入は進捗管理表シートだけ。ダッシュボードの数式は触らない"],
+          "ref": ["copilot-dlp-audit-governance\\セキュリティ対応_進捗管理表.xlsx"]
+        },
+        {
+          "title": "説明スライドを 14 枚にまとめる",
+          "aim": "情報システム部門から社内へ、結論・現状・施策・意思決定事項・ロードマップを 14 枚で説明できるようにする。",
+          "screen": { "type": "doc", "title": "セキュリティ統制_説明資料.pptx - PowerPoint" },
+          "ops": [
+            { "text": "表紙と結論・現状を置く", "lines": ["1 表紙（2026年7月18日・情報システム部門）", "2 結論: すべて現行ライセンスの範囲内", "3 現状: 統制の空白が 4 か所"], "style": "plain" },
+            { "text": "施策と意思決定事項を置く", "lines": ["4 施策の全体マップ", "5〜6 DLP 具体案①②", "7 意思決定事項: トレードオフ 4 項目"], "style": "plain", "mark": "決めてほしいこと" },
+            { "text": "監査ログとブラウザ統制を置く", "lines": ["8〜10 監査ログの費用・リスク・補完関係", "11 ブラウザ経由の流出と E3 対策 3 点", "12 Copilot のログは二層構造"], "style": "plain" },
+            { "text": "ロードマップとまとめで締める", "lines": ["13 実施ロードマップ（全 27 タスク・約 8 週間）", "14 まとめ・お願いしたい意思決定"], "style": "plain", "stamp": "14 枚" }
+          ],
+          "ok": ["13 枚目のタスク数が進捗管理表の 27 と一致する"],
+          "pit": ["トレードオフの項目は「推奨」ではなく「方針決定のお願い」として出す"],
+          "ref": ["copilot-dlp-audit-governance\\セキュリティ統制_説明資料.pptx"]
+        }
+      ]
+    },
+    {
+      "title": "統制情報一覧を作って仕上げる",
+      "steps": [
+        {
+          "title": "AI リスク統制情報一覧を作る",
+          "aim": "どの公式情報を根拠にするかを引けるように、Microsoft の AI リスク統制情報を 6 分類 62 件で一覧にする。",
+          "screen": { "type": "editor", "title": "Microsoft_AIリスク統制情報一覧.html" },
+          "ops": [
+            { "text": "6 つの分類を決める", "columns": ["分類", "件数"], "rows": [["A. フレームワーク・責任ある AI", "10"], ["B. M365 Copilot の管理", "7"], ["C. Purview データ保護・DLP", "8"], ["D. PP / Copilot Studio の統制", "15"], ["E. 監査ログ・証跡・eDiscovery", "15"], ["F. エンドポイント（Shadow AI）", "7"]] },
+            { "text": "1 件ごとに 4 列を埋める", "lines": ["No / 文書名・URL / 記載内容の概要 / 関係する設定値"], "style": "plain" },
+            { "text": "設定値の確度を 2 つで書き分ける", "boxes": [ { "title": "記載", "text": "ページに設定値の記載あり", "tone": "green" }, { "title": "推測", "text": "関係しそうな設定の推測", "tone": "orange" } ], "mark": "実務値はパラメータシートへ", "stamp": "62 件" }
+          ],
+          "ok": ["URL は 2026年7月17〜18日に実際に開いて確かめたものだけ"],
+          "pit": ["一覧は「根拠の索引」。設定値の実務はパラメータシートを見るよう書き添える"],
+          "ref": ["copilot-dlp-audit-governance\\Microsoft_AIリスク統制情報一覧.html"]
+        },
+        {
+          "title": "資料どうしの整合を確かめて保管する",
+          "aim": "報告書・パラメータシート・進捗管理表・スライド・一覧の数字と呼び名がそろっていることを確かめ、README を添える。",
+          "screen": { "type": "stage", "title": "資料一式のつながり" },
+          "ops": [
+            { "text": "資料のつながりを確かめる", "boxes": [ { "title": "調査報告書", "text": "根拠と結論", "tone": "blue" }, { "title": "パラメータシート", "text": "48 項目", "tone": "green" }, { "title": "進捗管理表", "text": "27 タスク", "tone": "orange" }, { "title": "説明資料", "text": "14 枚", "tone": "purple" } ], "flow": true },
+            { "text": "参照どうしを突き合わせる", "checks": ["進捗 No.6 → パラメータ A-1〜5", "進捗 No.7 → パラメータ B-1〜6", "スライド 13 → 全 27 タスク", "一覧 → パラメータシートを参照"] },
+            { "text": "README に収録ファイルと前提を書く", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\copilot-dlp-audit-governance" }, "files": ["Microsoft_AIリスク統制情報一覧.html", "copilot-dlp-audit-report.html", "セキュリティ対応_進捗管理表.xlsx", "セキュリティ統制_説明資料.pptx", "セキュリティ設定パラメータシート.xlsx", "README.md"], "stamp": "一式完成" }
+          ],
+          "ok": ["README の前提（E3 ＋ Copilot・EDP）が報告書と一致している"],
+          "pit": ["報告書を直したら、パラメータシートの根拠列とスライドの数字も直す"],
+          "ref": ["copilot-dlp-audit-governance\\README.md", "copilot-dlp-audit-governance\\セキュリティ対応_進捗管理表.xlsx"]
+        }
+      ]
+    }
+  ]
+}

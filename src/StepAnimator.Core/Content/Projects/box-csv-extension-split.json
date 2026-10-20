@@ -1,0 +1,161 @@
+{
+  "id": "box-csv-extension-split",
+  "title": "Box ファイルリスト CSV 拡張子別分割・集計ツール",
+  "category": "ツール・ポートフォリオ",
+  "kind": "dev",
+  "summary": "30 個に分かれた Box のファイルリスト CSV を、構造確認 → 拡張子別分割 → Excel 系／CAD 系のグループ集計の 3 段階で処理する PowerShell 5.1 のスクリプト一式を作り、壊れた行も捨てずに残す形で検証して実行手順書にまとめた流れ",
+  "tech": ["PowerShell 5.1", "TextFieldParser", "CSV", "HTML"],
+  "chapters": [
+    {
+      "title": "要件と方針を決める",
+      "steps": [
+        {
+          "title": "要件ごとに設計方針を決める",
+          "aim": "列ずれ・止まられると困る・ドットが複数・件数が多い、という要件に 1 つずつ対応を決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "要件と対応を表にする", "columns": ["要件", "対応"], "rows": [["列数が合わない行がある", "妥当性検証に通った行だけ回収"], ["一々止まられると困る", "行単位で処理し最後まで続行"], ["\".\" が複数ある", "一番最後のドットの右側"], ["30 個・件数が多い", "1 行ずつのストリーミング"]] },
+            { "text": "最後に要るものを決める", "lines": ["拡張子別ファイル数", "ファイル ID・最終更新日"], "style": "bullets" },
+            { "text": "どうしても判断できない行の扱いを決める", "note": { "title": "1 行も消さない", "text": "判断不可枠に原文ごと残し、最後に検算する", "tone": "orange" }, "stamp": "方針決定" }
+          ],
+          "ok": ["どの要件にも対応が 1 つずつある"],
+          "pit": ["列ずれ行を無条件に採ると、誤った ID や日付で集計してしまう"],
+          "ref": ["box-csv-extension-split\\Box全ファイルリストCSV_拡張子別分割_実行手順書.html（1 章）"]
+        },
+        {
+          "title": "処理の段階と作業フォルダーを決める",
+          "aim": "スクリプトを 4 本に分け、入力・設定・途中結果・出力・ログの置き場所を固定する。",
+          "screen": { "type": "stage", "title": "処理の流れ" },
+          "ops": [
+            { "text": "4 本を順に流す形にする", "boxes": [{ "title": "00_setup", "text": "フォルダーと定義", "tone": "gray" }, { "title": "01_inspect", "text": "構造の確認", "tone": "blue" }, { "title": "02_split", "text": "拡張子別に分割", "tone": "green" }, { "title": "03_aggregate", "text": "集計と振り分け", "tone": "orange" }], "flow": true },
+            { "text": "作業フォルダーの形を決める", "screen": { "type": "explorer", "title": "C:\\BoxWork" }, "lines": ["C:\\BoxWork\\", "  input\\        ← CSV 30 個", "  scripts\\", "  config\\", "  work\\01_structure\\ 02_split\\ 02_unparsed\\", "  output\\groups\\", "  logs\\"] },
+            { "text": "場所は -Base で変えられるようにする", "lines": ["param([string]$Base = 'C:\\BoxWork')"], "style": "code", "stamp": "構成決定" }
+          ],
+          "ok": ["手作業は input への CSV のコピーだけになっている"],
+          "pit": ["ディスクは元の CSV の約 2 倍の空きが要る（分割明細とグループ別コピー）"],
+          "ref": ["box-csv-extension-split\\Box全ファイルリストCSV_拡張子別分割_実行手順書.html（2 章）"]
+        }
+      ]
+    },
+    {
+      "title": "スクリプトを書く",
+      "steps": [
+        {
+          "title": "00_setup でフォルダーと定義を作る",
+          "aim": "作業フォルダーと、Excel 系・CAD 系のグループ定義ファイルを BOM 付き UTF-8 で用意する。",
+          "screen": { "type": "editor", "title": "scripts\\00_setup.ps1" },
+          "ops": [
+            { "text": "フォルダーを作る（あればそのまま）", "lines": ["foreach ($d in $dirs) {", "  if (-not (Test-Path -LiteralPath $d)) {", "    New-Item -ItemType Directory -Path $d -Force", "  }", "}"] },
+            { "text": "Excel 系の定義を書き出す", "lines": ["'xls',", "'xlsx',", "'xlsm'", "[IO.File]::WriteAllLines($excelCfg, $lines, $utf8bom)"] },
+            { "text": "CAD 系は後で貼る空の定義にする", "files": ["config/group_Excel.txt", "config/group_CAD.txt"], "mark": "拡張子は後日確定", "stamp": "準備完了" }
+          ],
+          "ok": ["2 回目の実行で既存の定義を上書きしない"],
+          "pit": ["スクリプト自体も BOM 付き UTF-8 で保存しないと PowerShell 5.1 で日本語が化ける"],
+          "ref": ["box-csv-extension-split\\scripts\\00_setup.ps1"]
+        },
+        {
+          "title": "01_inspect で構造を確かめる",
+          "aim": "全 CSV の文字コード・ヘッダー・列数の分布を調べ、名前・ID・更新日時・種類の列を推定する。",
+          "screen": { "type": "editor", "title": "scripts\\01_inspect.ps1" },
+          "ops": [
+            { "text": "先頭のバイトで文字コードを決める", "columns": ["先頭", "判定"], "rows": [["EF BB BF", "UTF-8 (BOM付き)"], ["FF FE", "UTF-16 LE"], ["厳密に UTF-8 で読める", "UTF-8 (BOMなし)"], ["それ以外", "Shift_JIS"]] },
+            { "text": "列名と中身の両方から列を推定する", "lines": ["if ($v -match '\\.[A-Za-z0-9]{1,7}\\s*$') { $extHit++ }", "if ([datetime]::TryParse($v, [ref]$dt)) { $dateHit++ }", "if ($v -match '^\\d{5,}$') { $numHit++ }"] },
+            { "text": "推定結果を設定ファイルに書く", "files": ["config/column_map.txt", "config/column_map_auto.txt"], "mark": "既存は上書きしない", "stamp": "列を推定" }
+          ],
+          "ok": ["名前・ID・更新日時・種類の 4 列が column_map.txt にある"],
+          "pit": ["名前列が推定できないときは、構造レポートを見て name= を手で書く"],
+          "ref": ["box-csv-extension-split\\scripts\\01_inspect.ps1"]
+        },
+        {
+          "title": "02_split で拡張子別に分ける",
+          "aim": "引用符を正しく解釈しながら 1 行ずつ読み、拡張子ごとの明細 CSV に書き分ける。",
+          "screen": { "type": "editor", "title": "scripts\\02_split.ps1" },
+          "ops": [
+            { "text": "CSV は TextFieldParser で読む", "lines": ["$parser = New-Object Microsoft.VisualBasic.FileIO.TextFieldParser(", "    $f.FullName, $encInfo.Enc)"], "mark": "カンマ・引用符・改行入りの名前" },
+            { "text": "最後のドットの右を拡張子の候補にする", "lines": ["$cand = $leaf.Substring($dot + 1)", "if ($extValidRegex.IsMatch($cand)) {", "    $extKey = $cand.ToLowerInvariant() }"] },
+            { "text": "列数が合わない行は検証してから回収する", "columns": ["行判定", "行き先"], "rows": [["正常", "ext_拡張子.csv"], ["列数不一致・検証OK", "+回収"], ["列数不一致・検証NG", "!unparsed_rows.csv"], ["拡張子判定不可", "ext_ZZZ_noext.csv"]] },
+            { "text": "拡張子が増えすぎたときの安全弁を置く", "lines": ["$MaxWriters = 800"], "style": "code", "stamp": "分割" }
+          ],
+          "ok": ["フォルダー・ウェブリンクの行は excluded_folders.csv に退避される"],
+          "pit": ["「報告書.最終版」のように右側が拡張子の体裁でないものは判断不可にする"],
+          "ref": ["box-csv-extension-split\\scripts\\02_split.ps1"]
+        },
+        {
+          "title": "03_aggregate で集計して振り分ける",
+          "aim": "拡張子別の件数を合算し、Excel 系・CAD 系・その他・判断不可枠に振り分けて明細を出す。",
+          "screen": { "type": "editor", "title": "scripts\\03_aggregate.ps1" },
+          "ops": [
+            { "text": "定義はカンマ・空白・読点区切りも読む", "lines": ["foreach ($tok in ($t -split '[,;/\\s、，　]+')) {", "  $e = $tok.Trim().TrimStart('.').ToLowerInvariant()"] },
+            { "text": "最終サマリとグループ別明細を書き出す", "files": ["output/拡張子別ファイル数.csv", "output/groups/Excel系/", "output/groups/CAD系/", "output/参考_対象外フォルダ等.csv"] },
+            { "text": "入力の総行数と出力の合計で検算する", "lines": ["集計メモ.txt に検算結果を書く"], "style": "bullets", "stamp": "集計" }
+          ],
+          "ok": ["入力の総行数と出力の合計が一致する"],
+          "pit": ["group_CAD.txt が空だと CAD 系は 0 件。貼ったら 03 だけ再実行する"],
+          "ref": ["box-csv-extension-split\\scripts\\03_aggregate.ps1"]
+        },
+        {
+          "title": "一括実行とダブルクリック起動を用意する",
+          "aim": "4 本を順に流してログを残すスクリプトと、ダブルクリックで動くバッチを作る。",
+          "screen": { "type": "editor", "title": "scripts\\run_all.ps1" },
+          "ops": [
+            { "text": "実行の記録を logs に残す", "lines": ["Start-Transcript -Path (Join-Path $logDir ('run_' + $ts + '.log'))"] },
+            { "text": "00 → 01 → 02 → 03 を順に呼ぶ", "lines": ["& (Join-Path $PSScriptRoot '00_setup.ps1') -Base $Base", "& (Join-Path $PSScriptRoot '01_inspect.ps1') -Base $Base", "& (Join-Path $PSScriptRoot '02_split.ps1') -Base $Base", "& (Join-Path $PSScriptRoot '03_aggregate.ps1') -Base $Base"] },
+            { "text": "バッチから呼べるようにする", "screen": { "type": "editor", "title": "scripts\\run_all.bat" }, "lines": ["@echo off", "powershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0run_all.ps1\"", "pause"], "stamp": "一括実行" }
+          ],
+          "ok": ["エラーで止まってもログの場所が表示される"],
+          "pit": ["会社 PC のグループポリシーでスクリプトが禁止されていると動かない"],
+          "ref": ["box-csv-extension-split\\scripts\\run_all.ps1", "box-csv-extension-split\\scripts\\run_all.bat"]
+        }
+      ]
+    },
+    {
+      "title": "検証する",
+      "steps": [
+        {
+          "title": "崩れた名前と壊れた行で試す",
+          "aim": "カンマ・引用符・改行入りの名前や列ずれ行を入れたテスト CSV で、分類と保全を確かめる。",
+          "screen": { "type": "terminal", "title": "Windows PowerShell 5.1" },
+          "ops": [
+            { "text": "一括実行する", "lines": ["> powershell -ExecutionPolicy Bypass -File C:\\BoxWork\\scripts\\run_all.ps1", "=== 02_split: 30 個のCSVを分割します ==="] },
+            { "text": "ケースごとの結果を表にする", "columns": ["ケース", "結果"], "rows": [["\"見積,最終.xlsx\"", "+xlsx"], ["図面\"改\"B.dxf", "+dxf"], ["設計.最終版.dwg", "+dwg"], ["報告書.最終版", "?判断不可"], ["DATA.XLSX", "+xlsx に正規化"], ["引用符が壊れた行", "?判断不可枠へ"]] },
+            { "text": "文字コードが混ざっても読めるかを見る", "lines": ["UTF-8（BOM 有・無）と Shift_JIS が混在", "→ ファイルごとに自動判定"], "style": "bullets", "stamp": "分類 OK" }
+          ],
+          "ok": ["壊れた行で処理が止まらず、判断不可枠に理由付きで残る"],
+          "pit": ["実物の Box の CSV の列名は未確認。Step 4 の推定列の確認は必ず行う"],
+          "ref": ["box-csv-extension-split\\Box全ファイルリストCSV_拡張子別分割_実行手順書.html（9-1）"]
+        },
+        {
+          "title": "大量の行で速さと検算を確かめる",
+          "aim": "30 万行の CSV で処理時間とメモリを確かめ、入力と出力の行数が合うことを見る。",
+          "screen": { "type": "terminal", "title": "Windows PowerShell 5.1" },
+          "ops": [
+            { "text": "30 万行を分割する", "lines": ["  ...累計 100000 行処理", "  ...累計 200000 行処理", "  ...累計 300000 行処理"], "progress": "約 13 秒" },
+            { "text": "速さを記録する", "columns": ["項目", "結果"], "rows": [["30 万行", "約 13 秒"], ["速さ", "約 2.4 万行/秒"], ["メモリ", "一定"]] },
+            { "text": "検算の結果を見る", "lines": ["=== 03_aggregate 完了 ===", "+検算: 入力総行数と出力合計が一致"], "stamp": "検証済み" }
+          ],
+          "ok": ["検算が一致し、メモリ消費がファイルの大きさで増えない"],
+          "pit": ["全ファイルを開いたまま処理しない。1 本ずつ読んで閉じる"],
+          "ref": ["box-csv-extension-split\\Box全ファイルリストCSV_拡張子別分割_実行手順書.html（9-1）", "box-csv-extension-split\\scripts\\02_split.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "実行手順書にまとめる",
+      "steps": [
+        {
+          "title": "HTML の実行手順書を書く",
+          "aim": "スクリプト全文・実行の手順・出力の見方・判断不可枠の読み方を、コピーしやすい HTML 1 枚にする。",
+          "screen": { "type": "browser", "title": "Box全ファイルリストCSV_拡張子別分割_実行手順書.html" },
+          "ops": [
+            { "text": "章を並べる", "lines": ["1. 全体像と設計方針", "3. スクリプト全文（5本＋起動用バッチ）", "4. 実行手順（Step 1〜5）", "5. CAD系拡張子の貼り付け手順", "7. 「判断不可枠」の読み方", "9. 検証済みの内容と、未確認事項"], "style": "plain" },
+            { "text": "コード欄にコピーボタンを付ける", "button": "コピー", "click": "クリック", "mark": "失敗時は全文を選択" },
+            { "text": "README に同梱物を書く", "screen": { "type": "doc", "title": "README.md" }, "files": ["Box全ファイルリストCSV_拡張子別分割_実行手順書.html", "scripts/"], "stamp": "完成" }
+          ],
+          "ok": ["手順書だけ見てスクリプトを保存し、実行まで進められる"],
+          "pit": ["Step 4 の「推定した列の確認」を正確性の担保点として目立たせる"],
+          "ref": ["box-csv-extension-split\\Box全ファイルリストCSV_拡張子別分割_実行手順書.html", "box-csv-extension-split\\README.md"]
+        }
+      ]
+    }
+  ]
+}

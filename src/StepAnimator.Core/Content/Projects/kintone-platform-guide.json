@@ -1,0 +1,185 @@
+{
+  "id": "kintone-platform-guide",
+  "title": "kintone 総合調査報告書（開発・API 連携・管理・AI の 4 観点）",
+  "category": "調査報告書・解説書",
+  "kind": "mixed",
+  "summary": "サイボウズ公式の一次情報を起点に kintone を 4 観点で解説した本編（10 章）と 2026 年の 5 大変化の解説編を HTML で書き、出典 166 URL の疎通を確かめたうえで、2 冊を読み込む WinForms ビューアーまで作った流れ",
+  "tech": ["HTML", "CSS", "C#", ".NET 10", "Windows フォーム", "xUnit"],
+  "chapters": [
+    {
+      "title": "範囲と方針を決める",
+      "steps": [
+        {
+          "title": "調査の範囲と出典の区分を決める",
+          "aim": "国内版 cybozu.com を対象に、公式一次情報を優先し、確認できないことは推定せず未確認として明示する、と決める。",
+          "screen": { "type": "doc", "title": "調査方針メモ.md - メモ帳" },
+          "ops": [
+            { "text": "調査の前提を決める", "heading": "■ 前提", "lines": ["調査基準日 2026-09-09", "対象: 国内版 cybozu.com", "公式一次情報 優先・未確認事項は明示"] },
+            { "text": "出典の区分（バッジ）を決める", "heading": "■ 0-1. 出典区分", "columns": ["バッジ", "意味"], "rows": [["+公式", "サイボウズ社の一次情報"], ["MS公式", "連携先ベンダーの一次情報"], ["?二次", "報道・パートナー記事"], ["!未確認", "推定値は書かない"]] },
+            { "text": "主な一次情報の場所を押さえる", "lines": ["jp.kintone.help（kintone ヘルプ）", "cybozu.dev（cybozu developer network）", "topics.cybozu.co.jp・github.com/kintone"], "style": "bullets", "stamp": "方針決定" }
+          ],
+          "ok": ["バッジの意味と主な出典が表になっている"],
+          "pit": ["二次情報だけで書いた記述は、公式で裏取りできるまで「二次」のバッジを付ける"],
+          "ref": ["kintone-platform-guide\\index.html（第 0 章 本書の読み方と調査方針）"]
+        },
+        {
+          "title": "4 観点で章立てを組む",
+          "aim": "開発・API 連携・管理・AI の 4 観点を軸に、基礎・横断マップ・未確認・出典を加えた 10 章の骨組みを作る。",
+          "screen": { "type": "browser", "title": "kintone-platform-guide/index.html" },
+          "ops": [
+            { "text": "導入の 3 章を置く", "lines": ["CHAPTER 0 本書の読み方と調査方針", "CHAPTER 1 エグゼクティブサマリー", "CHAPTER 2 kintone の基礎と最新動向"] },
+            { "text": "4 観点の章を並べる", "boxes": [ { "title": "3 開発", "tone": "blue" }, { "title": "4 API 連携", "tone": "green" }, { "title": "5 管理", "tone": "orange" }, { "title": "6 AI", "tone": "purple" } ] },
+            { "text": "横断マップ・未確認・出典で締める", "lines": ["CHAPTER 7 4観点 横断マップ", "CHAPTER 8 未確認事項一覧", "CHAPTER 9 出典一覧"] },
+            { "text": "表紙に前提をチップで並べる", "lines": ["調査基準日 2026-09-09｜対象: 国内版 cybozu.com", "全9章 + 未確認一覧 + 出典一覧"], "style": "plain", "stamp": "10 章" }
+          ],
+          "ok": ["章ごとに section.ch の箱と h2 の番号がある"],
+          "pit": ["4 観点で同じ機能を重ねて書きがち。横断マップ（第 7 章）でつなぐ"],
+          "ref": ["kintone-platform-guide\\index.html"]
+        }
+      ]
+    },
+    {
+      "title": "本編を書く",
+      "steps": [
+        {
+          "title": "基礎と最新動向をまとめる（第 2 章）",
+          "aim": "コース・料金・制限値・基盤と、2025 年 1 月〜2026 年 9 月の月次アップデートを公式の値で表にする。",
+          "screen": { "type": "browser", "title": "index.html#ch2" },
+          "ops": [
+            { "text": "節を立てる", "lines": ["2-1. コースと料金（税抜）", "2-2. コース別の機能・上限比較", "2-3. オプション料金（税抜）", "2-4. 制限値一覧", "2-5. 基盤・データセンター・第三者認証"] },
+            { "text": "月次アップデートを全量で表にする", "lines": ["2-6. 月次アップデート全量（2025年1月〜2026年9月）", "2-7. 公式に予告されている今後の予定"] },
+            { "text": "節ごとに出典区分のバッジを付ける", "columns": ["節", "バッジ"], "rows": [["2-1〜2-6", "+公式"], ["2026 年の追加", "?2026"]], "stamp": "第 2 章" }
+          ],
+          "ok": ["料金と制限値の表に、すべて公式のバッジが付いている"],
+          "pit": ["料金は税抜で統一し、表の見出しに書く"],
+          "ref": ["kintone-platform-guide\\index.html（第 2 章）"]
+        },
+        {
+          "title": "開発と API 連携の観点を書く（第 3・4 章）",
+          "aim": "ノーコード設定から JS/CSS・プラグイン・開発ツールまでと、認証・REST API 全一覧・Webhook を、コード例つきで書く。",
+          "screen": { "type": "browser", "title": "index.html#ch3" },
+          "ops": [
+            { "text": "開発観点の節を立てる", "lines": ["3-1. ノーコード設定の全機能と操作手順", "3-2. JavaScript / CSS カスタマイズ", "3-3. プラグイン開発", "3-4. 開発ツール・ライブラリ", "3-6. 最小コード例（公式仕様に基づく）"] },
+            { "text": "API 連携の節を立てる", "screen": { "type": "browser", "title": "index.html#ch4" }, "lines": ["4-2. 認証方式と設定手順", "4-3. REST API 全一覧", "4-4. User API（cybozu.com 共通管理）", "4-6. Webhook", "4-8. REST API のアップデート履歴"] },
+            { "text": "利用できるコースをバッジで示す", "boxes": [ { "title": "ライト", "tone": "gray" }, { "title": "スタンダード", "tone": "blue" }, { "title": "ワイド", "tone": "purple" } ] },
+            { "text": "コード例は pre に入れる", "lines": ["3-6 と 4-9 にコード例をまとめる"], "style": "plain", "stamp": "第 3・4 章" }
+          ],
+          "ok": ["REST API 全一覧に、メソッドと URL がそろっている"],
+          "pit": ["JS/CSS カスタマイズとプラグインはスタンダード以上。コースを書き落とさない"],
+          "ref": ["kintone-platform-guide\\index.html（第 3・4 章）"]
+        },
+        {
+          "title": "管理と AI の観点、横断マップを書く（第 5〜7 章）",
+          "aim": "共通管理からガバナンス、kintone AI と MCP サーバーまでを書き、やりたいこと → 手段の早見表でつなぐ。",
+          "screen": { "type": "browser", "title": "index.html#ch5" },
+          "ops": [
+            { "text": "管理観点の節を立てる", "lines": ["5-2. cybozu.com 共通管理の全機能と手順", "5-3. 複数ドメイン管理サービス", "5-4. kintone システム管理の全機能", "5-7. セキュリティ・コンプライアンス"] },
+            { "text": "AI 観点の節を立てる", "screen": { "type": "browser", "title": "index.html#ch6" }, "lines": ["6-1. kintone AI の全体像とクレジット制", "6-4. AIラボから正式版までの時系列", "6-5. 公式 kintone MCPサーバー（ローカル・OSS）", "6-6. Documentation MCPサーバー"] },
+            { "text": "横断マップを 2 つの表にする", "screen": { "type": "browser", "title": "index.html#ch7" }, "columns": ["表", "中身"], "rows": [["7-1", "やりたいこと → 手段 早見表"], ["7-2", "コース × 機能 対応表"]], "stamp": "第 5〜7 章" }
+          ],
+          "ok": ["サードパーティの MCP（6-7）には公式バッジを付けていない"],
+          "pit": ["AI は変化が速い。時系列（6-4）で基準日時点の状態を明確にする"],
+          "ref": ["kintone-platform-guide\\index.html（第 5〜7 章）"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて解説編を書く",
+      "steps": [
+        {
+          "title": "未確認事項と出典を一覧にし、疎通を確かめる",
+          "aim": "公式で確認できなかった事項を観点別に第 8 章へ集め、本文が引用する出典 166 URL の疎通を確かめる。",
+          "screen": { "type": "browser", "title": "index.html#ch8" },
+          "ops": [
+            { "text": "未確認事項を観点別に表にする", "columns": ["観点", "未確認事項（例）"], "rows": [["料金・契約", "AI クレジット追加の価格"], ["制限値", "スレッド数・通知の保持期間"], ["API連携", "監査ログ API の有無"], ["AI", "各 AI の対応言語"]] },
+            { "text": "本文中の該当箇所に【未確認】バッジを付ける", "lines": ["推定値は置かない"], "style": "plain", "mark": "推定しない" },
+            { "text": "出典を区分ごとに並べる", "screen": { "type": "browser", "title": "index.html#ch9" }, "lines": ["9-1. サイボウズ公式", "9-2. kintone ヘルプ（jp.kintone.help）", "9-3. cybozu.dev・GitHub", "9-4. 二次情報（報道・パートナー）"] },
+            { "text": "全 URL の疎通を確かめる", "progress": "出典 166 URL", "stamp": "疎通確認済" }
+          ],
+          "ok": ["出典 166 URL がすべて到達できる"],
+          "pit": ["未確認を本文に埋もれさせない。第 8 章に必ず集約する"],
+          "ref": ["kintone-platform-guide\\index.html（第 8・9 章）", "kintone-platform-guide\\README.md"]
+        },
+        {
+          "title": "解説編「2026 年の 5 大変化」を書く",
+          "aim": "本編から 2026 年の大きな変化を 5 つ選び、何が・なぜ・どう使うかの順で別ページにまとめる。",
+          "screen": { "type": "browser", "title": "kintone-platform-guide/2026-highlights.html" },
+          "ops": [
+            { "text": "5 つの変化を選ぶ", "heading": "kintone 2026年の5大変化 解説編", "lines": ["CHANGE 1 kintone AI の正式提供（6月14日）", "CHANGE 2 連携コネクタと複数ドメイン管理", "CHANGE 3 公式 MCPサーバー・llms.txt", "CHANGE 4 開発ツールの cli-kintone への統合", "CHANGE 5 JavaScript API の拡充"] },
+            { "text": "各変化を 3 段で書く", "boxes": [ { "title": "何が", "tone": "blue" }, { "title": "なぜ", "tone": "orange" }, { "title": "どう使う", "tone": "green" } ], "flow": true },
+            { "text": "本編と同じ見た目で 1 枚の HTML にする", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\kintone-platform-guide" }, "files": ["index.html", "2026-highlights.html", "README.md"], "stamp": "2 冊完成" }
+          ],
+          "ok": ["解説編にも調査基準日 2026-09-09 が書いてある"],
+          "pit": ["旧 4 ツールは 2026 年 8 月で終了。移行先（cli-kintone）を必ず書く"],
+          "ref": ["kintone-platform-guide\\2026-highlights.html"]
+        }
+      ]
+    },
+    {
+      "title": "ビューアーを作る",
+      "steps": [
+        {
+          "title": "2 冊の HTML を読む Core を作る",
+          "aim": "外部パッケージなしで 2 冊を本文モデルにし、出典・未確認・アップデート・API・表を取り出す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（kintone-platform-guide\\viewer）" },
+          "ops": [
+            { "text": "ソリューションと 3 つのプロジェクトを作る", "lines": ["> dotnet new sln -n KintoneGuideViewer --format slnx", "> dotnet new classlib -n KintoneGuideViewer.Core", "> dotnet new winforms -n KintoneGuideViewer.App", "> dotnet new xunit -n KintoneGuideViewer.Tests"] },
+            { "text": "HTML を本文モデルにする", "screen": { "type": "editor", "title": "src\\KintoneGuideViewer.Core\\GuideHtmlParser.cs" }, "lines": ["section / h2 / h3 / h4 / p / ul / ol", "table（結合セルを展開）/ pre / div.note"], "style": "bullets" },
+            { "text": "一覧を取り出す", "screen": { "type": "editor", "title": "src\\KintoneGuideViewer.Core\\Extractors.cs" }, "columns": ["取り出すもの", "件数"], "rows": [["出典（URL ごと）", "166"], ["アップデート", "42"], ["表（本編 44・解説編 6）", "50"]] },
+            { "text": "フォルダーを探して読み込む", "screen": { "type": "editor", "title": "src\\KintoneGuideViewer.Core\\GuideWorkspaceLoader.cs" }, "lines": ["1. 起動引数", "2. 前回のフォルダー（settings.json）", "3. 上位 8 階層の index.html", "4. Desktop\\Calude\\kintone-platform-guide"], "style": "plain", "stamp": "Core" }
+          ],
+          "ok": ["本編 10 章・解説編の表 6 個が読める"],
+          "pit": ["結合セルを展開しないと、表の列がずれる（TextUtil で展開する）"],
+          "ref": ["kintone-platform-guide\\viewer\\src\\KintoneGuideViewer.Core\\GuideHtmlParser.cs", "kintone-platform-guide\\viewer\\src\\KintoneGuideViewer.Core\\Extractors.cs", "kintone-platform-guide\\viewer\\src\\KintoneGuideViewer.Core\\GuideWorkspaceLoader.cs"]
+        },
+        {
+          "title": "9 つのタブの画面を作る",
+          "aim": "本文を RTF で HTML と同じ体裁に描き、アップデート・API・表・出典・未確認を横断して見られるタブを並べる。",
+          "screen": { "type": "viewer", "title": "kintone 調査結果ビューアー" },
+          "ops": [
+            { "text": "タブを並べる（Ctrl+1〜9）", "boxes": [ { "title": "ホーム", "tone": "blue" }, { "title": "本編", "tone": "blue" }, { "title": "解説編", "tone": "blue" }, { "title": "アップデート履歴", "tone": "green" }, { "title": "API 一覧", "tone": "green" }, { "title": "表一覧", "tone": "gray" }, { "title": "出典", "tone": "gray" }, { "title": "未確認事項", "tone": "orange" }, { "title": "横断検索", "tone": "purple" } ] },
+            { "text": "本文は RTF で描き、章の出典を下段に並べる", "screen": { "type": "editor", "title": "src\\KintoneGuideViewer.App\\Rendering\\GuideRenderer.cs" }, "files": ["RtfBuilder.cs", "GuideRenderer.cs", "GuideColors.cs"] },
+            { "text": "アップデート履歴を 3 か所から 1 つの一覧にする", "screen": { "type": "viewer", "title": "アップデート履歴" }, "columns": ["種別", "出どころ", "件数"], "rows": [["主なアップデート", "2-6", "22"], ["JavaScript API", "3-2(d)", "12"], ["REST API", "4-8", "8"]] },
+            { "text": "出典の疎通は押したときだけ確かめる", "screen": { "type": "viewer", "title": "出典" }, "button": "URL 疎通確認", "stamp": "9 タブ" }
+          ],
+          "ok": ["未確認事項をダブルクリックすると本文の該当章へ移る", "各一覧を BOM 付き UTF-8 の CSV に出せる"],
+          "pit": ["インターネットに出るのは［URL 疎通確認］のときだけにする"],
+          "ref": ["kintone-platform-guide\\viewer\\src\\KintoneGuideViewer.App\\MainForm.cs", "kintone-platform-guide\\viewer\\src\\KintoneGuideViewer.App\\MainForm.Updates.cs", "kintone-platform-guide\\viewer\\src\\KintoneGuideViewer.App\\Rendering\\GuideRenderer.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配る",
+      "steps": [
+        {
+          "title": "実物の HTML でテストし、画面を撮る",
+          "aim": "パーサー・抽出・検索の 72 件を実際の 2 冊で確かめ、全タブを自動で撮影する。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（kintone-platform-guide\\viewer）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet test KintoneGuideViewer.slnx -c Release"], "progress": "テスト 72 件" },
+            { "text": "期待値を確かめる", "columns": ["項目", "期待値"], "rows": [["本編の章", "10"], ["出典", "166"], ["アップデート", "42"], ["表", "50（本編 44）"], ["MCP ツール", "26"]] },
+            { "text": "全タブを撮影して終了する", "lines": ["> KintoneGuideViewer.App.exe --shots docs\\screenshots"] },
+            { "text": "撮った 10 枚を確かめる", "screen": { "type": "explorer", "title": "viewer\\docs\\screenshots" }, "files": ["01_home.png", "02_main_ch2.png", "03_main_ch6_ai.png", "04_highlights_c3.png", "05_updates.png", "06_apis.png", "07_tables.png", "08_sources.png", "09_unverified.png", "10_search.png"], "stamp": "テスト合格" }
+          ],
+          "ok": ["72 件すべて合格", "screenshots に 10 枚がそろう"],
+          "pit": ["テストは上位階層の index.html を探して読む。成果物と同じフォルダーで流す", "報告書を直したら期待値も直す"],
+          "ref": ["kintone-platform-guide\\viewer\\tests\\KintoneGuideViewer.Tests\\ExtractorTests.cs", "kintone-platform-guide\\viewer\\tests\\KintoneGuideViewer.Tests\\ParserTests.cs"]
+        },
+        {
+          "title": "アイコン・起動用 cmd・ショートカットを用意する",
+          "aim": "アイコンを自前で描いて EXE に埋め込み、start.cmd とデスクトップのショートカットから起動できるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（kintone-platform-guide\\viewer）" },
+          "ops": [
+            { "text": "アイコンを生成する", "lines": ["> powershell -ExecutionPolicy Bypass -File build\\make-icon.ps1", "+src\\KintoneGuideViewer.App\\app.ico"] },
+            { "text": "start.cmd は Release、Debug の順に EXE を探す", "screen": { "type": "editor", "title": "viewer\\start.cmd" }, "lines": ["if exist \"%REL%\" ( start \"\" \"%REL%\" %* )", "if exist \"%DBG%\" ( start \"\" \"%DBG%\" %* )", "dotnet build KintoneGuideViewer.slnx -c Release"] },
+            { "text": "ショートカットを作る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> powershell -ExecutionPolicy Bypass -File tools\\create-shortcut.ps1"] },
+            { "text": "報告書の README からビューアーへ案内する", "screen": { "type": "doc", "title": "README.md" }, "lines": ["viewer\\start.cmd で起動", "詳細は viewer/README.md"], "stamp": "完成" }
+          ],
+          "ok": ["ショートカットから起動し、ホームに章数・出典数が出る"],
+          "pit": ["記載は作成時点の内容。最新の公式情報で確かめる旨を README に書く"],
+          "ref": ["kintone-platform-guide\\viewer\\build\\make-icon.ps1", "kintone-platform-guide\\viewer\\start.cmd", "kintone-platform-guide\\viewer\\tools\\create-shortcut.ps1", "kintone-platform-guide\\README.md"]
+        }
+      ]
+    }
+  ]
+}

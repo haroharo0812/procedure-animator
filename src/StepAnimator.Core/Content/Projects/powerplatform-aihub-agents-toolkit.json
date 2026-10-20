@@ -1,0 +1,210 @@
+{
+  "id": "powerplatform-aihub-agents-toolkit",
+  "title": "Power Platform AI ハブ × Microsoft 365 Agents Toolkit 調査報告書",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "AI ハブ（AI Builder）のモデル・課金・呼び出し方・構築例と、Microsoft 365 Agents Toolkit の類型・ライセンス・構築手順を Web で裏取りし、未確認事項を明示した 2 部 19 章の HTML 報告書にまとめた流れ",
+  "tech": ["HTML", "CSS", "AI Builder", "Power Fx", "Microsoft 365 Agents Toolkit", "Copilot Studio"],
+  "chapters": [
+    {
+      "title": "範囲と調べ方を決める",
+      "steps": [
+        {
+          "title": "2 部構成と裏取りの約束を決める",
+          "aim": "AI ハブ編と Agents Toolkit 編の 2 部に分け、事実は Web 検索で裏取りし、取れないものは「未確認」とする方針を決める。",
+          "screen": { "type": "doc", "title": "構成メモ.md - メモ帳" },
+          "ops": [
+            { "text": "2 部と章の割り当てを決める", "boxes": [{ "title": "PART I", "text": "AI ハブ／AI Builder 編（第1〜8章）", "tone": "blue" }, { "title": "PART II", "text": "Agents Toolkit 編（第9〜17章）", "tone": "purple" }, { "title": "第18・19章", "text": "未確認事項・主要出典", "tone": "gray" }] },
+            { "text": "裏取り先を決める", "lines": ["Microsoft Learn・公式ブログ・GitHub を優先", "国内の実践記事は構成が詳しいものだけ"] },
+            { "text": "確認できない事項の扱いを決める", "note": { "title": "未確認の明示", "text": "本文に「未確認」の印を付け、第18章に全量を集める", "tone": "orange" }, "stamp": "19 章" }
+          ],
+          "ok": ["目次に 19 章が並び、PART の区切りが見える"],
+          "pit": ["公式ページ同士で記述が食い違うことがある。片方だけを信じない"],
+          "ref": ["powerplatform-aihub-agents-toolkit\\index.html（表紙・目次）", "powerplatform-aihub-agents-toolkit\\README.md"]
+        }
+      ]
+    },
+    {
+      "title": "PART I：AI ハブの正体と課金を調べる",
+      "steps": [
+        {
+          "title": "AI ハブの正体とモデルの全体を確かめる",
+          "aim": "AI ハブが独立製品ではなく AI Builder の入口であることを画面で確かめ、使えるモデルを系統別にまとめる。",
+          "screen": { "type": "browser", "title": "make.powerapps.com - …その他 > AI ハブ" },
+          "ops": [
+            { "text": "左ナビの「…その他」から AI ハブを開く", "menu": { "items": ["テーブル", "フロー", "…その他", "AI ハブ"], "selected": 3 } },
+            { "text": "AI ハブの 2 つの入口を控える", "lines": ["Prompts（プロンプト ビルダー）", "AI models（ドキュメント処理・予測 など）"] },
+            { "text": "プロンプト機能は Copilot Studio 配下へ統合されたと書く", "note": { "title": "体制変更", "text": "旧 ai-builder/prompts のページは Copilot Studio 配下へリダイレクト", "tone": "blue" }, "stamp": "AI Builder の入口" }
+          ],
+          "ok": ["モデルの全体マップ（2026年1月版 公式表）が系統別にある"],
+          "pit": ["「AI ハブ」という製品名で探しても、独立の価格表は無い"],
+          "ref": ["powerplatform-aihub-agents-toolkit\\index.html（第1章）"]
+        },
+        {
+          "title": "選べるモデルと課金の大転換を表にする",
+          "aim": "プロンプトで選べるモデルを課金区分付きで並べ、AI Builder クレジット廃止から Copilot Credits への移行を時系列で示す。",
+          "screen": { "type": "doc", "title": "第2章 選択可能モデル / 第3章 課金" },
+          "ops": [
+            { "text": "モデルを課金区分付きで表にする", "columns": ["モデル", "区分", "コンテキスト"], "rows": [["GPT-4.1 mini（既定）", "Basic", "128K"], ["GPT-4.1", "Standard", "128K"], ["GPT-5 reasoning", "Premium", "400K"], ["Claude Sonnet 4.6", "Standard", "200K"], ["Grok 4.1 Fast", "?Experimental", "—"]] },
+            { "text": "廃止のタイムラインを書く", "columns": ["時期", "内容"], "rows": [["2025年10月", "廃止方針の公式発表"], ["2026年11月1日", "!アドオン EOL・シード削除"]], "clear": true },
+            { "text": "機能別のレートを抜き出す", "columns": ["機能", "Copilot Credits"], "rows": [["プロンプト Basic", "0.1/1K トークン"], ["プロンプト Standard", "1.5/1K トークン"], ["プロンプト Premium", "10/1K トークン"]], "stamp": "デュアルモード" }
+          ],
+          "ok": ["AI Builder → Copilot Credits のフォールバック順が書いてある"],
+          "pit": ["Learn の一部に「GPT-4o で実行」と古い記述が残っている"],
+          "ref": ["powerplatform-aihub-agents-toolkit\\index.html（第2章・第3章）"]
+        },
+        {
+          "title": "アプリ・フロー・Dataverse からの呼び方を書く",
+          "aim": "Power Fx・Power Automate・Dataverse のプロンプト列など、呼び出しの型をコード付きで並べる。",
+          "screen": { "type": "editor", "title": "第4章 キャンバス アプリ（Power Fx）" },
+          "ops": [
+            { "text": "カスタム プロンプトを Predict で呼ぶ", "lines": ["// ボタンの OnSelect", "Set(varResult,", "  '現場報告要約プロンプト'.Predict(txtReport.Text));", "// ラベルの Text", "varResult.Text"], "style": "code" },
+            { "text": "モデル不要の AI 関数を使う", "lines": ["Set(varSummary,", "  Environment.AISummarize({ Text: txtBody.Text }));"], "style": "code", "mark": "AI 関数 6 つ" },
+            { "text": "残りの呼び出し型を箱で並べる", "boxes": [{ "title": "Power Automate", "text": "フローから実行", "tone": "blue" }, { "title": "プロンプト列", "text": "2026年7月29日 GA", "tone": "green" }, { "title": "低コード プラグイン", "text": "プレビュー", "tone": "orange" }], "stamp": "呼び出し 5 型" }
+          ],
+          "ok": ["AI 関数の課金が Basic と同レートだと書いてある"],
+          "pit": ["Predict と AI 関数は behavior 関数。プロパティの式には直接書けない"],
+          "ref": ["powerplatform-aihub-agents-toolkit\\index.html（第4章）"]
+        }
+      ]
+    },
+    {
+      "title": "PART I：構築例とガバナンスを書く",
+      "steps": [
+        {
+          "title": "構築例A：帳票 AI 自動処理基盤を書く",
+          "aim": "最重量級の構築例として、取込から可視化までの構成とフェーズごとの手順を書く。",
+          "screen": { "type": "stage", "title": "第5章 構築例A 全体構成" },
+          "ops": [
+            { "text": "取込から AI 抽出までを並べる", "boxes": [{ "title": "受信", "text": "共有メールボックス等", "tone": "gray" }, { "title": "取込フロー", "text": "15 分毎バッチ", "tone": "blue" }, { "title": "AI 抽出", "text": "ドキュメント処理＋GPT", "tone": "purple" }, { "title": "Dataverse", "text": "結果・ステータス・監査", "tone": "green" }], "flow": true },
+            { "text": "検証から可視化までを並べる", "boxes": [{ "title": "検証フロー", "text": "必須・重複・信頼度", "tone": "blue" }, { "title": "人間レビュー", "text": "例外のみ", "tone": "orange" }, { "title": "後続連携", "text": "基幹・D365・通知", "tone": "gray" }, { "title": "Power BI", "text": "件数・承認率", "tone": "green" }], "flow": true },
+            { "text": "Phase 0〜2 を書く", "screen": { "type": "doc", "title": "第5章 5-2 構築手順" }, "lines": ["Phase 0 専用環境・ソリューション・最小権限", "Phase 1 Dataverse スキーマ（代替キーで冪等性）", "Phase 2 AI ハブでドキュメント処理モデル"], "stamp": "構築例A" }
+          ],
+          "ok": ["部品ごとに必要なライセンスの表がある"],
+          "pit": ["Default 環境は使わない。開発・テスト・本番の 3 環境が基本"],
+          "ref": ["powerplatform-aihub-agents-toolkit\\index.html（第5章）"]
+        },
+        {
+          "title": "構築例B・C とガバナンスを書く",
+          "aim": "現場報告アプリと PCF スマートフォームの構成を示し、環境レベルの AI 統制と ALM の土台を表にする。",
+          "screen": { "type": "stage", "title": "第6章 構築例B / 第7章 構築例C" },
+          "ops": [
+            { "text": "構築例B の流れを置く", "boxes": [{ "title": "キャンバス アプリ", "text": "テキスト＋写真", "tone": "blue" }, { "title": "カスタム プロンプト", "text": "要約＋緊急度", "tone": "purple" }, { "title": "プロンプト列", "text": "恒久分類", "tone": "green" }, { "title": "承認フロー", "text": "緊急度で分岐", "tone": "orange" }], "flow": true },
+            { "text": "構築例C の流れを置く", "boxes": [{ "title": "PCF コントロール", "tone": "blue" }, { "title": "Agent API", "text": "Xrm.Copilot.executeEvent()", "tone": "purple" }, { "title": "Copilot Studio トピック", "tone": "green" }, { "title": "Dataverse 書き戻し", "tone": "gray" }], "flow": true },
+            { "text": "環境レベルの AI 統制を表にする", "screen": { "type": "doc", "title": "第8章 ガバナンス・ALM" }, "columns": ["設定", "場所"], "rows": [["Preview and experimental AI models", "PPAC 環境設定"], ["AI prompts", "設定 > 機能 > AI Builder"], ["Move data across regions", "生成 AI 機能カード"]], "stamp": "土台" }
+          ],
+          "ok": ["日本リージョンではリージョン間移動の同意が要る、と書いてある"],
+          "pit": ["Xrm.Copilot はプレビュー（本番非推奨）"],
+          "ref": ["powerplatform-aihub-agents-toolkit\\index.html（第6〜8章）"]
+        }
+      ]
+    },
+    {
+      "title": "PART II：Agents Toolkit を整理する",
+      "steps": [
+        {
+          "title": "Agents Toolkit の形態と版の推移をまとめる",
+          "aim": "Teams Toolkit からの改名、3 つの提供形態、VS Code 拡張の CHANGELOG による版の推移を表にする。",
+          "screen": { "type": "browser", "title": "github.com/OfficeDev/microsoft-365-agents-toolkit - CHANGELOG" },
+          "ops": [
+            { "text": "提供形態を 3 つ並べる", "boxes": [{ "title": "VS Code 拡張", "text": "TypeScript/JavaScript", "tone": "blue" }, { "title": "Visual Studio 2022", "text": ".NET", "tone": "purple" }, { "title": "CLI（atk）", "text": "CI/CD 用", "tone": "gray" }] },
+            { "text": "版の推移を表にする", "columns": ["版", "時期", "主な内容"], "rows": [["v6.0.0", "2025年5月19日", "Agents Toolkit へ改名"], ["v6.4.0", "2025年11月14日", "MCP サーバー統合"], ["v6.8.0", "2026年4月", "CLI で宣言型＋MCP"], ["v6.12.x", "2026年7月", "DCR 対応"], ["v6.14.0", "2026年8月5日", "+最新"]] },
+            { "text": "年表記の揺れに印を付ける", "lines": ["?v6.6.0 の年は GitHub と CHANGELOG で揺れ"], "stamp": "版を確認" }
+          ],
+          "ok": ["最新版と日付が CHANGELOG と一致している"],
+          "pit": ["v6.6.0 の日付は要現物確認と書き添える"],
+          "ref": ["powerplatform-aihub-agents-toolkit\\index.html（第9章）"]
+        },
+        {
+          "title": "4 類型・SDK・ライセンスを整理する",
+          "aim": "作れるものを 4 類型に分け、SDK の系譜と、宣言型エージェントの機能×ライセンスを表にする。",
+          "screen": { "type": "doc", "title": "第10章 4 類型と SDK / 第11章 ライセンス" },
+          "ops": [
+            { "text": "4 類型を並べる", "boxes": [{ "title": "宣言型エージェント", "text": "Copilot 標準スタック", "tone": "blue" }, { "title": "カスタムエンジン", "text": "独自モデル", "tone": "purple" }, { "title": "Teams アプリ", "text": "ボット・タブ等", "tone": "gray" }, { "title": "Office アドイン", "tone": "gray" }] },
+            { "text": "SDK の系譜を表にする", "columns": ["SDK", "位置づけ"], "rows": [["M365 Agents SDK", "+Bot Framework の後継"], ["Teams SDK", "Teams 専用・MCP/A2A"], ["TeamsFx SDK", "!非推奨"]] },
+            { "text": "Copilot ライセンスは必須ではないと示す", "columns": ["利用形態", "使える機能"], "rows": [["① 無償の Copilot Chat", "指示・アクション・Web"], ["② 従量課金", "＋コネクタ・SharePoint"], ["③ Copilot ライセンス", "＋メール・Teams・会議"]], "clear": true, "stamp": "必須ではない" }
+          ],
+          "ok": ["3 つの利用形態ごとに使える機能が積み上がっている"],
+          "pit": ["Web 検索以外の capability は従量課金か Copilot ライセンスが要る"],
+          "ref": ["powerplatform-aihub-agents-toolkit\\index.html（第10章・第11章）"]
+        },
+        {
+          "title": "プロジェクト構造と CLI を書く",
+          "aim": "宣言型エージェントの標準フォルダー構成と、Provision → Deploy → Publish の流れ、CLI の全コマンドを載せる。",
+          "screen": { "type": "explorer", "title": "my-agent" },
+          "ops": [
+            { "text": "標準構造を木で示す", "lines": ["my-agent/", "  m365agents.yml", "  m365agents.local.yml", "  env/", "    .env.local", "  appPackage/", "    manifest.json", "    declarativeAgent.json", "    instruction.txt"] },
+            { "text": "CLI を入れてコマンドを並べる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> npm install -g @microsoft/m365agentstoolkit-cli", "> atk doctor", "atk new / add / env / provision / deploy", "atk package / validate / publish / preview"] },
+            { "text": "ライフサイクルを 3 段で示す", "screen": { "type": "stage", "title": "第12章 ライフサイクル" }, "boxes": [{ "title": "Provision", "text": "Entra 登録・パッケージ", "tone": "blue" }, { "title": "Deploy", "text": "コード配置", "tone": "purple" }, { "title": "Publish", "text": "組織カタログ → 承認", "tone": "green" }], "flow": true, "stamp": "3 段階" }
+          ],
+          "ok": ["m365agents.yml が旧 teamsapp.yml だと書いてある"],
+          "pit": ["instruction.txt と instructions.txt の表記揺れ（未確認）"],
+          "ref": ["powerplatform-aihub-agents-toolkit\\index.html（第12章）"]
+        }
+      ]
+    },
+    {
+      "title": "PART II：構築手順 D・E・F を書く",
+      "steps": [
+        {
+          "title": "構築手順D：宣言型エージェントを作る",
+          "aim": "VS Code 拡張で、準備・作成・指示文・capabilities・Provision・Publish の 6 Step を書く。",
+          "screen": { "type": "editor", "title": "appPackage/declarativeAgent.json" },
+          "ops": [
+            { "text": "Step 2：No Action で作る", "lines": ["Create a New Agent/App → Declarative Agent", "→ No Action → プロジェクト名"], "style": "plain" },
+            { "text": "Step 3：指示文を 8,000 文字以内で書く", "lines": ["あなたは空調設備保守会社の", "「現場対応ナレッジアシスタント」です。", "- 回答は必ず社内ナレッジを根拠とする"], "style": "plain" },
+            { "text": "Step 4：v1.8 スキーマで capabilities を宣言する", "lines": ["\"version\": \"v1.8\",", "\"instructions\": \"$[file('instruction.txt')]\",", "\"capabilities\": [", "  { \"name\": \"OneDriveAndSharePoint\" },", "  { \"name\": \"CodeInterpreter\" }", "]"], "style": "code", "clear": true, "mark": "capability 全 14 種" },
+            { "text": "Step 5・6：Provision で試し、Publish する", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（my-agent）" }, "lines": ["> atk provision --env dev", "> atk publish"], "stamp": "宣言型" }
+          ],
+          "ok": ["M365 Copilot の右パネルからエージェントを起動できる"],
+          "pit": ["カスタム アプリのアップロード許可が無いテナントでは試せない"],
+          "ref": ["powerplatform-aihub-agents-toolkit\\index.html（第13章）"]
+        },
+        {
+          "title": "構築手順E・F と組織展開を書く",
+          "aim": "MCP サーバーをアクションに足す手順、Azure AI Foundry 連携のカスタムエンジン、管理者側の展開手順を書く。",
+          "screen": { "type": "doc", "title": "第14〜16章" },
+          "ops": [
+            { "text": "MCP サーバーを足す手順を書く", "lines": ["Add Action → MCP Server → URL を指定", "ツールを自動検出し、プラグイン仕様を生成", "認証は OAuth 2.0 か Entra ID SSO"] },
+            { "text": "カスタムエンジンのプロキシ構成を置く", "screen": { "type": "stage", "title": "第15章 プロキシパターン" }, "boxes": [{ "title": "Copilot / Teams", "tone": "gray" }, { "title": "Azure Bot Service", "text": "JWT で中継", "tone": "blue" }, { "title": "プロキシ エージェント", "text": "Agents SDK", "tone": "purple" }, { "title": "バックエンド", "text": "FastAPI＋Semantic Kernel", "tone": "green" }], "flow": true },
+            { "text": "組織展開の流れを書く", "screen": { "type": "doc", "title": "第16章 組織展開" }, "lines": ["atk publish で組織カタログへ提出", "M365 管理センター > 統合アプリ で承認", "全社の棚卸しは Agent 365"], "stamp": "D・E・F" }
+          ],
+          "ok": ["3 つの構築手順それぞれに公式の出典が付いている"],
+          "pit": ["DCR 非対応の MCP サーバーはクライアント登録を手で作る"],
+          "ref": ["powerplatform-aihub-agents-toolkit\\index.html（第14〜16章）"]
+        }
+      ]
+    },
+    {
+      "title": "事例・未確認・出典で仕上げる",
+      "steps": [
+        {
+          "title": "事例・サンプルと未確認事項を集める",
+          "aim": "公式ケーススタディと公式サンプルを並べ、確認できなかった事項と公式情報間の矛盾を全量で 1 章に集める。",
+          "screen": { "type": "doc", "title": "第17章 事例 / 第18章 未確認事項" },
+          "ops": [
+            { "text": "Concentrix の事例を要点で書く", "columns": ["項目", "内容"], "rows": [["規模", "月 10 万件超の請求書"], ["結果", "+抽出精度 65〜70% → 96%"]] },
+            { "text": "公式サンプルの置き場を並べる", "files": ["OfficeDev/microsoft-365-agents-toolkit", "pnp/copilot-pro-dev-samples", "Azure-Samples/m365-custom-engine-agents"] },
+            { "text": "未確認事項を集める", "lines": ["?Copilot Credits の円建て単価", "?AI Builder アクションのプレミアム該否（文書間で矛盾）", "?Xrm.Copilot の GA 時期", "?Toolkit の A2A スキャフォールディング"], "stamp": "未確認を明示" }
+          ],
+          "ok": ["本文の「未確認」の印が、すべて第18章にも載っている"],
+          "pit": ["事例のクレジット消費コストは非公開。推測で書かない"],
+          "ref": ["powerplatform-aihub-agents-toolkit\\index.html（第17章・第18章）"]
+        },
+        {
+          "title": "出典一覧を付けて HTML に仕上げる",
+          "aim": "PART ごとに出典を分けて並べ、作成日を入れた 1 ファイルの HTML として目次から全章に飛べるようにする。",
+          "screen": { "type": "browser", "title": "powerplatform-aihub-agents-toolkit/index.html" },
+          "ops": [
+            { "text": "出典を PART I と PART II に分ける", "lines": ["PART I（AI ハブ／AI Builder）", "PART II（Agents Toolkit）"], "style": "plain" },
+            { "text": "外部リンクの内訳を確かめる", "boxes": [{ "title": "learn.microsoft.com", "text": "77 件", "tone": "blue" }, { "title": "github.com", "text": "10 件", "tone": "gray" }, { "title": "公式ブログ等", "text": "11 件", "tone": "gray" }, { "title": "国内記事", "text": "5 件", "tone": "gray" }], "stamp": "外部リンク 103" },
+            { "text": "表紙の作成日と章の範囲を確かめる", "lines": ["作成日: 2026-08-09", "PART I 第1〜8章 / PART II 第9〜17章"], "style": "plain" }
+          ],
+          "ok": ["目次から 19 章すべてに飛べる"],
+          "pit": ["料金・版は月単位で変わる。作成日を必ず表紙に出す"],
+          "ref": ["powerplatform-aihub-agents-toolkit\\index.html（第19章）", "powerplatform-aihub-agents-toolkit\\README.md"]
+        }
+      ]
+    }
+  ]
+}

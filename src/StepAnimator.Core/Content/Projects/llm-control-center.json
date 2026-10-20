@@ -1,0 +1,999 @@
+{
+  "id": "llm-control-center",
+  "title": "LLM コントロールセンター",
+  "category": "ビューアー・開発支援ツール",
+  "kind": "dev",
+  "summary": "ローカル LLM（LM Studio）と Claude を 1 つの画面から制御し、入力検査・経路決定・パラメーター調整・予算・再試行・監査ログを問い合わせごとに通す WinForms アプリを作った流れ",
+  "tech": [
+    "C#",
+    ".NET 10",
+    "Windows フォーム",
+    "Anthropic C# SDK",
+    "LM Studio",
+    "xUnit"
+  ],
+  "chapters": [
+    {
+      "title": "要件と構成を決める",
+      "steps": [
+        {
+          "title": "問い合わせ 1 回の処理の流れを決める",
+          "aim": "どのモデルに・どの値で・何を送ってよいか・いくらまで使うかを規則として持ち、毎回同じ 7 段で処理すると決める。",
+          "screen": {
+            "type": "doc",
+            "title": "要件メモ.md - メモ帳"
+          },
+          "ops": [
+            {
+              "text": "つなぐ先を 3 つに決める",
+              "boxes": [
+                {
+                  "title": "lmstudio",
+                  "text": "ローカル LLM・費用 0",
+                  "tone": "green"
+                },
+                {
+                  "title": "anthropic",
+                  "text": "Claude（公式 SDK）",
+                  "tone": "blue"
+                },
+                {
+                  "title": "sim",
+                  "text": "通信しない検証用",
+                  "tone": "gray"
+                }
+              ]
+            },
+            {
+              "text": "処理の 7 段を順に書く",
+              "heading": "■ 処理の流れ",
+              "lines": [
+                "① 入力検査  ② 経路決定",
+                "③ パラメーター調整  ④ 予算・回数",
+                "⑤ 呼び出し  ⑥ 出力検査",
+                "⑦ 監査ログ"
+              ]
+            },
+            {
+              "text": "何をしたかを必ず画面とログに残すと決める",
+              "lines": [
+                "黙って値を変えない",
+                "入力は伏字後の文だけをログに残す"
+              ],
+              "mark": "隠さず見せる",
+              "stamp": "方針決定"
+            }
+          ],
+          "ok": [
+            "接続先 3 つと 7 段の流れがメモにある"
+          ],
+          "pit": [
+            "モデルが受け付けない値を黙って外すと、利用者が結果の違いに気づけない"
+          ],
+          "ref": [
+            "llm-control-center\\README.md（冒頭の ①〜⑦）"
+          ]
+        },
+        {
+          "title": "ソリューションを作る",
+          "aim": "制御の本体を画面に依存しない Core に置き、App（WinForms）と Tests から使えるようにする。",
+          "screen": {
+            "type": "terminal",
+            "title": "ターミナル - PowerShell（llm-control-center）"
+          },
+          "ops": [
+            {
+              "text": "ソリューション（.slnx）を作る",
+              "lines": [
+                "> dotnet new sln -n LlmControlCenter --format slnx"
+              ]
+            },
+            {
+              "text": "Core・App・Tests を作る",
+              "lines": [
+                "> dotnet new classlib -n LlmControl.Core",
+                "> dotnet new winforms -n LlmControl.App",
+                "> dotnet new xunit -n LlmControl.Tests"
+              ]
+            },
+            {
+              "text": "Core に Anthropic の公式 SDK を入れる",
+              "lines": [
+                "> dotnet add package Anthropic --version 12.55.0"
+              ],
+              "mark": "Core だけが SDK を持つ"
+            },
+            {
+              "text": "できたフォルダーの形を確かめる",
+              "screen": {
+                "type": "explorer",
+                "title": "C:\\Users\\…\\Desktop\\Calude\\llm-control-center"
+              },
+              "lines": [
+                "LlmControlCenter.slnx",
+                "src/",
+                "  LlmControl.Core/",
+                "  LlmControl.App/",
+                "tests/",
+                "  LlmControl.Tests/"
+              ],
+              "stamp": "3 プロジェクト"
+            }
+          ],
+          "ok": [
+            "Core は net10.0、App は net10.0-windows になっている"
+          ],
+          "pit": [
+            "Core に画面の処理を入れると、テストから直接動かせなくなる"
+          ],
+          "ref": [
+            "llm-control-center\\LlmControlCenter.slnx",
+            "llm-control-center\\src\\LlmControl.Core\\LlmControl.Core.csproj"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "制御の本体を作る（Core）",
+      "steps": [
+        {
+          "title": "モデルごとの制約と料金をまとめる",
+          "aim": "サンプリング指定の可否・effort の段階・出力上限・料金をモデルごとに 1 か所へ書き、あとの段がそれを参照する。",
+          "screen": {
+            "type": "editor",
+            "title": "src\\LlmControl.Core\\ModelCatalog.cs"
+          },
+          "ops": [
+            {
+              "text": "モデルの制約を 1 つのレコードにする",
+              "style": "code",
+              "lines": [
+                "public sealed record ModelCapability(",
+                "  string Pattern, string Label,",
+                "  bool SupportsSampling,",
+                "  bool SupportsEffort,",
+                "  string? DefaultEffort,",
+                "  int MaxOutputTokens,",
+                "  decimal InputPerMTok,",
+                "  decimal OutputPerMTok, …);"
+              ]
+            },
+            {
+              "text": "モデルごとの値を表にする",
+              "screen": {
+                "type": "doc",
+                "title": "ModelCatalog の主な値"
+              },
+              "columns": [
+                "モデル",
+                "temperature",
+                "effort 既定",
+                "料金 入/出"
+              ],
+              "rows": [
+                [
+                  "Claude Opus 5.5",
+                  "!400",
+                  "medium",
+                  "$4 / $20"
+                ],
+                [
+                  "Claude Haiku 5.5",
+                  "!400",
+                  "medium",
+                  "$0.10 / $0.50"
+                ],
+                [
+                  "Claude Sonnet 4.6",
+                  "+可",
+                  "high",
+                  "$3 / $15"
+                ],
+                [
+                  "ローカル",
+                  "+可",
+                  "なし",
+                  "+0"
+                ]
+              ]
+            },
+            {
+              "text": "長いパターンを先に照らし合わせる",
+              "screen": {
+                "type": "editor",
+                "title": "src\\LlmControl.Core\\ModelCatalog.cs"
+              },
+              "style": "code",
+              "lines": [
+                "// claude-opus-5-5 が claude-opus-5 に",
+                "// 食われないように長い順に見る",
+                ".OrderByDescending(c => c.Pattern.Length)"
+              ],
+              "mark": "前方一致の落とし穴"
+            },
+            {
+              "text": "送る前のトークン数を概算する",
+              "lines": [
+                "日本語は 1 文字 ≒ 1.1 トークン",
+                "英数字は 4 文字 ≒ 1 トークン"
+              ],
+              "style": "bullets",
+              "stamp": "11 種類"
+            }
+          ],
+          "ok": [
+            "どのモデル名でも、制約が 1 つに決まる"
+          ],
+          "pit": [
+            "値は 2026-10 時点の公開仕様。改定されたらここだけを直す"
+          ],
+          "ref": [
+            "llm-control-center\\src\\LlmControl.Core\\ModelCatalog.cs"
+          ]
+        },
+        {
+          "title": "送る値をモデルに合わせて直す",
+          "aim": "送ると 400 になる項目を事前に外し、範囲外の値は収め、何を直したかを理由つきで返す。",
+          "screen": {
+            "type": "editor",
+            "title": "src\\LlmControl.Core\\ParameterPlanner.cs"
+          },
+          "ops": [
+            {
+              "text": "直し方を 4 種類に分ける",
+              "boxes": [
+                {
+                  "title": "Dropped",
+                  "text": "外した",
+                  "tone": "red"
+                },
+                {
+                  "title": "Clamped",
+                  "text": "範囲に収めた",
+                  "tone": "orange"
+                },
+                {
+                  "title": "Defaulted",
+                  "text": "既定値で動く",
+                  "tone": "blue"
+                },
+                {
+                  "title": "Warning",
+                  "text": "注意",
+                  "tone": "gray"
+                }
+              ]
+            },
+            {
+              "text": "受け付けないモデルには temperature を送らない",
+              "style": "code",
+              "lines": [
+                "if (!cap.SupportsSampling)",
+                "{",
+                "  adj.Add(new(AdjustKind.Dropped,",
+                "    \"temperature\", \"送ると 400\"));",
+                "  r.Temperature = null;",
+                "}"
+              ]
+            },
+            {
+              "text": "出力上限をモデルの上限とコンテキストに収める",
+              "style": "code",
+              "lines": [
+                "if (r.MaxTokens > cap.MaxOutputTokens)",
+                "  r.MaxTokens = cap.MaxOutputTokens;",
+                "if (estimated + r.MaxTokens > context)",
+                "  r.MaxTokens = Math.Min(r.MaxTokens, room);"
+              ]
+            },
+            {
+              "text": "OpenAI 互換の stop は 4 個までに絞る",
+              "lines": [
+                "Anthropic 以外は先頭 4 個だけ送る"
+              ],
+              "style": "bullets",
+              "stamp": "黙って変えない"
+            }
+          ],
+          "ok": [
+            "Opus 5.5 に temperature を付けると「外した」と理由が出る"
+          ],
+          "pit": [
+            "読み込み済みのローカルモデルはコンテキスト長が既定と違う。実際の長さで計算する"
+          ],
+          "ref": [
+            "llm-control-center\\src\\LlmControl.Core\\ParameterPlanner.cs",
+            "llm-control-center\\tests\\LlmControl.Tests\\PlannerTests.cs"
+          ]
+        },
+        {
+          "title": "入力と出力を検査する",
+          "aim": "禁止語は送らず、個人情報は伏字にし、機密語を含む問いはローカルに限る。応答の個人情報も伏せる。",
+          "screen": {
+            "type": "editor",
+            "title": "src\\LlmControl.Core\\Guardrails.cs"
+          },
+          "ops": [
+            {
+              "text": "伏字にするものを決める",
+              "checks": [
+                "メールアドレス",
+                "電話番号",
+                "カード番号（Luhn で確かめる）",
+                "マイナンバー（チェックデジット）",
+                "API キー（sk-ant- など）"
+              ]
+            },
+            {
+              "text": "カード番号らしい数字の並びを正規表現で拾う",
+              "style": "code",
+              "lines": [
+                "[GeneratedRegex(@\"(?<!\\d[ -]?)\\d",
+                "  (?:[ -]?\\d){12,18}(?![ -]?\\d)\")]",
+                "private static partial Regex CardRx();"
+              ]
+            },
+            {
+              "text": "Luhn に合うものだけ伏字にして誤検知を減らす",
+              "lines": [
+                "4111 1111 1111 1111 → [カード番号]"
+              ],
+              "style": "plain",
+              "mark": "ただの数字は伏せない"
+            },
+            {
+              "text": "語の種類ごとに扱いを変える",
+              "columns": [
+                "語",
+                "既定の例",
+                "扱い"
+              ],
+              "rows": [
+                [
+                  "禁止語",
+                  "社外秘パスワード",
+                  "!送らない"
+                ],
+                [
+                  "ローカル限定語",
+                  "機密・社外秘・個人情報",
+                  "?ローカルだけ"
+                ],
+                [
+                  "監視語",
+                  "（空）",
+                  "応答に出たら警告"
+                ]
+              ],
+              "stamp": "検査"
+            }
+          ],
+          "ok": [
+            "カード番号を含む問いが伏字で送られる",
+            "禁止語で送信が止まる"
+          ],
+          "pit": [
+            "13〜19 桁の数字を全部伏せると、注文番号なども消えてしまう"
+          ],
+          "ref": [
+            "llm-control-center\\src\\LlmControl.Core\\Guardrails.cs",
+            "llm-control-center\\tests\\LlmControl.Tests\\GuardrailTests.cs"
+          ]
+        },
+        {
+          "title": "経路・予算・再試行をつなぐ",
+          "aim": "規則で使うプロファイルを決め、最悪の費用で予算を確かめ、一時エラーは待って再試行し、だめなら予備経路へ回す。",
+          "screen": {
+            "type": "editor",
+            "title": "src\\LlmControl.Core\\Settings.cs"
+          },
+          "ops": [
+            {
+              "text": "既定のルーティング規則を上から並べる",
+              "columns": [
+                "規則",
+                "行き先"
+              ],
+              "rows": [
+                [
+                  "設計・レビュー・アーキテクチャ",
+                  "Claude 熟考"
+                ],
+                [
+                  "2000 字より長い",
+                  "Claude 標準"
+                ],
+                [
+                  "200 字より短い",
+                  "ローカル標準"
+                ]
+              ]
+            },
+            {
+              "text": "失敗時の予備経路を決める",
+              "boxes": [
+                {
+                  "title": "ローカル標準",
+                  "tone": "green"
+                },
+                {
+                  "title": "Claude 軽量",
+                  "tone": "blue"
+                },
+                {
+                  "title": "シミュレーター",
+                  "tone": "gray"
+                }
+              ],
+              "flow": true
+            },
+            {
+              "text": "予算は「入力見積り + 出力上限いっぱい」で止める",
+              "screen": {
+                "type": "editor",
+                "title": "src\\LlmControl.Core\\Budget.cs"
+              },
+              "style": "code",
+              "lines": [
+                "public decimal DailyLimitUsd = 5m;",
+                "public decimal PerRequestLimitUsd = 0.5m;",
+                "public int RequestsPerMinute = 20;"
+              ]
+            },
+            {
+              "text": "429・5xx・時間切れは指数バックオフで再試行する",
+              "screen": {
+                "type": "editor",
+                "title": "src\\LlmControl.Core\\ControlPipeline.cs"
+              },
+              "style": "code",
+              "lines": [
+                "// MaxAttempts 3 / 500 ms × 2 の累乗",
+                "var wait = TimeSpan.FromMilliseconds(",
+                "  retry.InitialDelayMs *",
+                "  Math.Pow(retry.Multiplier, attempt - 1));"
+              ],
+              "stamp": "①〜⑦ 完成"
+            }
+          ],
+          "ok": [
+            "1 回の上限を超える要求が送られずに理由が出る",
+            "一時エラーのあと予備経路で応答が返る"
+          ],
+          "pit": [
+            "実際の費用で判定すると、出力が長いときに上限を超えてしまう"
+          ],
+          "ref": [
+            "llm-control-center\\src\\LlmControl.Core\\ControlPipeline.cs",
+            "llm-control-center\\src\\LlmControl.Core\\Budget.cs",
+            "llm-control-center\\src\\LlmControl.Core\\Routing.cs"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "接続先をつなぐ",
+      "steps": [
+        {
+          "title": "LM Studio を lms と API で動かす",
+          "aim": "lms CLI でサーバーの起動とモデルの読み込みを行い、OpenAI 互換 API の SSE で応答を流して受け取る。",
+          "screen": {
+            "type": "terminal",
+            "title": "ターミナル - lms"
+          },
+          "ops": [
+            {
+              "text": "lms の場所を探す",
+              "lines": [
+                "%USERPROFILE%\\.lmstudio\\bin\\lms.exe"
+              ],
+              "style": "plain"
+            },
+            {
+              "text": "サーバーの状態を見て起動する",
+              "lines": [
+                "> lms server status --json",
+                "> lms server start --port 1234"
+              ]
+            },
+            {
+              "text": "読み込みの指定を組み立てる",
+              "lines": [
+                "> lms load google/gemma-4-e4b -y",
+                "    --context-length 4096",
+                "    --identifier ctl-test"
+              ],
+              "mark": "長さ・GPU・TTL・識別子"
+            },
+            {
+              "text": "/v1/chat/completions を SSE で受け取る",
+              "screen": {
+                "type": "stage",
+                "title": "LM Studio との通信"
+              },
+              "boxes": [
+                {
+                  "title": "LmStudioControl",
+                  "text": "lms で起動・読み込み",
+                  "tone": "gray"
+                },
+                {
+                  "title": "/v1/chat/completions",
+                  "text": "stream: true",
+                  "tone": "blue"
+                },
+                {
+                  "title": "SSE を 1 行ずつ解析",
+                  "tone": "green"
+                }
+              ],
+              "flow": true,
+              "stamp": "ローカル接続"
+            }
+          ],
+          "ok": [
+            "読み込み済みモデルの一覧が取れる",
+            "応答が少しずつ画面に流れる"
+          ],
+          "pit": [
+            "lms の出力には色の制御文字が混じる。取り除いてから JSON を読む"
+          ],
+          "ref": [
+            "llm-control-center\\src\\LlmControl.Core\\LmStudio.cs",
+            "llm-control-center\\tests\\LlmControl.Tests\\ProviderTests.cs"
+          ]
+        },
+        {
+          "title": "Claude と検証用モデルをつなぐ",
+          "aim": "Claude は公式 SDK の beta Messages API で effort・思考の要約・拒否時の切替に対応させ、鍵なしでも試せる検証用モデルを用意する。",
+          "screen": {
+            "type": "editor",
+            "title": "src\\LlmControl.Core\\AnthropicProvider.cs"
+          },
+          "ops": [
+            {
+              "text": "effort と思考の要約を指定する",
+              "style": "code",
+              "lines": [
+                "if (r.Effort is { } e) p = p with {",
+                "  OutputConfig = new BetaOutputConfig",
+                "    { Effort = ToEffort(e) } };",
+                "if (r.ShowThinking) p = p with {",
+                "  Thinking = new BetaThinkingConfigAdaptive",
+                "    { Display = Display.Summarized } };"
+              ]
+            },
+            {
+              "text": "鍵は環境変数から読み、ファイルに保存しない",
+              "lines": [
+                "ANTHROPIC_API_KEY が無ければ「使えない」と表示"
+              ],
+              "style": "bullets",
+              "mark": "鍵を持たない"
+            },
+            {
+              "text": "429 を一時エラーとして再試行に回す",
+              "style": "code",
+              "lines": [
+                "catch (AnthropicRateLimitException ex)",
+                "  { throw new TransientProviderException(",
+                "    $\"Claude 429 (混雑)\", ex); }"
+              ]
+            },
+            {
+              "text": "通信しない検証用モデルを 4 つ用意する",
+              "screen": {
+                "type": "stage",
+                "title": "SimulatedProvider"
+              },
+              "boxes": [
+                {
+                  "title": "sim-echo",
+                  "text": "そのまま返す",
+                  "tone": "gray"
+                },
+                {
+                  "title": "sim-flaky",
+                  "text": "一時エラー",
+                  "tone": "orange"
+                },
+                {
+                  "title": "sim-slow",
+                  "text": "遅い・中止",
+                  "tone": "blue"
+                },
+                {
+                  "title": "sim-pii",
+                  "text": "個人情報を返す",
+                  "tone": "red"
+                }
+              ],
+              "stamp": "3 つの接続先"
+            }
+          ],
+          "ok": [
+            "送る本文とヘッダーを偽の HTTP で確かめられる",
+            "sim-flaky で再試行が見える"
+          ],
+          "pit": [
+            "この PC に API キーが無く、Claude への実通信は確かめていない"
+          ],
+          "ref": [
+            "llm-control-center\\src\\LlmControl.Core\\AnthropicProvider.cs",
+            "llm-control-center\\src\\LlmControl.Core\\SimulatedProvider.cs"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "7 つのタブを並べる",
+          "aim": "状況・ローカルモデル・チャット・プロファイル・ルール・比較・監査ログをタブで切り替え、開いたときに中身を読み直す。",
+          "screen": {
+            "type": "viewer",
+            "title": "LLM コントロールセンター"
+          },
+          "ops": [
+            {
+              "text": "7 つのタブを並べる",
+              "boxes": [
+                {
+                  "title": "状況",
+                  "tone": "gray"
+                },
+                {
+                  "title": "ローカルモデル",
+                  "tone": "green"
+                },
+                {
+                  "title": "チャット",
+                  "tone": "blue"
+                },
+                {
+                  "title": "プロファイル",
+                  "tone": "blue"
+                },
+                {
+                  "title": "ルール・制限",
+                  "tone": "orange"
+                },
+                {
+                  "title": "比較・計測",
+                  "tone": "purple"
+                },
+                {
+                  "title": "監査ログ",
+                  "tone": "gray"
+                }
+              ]
+            },
+            {
+              "text": "チャットの右側に「この 1 回で何をしたか」を出す",
+              "lines": [
+                "入力検査: カード番号を 1 件伏せて送る",
+                "経路: ローカル標準を使う",
+                "パラメーター: effort — 既定値で動く"
+              ],
+              "style": "bullets"
+            },
+            {
+              "text": "ローカルモデルのタブで読み込みの値を入れる",
+              "fields": [
+                {
+                  "label": "コンテキスト長",
+                  "value": "4096"
+                },
+                {
+                  "label": "GPU オフロード",
+                  "value": "自動"
+                },
+                {
+                  "label": "識別子",
+                  "value": "ctl-test"
+                }
+              ],
+              "button": "この設定で読み込む"
+            },
+            {
+              "text": "設定と監査ログの置き場所を決める",
+              "lines": [
+                "%LOCALAPPDATA%\\LlmControlCenter\\settings.json",
+                "%LOCALAPPDATA%\\LlmControlCenter\\audit.jsonl"
+              ],
+              "style": "plain",
+              "stamp": "7 タブ"
+            }
+          ],
+          "ok": [
+            "タブを切り替えると状況・一覧・ログが新しくなる"
+          ],
+          "pit": [
+            "LLMCONTROL_DATA で置き場所を変えられる。試験では普段の設定を使わない"
+          ],
+          "ref": [
+            "llm-control-center\\src\\LlmControl.App\\MainForm.cs",
+            "llm-control-center\\src\\LlmControl.App\\LocalModelsPage.cs",
+            "llm-control-center\\src\\LlmControl.App\\ChatPage.cs"
+          ]
+        },
+        {
+          "title": "送る前に結果を確かめられるようにする",
+          "aim": "プロファイルを直すとどう送られるかをその場で見せ、規則はモデルに送らずに判定だけを試せるようにする。",
+          "screen": {
+            "type": "viewer",
+            "title": "LLM コントロールセンター - プロファイル"
+          },
+          "ops": [
+            {
+              "text": "Claude に temperature を付けたプロファイルを作る",
+              "fields": [
+                {
+                  "label": "名前",
+                  "value": "Claude に temperature 指定"
+                },
+                {
+                  "label": "モデル",
+                  "value": "claude-opus-5-5"
+                },
+                {
+                  "label": "temperature / top_p",
+                  "value": "0.2 / 0.9"
+                },
+                {
+                  "label": "max_tokens",
+                  "value": "200000"
+                }
+              ]
+            },
+            {
+              "text": "送ると実際にどう直されるかを表示する",
+              "columns": [
+                "項目",
+                "直し方"
+              ],
+              "rows": [
+                [
+                  "temperature・top_p",
+                  "!外す（送ると 400）"
+                ],
+                [
+                  "seed",
+                  "!外す"
+                ],
+                [
+                  "max_tokens",
+                  "?128,000 に収める"
+                ],
+                [
+                  "effort",
+                  "既定値 medium で動く"
+                ]
+              ]
+            },
+            {
+              "text": "ルール・制限のタブで判定だけを試す",
+              "screen": {
+                "type": "viewer",
+                "title": "LLM コントロールセンター - ルール・制限"
+              },
+              "fields": [
+                {
+                  "label": "試す文",
+                  "value": "社外秘の設計書をレビューして。"
+                }
+              ],
+              "button": "判定する (未保存の設定で)",
+              "click": "クリック"
+            },
+            {
+              "text": "どう伏せ、どこへ送るかを確かめる",
+              "lines": [
+                "伏字: メール → [メール]、電話 → [電話番号]",
+                "「社外秘」を含むためローカルモデルに限定",
+                "→ ローカル標準 (google/gemma-4-e4b)"
+              ],
+              "style": "bullets",
+              "stamp": "送らずに確認"
+            }
+          ],
+          "ok": [
+            "判定だけを試しても監査ログの費用が増えない"
+          ],
+          "pit": [
+            "規則は上から評価する。広い規則を上に置くと下の規則に届かない"
+          ],
+          "ref": [
+            "llm-control-center\\src\\LlmControl.App\\ProfilesPage.cs",
+            "llm-control-center\\src\\LlmControl.App\\PolicyPage.cs"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "テストを流す",
+          "aim": "パラメーター調整・個人情報の判定・経路・予算・SSE の解析・パイプラインを、偽の接続先で 69 件確かめる。",
+          "screen": {
+            "type": "terminal",
+            "title": "ターミナル - PowerShell"
+          },
+          "ops": [
+            {
+              "text": "テストのファイルを分ける",
+              "files": [
+                "PlannerTests.cs",
+                "GuardrailTests.cs",
+                "ProviderTests.cs",
+                "PipelineTests.cs",
+                "Fakes.cs"
+              ]
+            },
+            {
+              "text": "LM Studio の解析は実機の出力をそのまま使う",
+              "lines": [
+                "lms ls --json の出力・SSE の応答を貼る"
+              ],
+              "style": "bullets",
+              "mark": "実機の出力"
+            },
+            {
+              "text": "テストを流す",
+              "lines": [
+                "> dotnet test tests/LlmControl.Tests"
+              ],
+              "progress": "テスト"
+            },
+            {
+              "text": "監査ログに原文が残らないことも確かめる",
+              "lines": [
+                "+合格 69 / 失敗 0"
+              ],
+              "style": "terminal",
+              "stamp": "テスト合格"
+            }
+          ],
+          "ok": [
+            "失敗が 0 件"
+          ],
+          "pit": [
+            "待ち時間を本当に待つとテストが遅い。Delay を差し替えて待たずに確かめる"
+          ],
+          "ref": [
+            "llm-control-center\\tests\\LlmControl.Tests\\PipelineTests.cs",
+            "llm-control-center\\tests\\LlmControl.Tests\\Fakes.cs"
+          ]
+        },
+        {
+          "title": "画面を自動で操作して撮る",
+          "aim": "一時フォルダに設定とログを作って各画面を実際に操作し、PNG と確認項目の OK/NG を書き出す。",
+          "screen": {
+            "type": "terminal",
+            "title": "ターミナル - PowerShell"
+          },
+          "ops": [
+            {
+              "text": "--shots で自動撮影を始める（--live で実モデルも呼ぶ）",
+              "lines": [
+                "> dotnet run --project src/LlmControl.App --",
+                "    --shots docs/screenshots --live"
+              ],
+              "progress": "撮影"
+            },
+            {
+              "text": "画面ごとに PNG を書き出す",
+              "screen": {
+                "type": "explorer",
+                "title": "llm-control-center\\docs\\screenshots"
+              },
+              "files": [
+                "01_status.png",
+                "02_local_models.png",
+                "03_profiles_plan.png",
+                "04_policy_dryrun.png",
+                "05_chat_sim.png",
+                "06_chat_live_local.png",
+                "07_benchmark.png",
+                "08_audit.png",
+                "09_status_after.png",
+                "report.txt"
+              ]
+            },
+            {
+              "text": "report.txt で確認項目がすべて OK かを見る",
+              "screen": {
+                "type": "doc",
+                "title": "report.txt"
+              },
+              "style": "plain",
+              "lines": [
+                "+OK  カード番号を伏せて送った",
+                "+OK  禁止語で送信を止めた",
+                "+OK  機密語でローカルに限定し実モデルが応答",
+                "+OK  監査ログに個人情報の原文が残っていない"
+              ],
+              "stamp": "10 項目 OK"
+            }
+          ],
+          "ok": [
+            "report.txt に NG が無い",
+            "普段の settings.json と audit.jsonl が変わっていない"
+          ],
+          "pit": [
+            "比較・計測の「Claude 軽量」は鍵が無いと失敗と出る（想定どおり）"
+          ],
+          "ref": [
+            "llm-control-center\\src\\LlmControl.App\\Screenshots.cs",
+            "llm-control-center\\docs\\screenshots\\report.txt"
+          ]
+        },
+        {
+          "title": "アイコンを付けて発行する",
+          "aim": "アプリのアイコンを EXE に埋め込み、publish に発行して、発行先は Git の管理から外す。",
+          "screen": {
+            "type": "editor",
+            "title": "src\\LlmControl.App\\LlmControl.App.csproj"
+          },
+          "ops": [
+            {
+              "text": "アイコンと題名を csproj に書く",
+              "style": "code",
+              "lines": [
+                "<ApplicationIcon>app.ico</ApplicationIcon>",
+                "<AssemblyTitle>LLM コントロールセンター",
+                "</AssemblyTitle>"
+              ]
+            },
+            {
+              "text": "publish に発行する",
+              "screen": {
+                "type": "terminal",
+                "title": "ターミナル - PowerShell"
+              },
+              "lines": [
+                "> dotnet publish src/LlmControl.App -o publish"
+              ],
+              "progress": "発行"
+            },
+            {
+              "text": "publish/ を .gitignore に足す",
+              "lines": [
+                "publish/"
+              ],
+              "style": "code",
+              "mark": "発行物は記録しない"
+            },
+            {
+              "text": "できた EXE を確かめる",
+              "screen": {
+                "type": "explorer",
+                "title": "llm-control-center\\publish"
+              },
+              "files": [
+                "LlmControl.App.exe",
+                "LlmControl.App.dll",
+                "LlmControl.Core.dll",
+                "Anthropic.dll"
+              ],
+              "click": "ダブルクリック",
+              "stamp": "起動"
+            }
+          ],
+          "ok": [
+            "LlmControl.App.exe にアイコンが付き、起動できる"
+          ],
+          "pit": [
+            "Claude を使うときは ANTHROPIC_API_KEY を設定してから起動する"
+          ],
+          "ref": [
+            "llm-control-center\\src\\LlmControl.App\\LlmControl.App.csproj",
+            "llm-control-center\\src\\LlmControl.App\\app.ico"
+          ]
+        }
+      ]
+    }
+  ]
+}

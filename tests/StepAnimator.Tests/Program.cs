@@ -1,11 +1,16 @@
 using StepAnimator.App.Rendering;
 using StepAnimator.Core;
 using StepAnimator.Core.Content;
+using StepAnimator.Core.Content.Scripts;
 using StepAnimator.Core.Model;
 
 // 外部パッケージを使わない小さなテストランナー。
 //   dotnet run --project tests\StepAnimator.Tests              … 全部
 //   dotnet run --project tests\StepAnimator.Tests -- --filter 名前 … 名前に含むものだけ
+//   dotnet run --project tests\StepAnimator.Tests -- --check 台本.json … 台本 (JSON) だけを確かめる
+GdiTextMetrics.Install();
+if (args.Length >= 1 && args[0] == "--check") return CheckScripts(args.Skip(1).ToArray());
+
 var filter = args.Length >= 2 && args[0] == "--filter" ? args[1] : null;
 var tests = new List<(string Name, Action Body)>();
 
@@ -23,66 +28,97 @@ Test("手順の流れは 2 本（開発手順・調査結果の構築手順）",
     Check(Tracks.All[0].Id == "dev" && Tracks.All[1].Id == "research", "並び順");
 });
 
+// 手順の流れ 1 本の整合を確かめ、見つかった問題を返す
+static IEnumerable<string> TrackProblems(Track track)
+{
+    for (var i = 0; i < track.Steps.Count; i++)
+        if (track.Steps[i].Number != i + 1) yield return $"{i + 1} 番目の手順の番号が {track.Steps[i].Number}";
+
+    var next = 1;
+    for (var i = 0; i < track.Chapters.Count; i++)
+    {
+        var ch = track.Chapters[i];
+        if (ch.Number != i + 1) yield return $"章番号 {ch.Number}";
+        if (ch.Steps.Count == 0)
+        {
+            yield return $"第 {ch.Number} 章に手順が無い";
+            continue;
+        }
+        if (ch.FirstStep != next) yield return $"第 {ch.Number} 章の最初の手順 {ch.FirstStep}（期待 {next}）";
+        next = ch.LastStep + 1;
+        if (!ch.Steps.All(s => s.Chapter == ch)) yield return $"第 {ch.Number} 章の手順の所属";
+    }
+
+    foreach (var s in track.Steps)
+    {
+        if (s.Aim.Length <= 10) yield return $"手順 {s.Number} のねらいが短い";
+        if (s.Beats.Count < 2) yield return $"手順 {s.Number} の操作が {s.Beats.Count} 個";
+        if (s.Checks.Count < 1) yield return $"手順 {s.Number} に確認が無い";
+        if (s.References.Count < 1) yield return $"手順 {s.Number} に参考が無い";
+        for (var b = 0; b < s.Beats.Count; b++)
+            if (!s.Elements.Any(e => e.Beat == b)) yield return $"手順 {s.Number} の操作 {b + 1}「{s.Beats[b].Text}」に動きが無い";
+        foreach (var e in s.Elements.Where(e => e.Until is not null))
+            if (e.Until <= e.Beat) yield return $"手順 {s.Number} で、現れる前に消える部品がある";
+        var tl = s.Timeline;
+        for (var b = 1; b < tl.Count; b++)
+            if (tl.BeatStart(b) <= tl.BeatStart(b - 1)) yield return $"手順 {s.Number} の時間割";
+        foreach (var e in s.Elements)
+            if (e.Start < tl.BeatStart(e.Beat) || e.Start + e.Duration > tl.BeatEnd(e.Beat) + 1e-6)
+                yield return $"手順 {s.Number} の部品が自分の操作の外で動く";
+        if (tl.Total >= 120) yield return $"手順 {s.Number} が {tl.Total:0} 秒もある";
+    }
+}
+
 foreach (var track in Tracks.All)
 {
-    Test($"[{track.Title}] 手順番号が 1 から欠けずに続く", () =>
+    Test($"[{track.Title}] 手順番号・章の範囲・ねらい・操作・確認・参考・動き・時間割がそろっている", () =>
     {
-        for (var i = 0; i < track.Steps.Count; i++)
-            Check(track.Steps[i].Number == i + 1, $"{i + 1} 番目の手順の番号が {track.Steps[i].Number}");
-    });
-
-    Test($"[{track.Title}] 章番号が 1 から続き、章の範囲が手順と一致する", () =>
-    {
-        var next = 1;
-        for (var i = 0; i < track.Chapters.Count; i++)
-        {
-            var ch = track.Chapters[i];
-            Check(ch.Number == i + 1, $"章番号 {ch.Number}");
-            Check(ch.Steps.Count > 0, $"第 {ch.Number} 章に手順が無い");
-            Check(ch.FirstStep == next, $"第 {ch.Number} 章の最初の手順 {ch.FirstStep}（期待 {next}）");
-            next = ch.LastStep + 1;
-            Check(ch.Steps.All(s => s.Chapter == ch), $"第 {ch.Number} 章の手順の所属");
-        }
-    });
-
-    Test($"[{track.Title}] どの手順にも、ねらい・2 つ以上の操作・確認・参考がある", () =>
-    {
-        foreach (var s in track.Steps)
-        {
-            Check(s.Aim.Length > 10, $"手順 {s.Number} のねらいが短い");
-            Check(s.Beats.Count >= 2, $"手順 {s.Number} の操作が {s.Beats.Count} 個");
-            Check(s.Checks.Count >= 1, $"手順 {s.Number} に確認が無い");
-            Check(s.References.Count >= 1, $"手順 {s.Number} に参考が無い");
-        }
-    });
-
-    Test($"[{track.Title}] どの操作にも動き（部品）が 1 つ以上ある", () =>
-    {
-        foreach (var s in track.Steps)
-            for (var b = 0; b < s.Beats.Count; b++)
-                Check(s.Elements.Any(e => e.Beat == b), $"手順 {s.Number} の操作 {b + 1}「{s.Beats[b].Text}」に動きが無い");
-    });
-
-    Test($"[{track.Title}] 消す指定は、現れたあとの操作になっている", () =>
-    {
-        foreach (var s in track.Steps)
-            foreach (var e in s.Elements.Where(e => e.Until is not null))
-                Check(e.Until > e.Beat, $"手順 {s.Number} で、現れる前に消える部品がある");
-    });
-
-    Test($"[{track.Title}] 時間割：操作の開始は単調に増え、部品は自分の操作の中で現れる", () =>
-    {
-        foreach (var s in track.Steps)
-        {
-            var tl = s.Timeline;
-            for (var b = 1; b < tl.Count; b++) Check(tl.BeatStart(b) > tl.BeatStart(b - 1), $"手順 {s.Number} の時間割");
-            foreach (var e in s.Elements)
-                Check(e.Start >= tl.BeatStart(e.Beat) && e.Start + e.Duration <= tl.BeatEnd(e.Beat) + 1e-6,
-                    $"手順 {s.Number} の部品が自分の操作の外で動く");
-            Check(tl.Total < 120, $"手順 {s.Number} が {tl.Total:0} 秒もある");
-        }
+        var problems = TrackProblems(track).ToList();
+        Check(problems.Count == 0, string.Join("\n      ", problems));
     });
 }
+
+// ---- ③ フォルダー別 ---------------------------------------------------------------
+
+Test("③ フォルダー別：Desktop\\Calude の直下のフォルダーを（node_modules を除き）すべて収録している", () =>
+{
+    var root = CaludeFolder();
+    if (root is null)
+    {
+        Console.WriteLine("      （Desktop\\Calude の中で動かしていないので、フォルダーの突き合わせは省略）");
+        return;
+    }
+    var folders = Directory.GetDirectories(root).Select(d => Path.GetFileName(d)).Where(n => !n.StartsWith('.')).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    var ids = ProjectCatalog.All.Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    var missing = folders.Where(f => !ids.Contains(f) && !ProjectCatalog.Excluded.ContainsKey(f)).OrderBy(f => f).ToList();
+    var extra = ids.Where(i => !folders.Contains(i)).ToList();
+    Check(missing.Count == 0, $"台本の無いフォルダー {missing.Count} 件: " + string.Join(", ", missing));
+    Check(extra.Count == 0, "フォルダーの無い台本: " + string.Join(", ", extra));
+});
+
+Test("③ フォルダー別：台本の id は重ならず、分類・種類は決められたもの", () =>
+{
+    Check(ProjectCatalog.LoadErrors.Count == 0, "JSON として読めない台本: " + string.Join(", ", ProjectCatalog.LoadErrors));
+    var dup = ProjectCatalog.All.GroupBy(p => p.Id).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+    Check(dup.Count == 0, "id が重なる: " + string.Join(", ", dup));
+    foreach (var p in ProjectCatalog.All)
+    {
+        Check(ProjectCatalog.Categories.Contains(p.Category), $"{p.Id} の分類「{p.Category}」");
+        Check(p.Kind is "dev" or "research" or "mixed", $"{p.Id} の種類「{p.Kind}」");
+    }
+});
+
+Test("③ フォルダー別：どの台本も組み立てられ、問題が無い", () =>
+{
+    var problems = ProjectCatalog.All.SelectMany(p => p.Problems.Select(x => $"{p.Id}: {x}")).ToList();
+    Check(problems.Count == 0, $"{problems.Count} 件\n      " + string.Join("\n      ", problems.Take(40)));
+});
+
+Test("③ フォルダー別：手順番号・章の範囲・ねらい・操作・確認・参考・動き・時間割がそろっている", () =>
+{
+    var problems = ProjectCatalog.All.SelectMany(p => TrackProblems(p.Track).Select(x => $"{p.Id}: {x}")).ToList();
+    Check(problems.Count == 0, $"{problems.Count} 件\n      " + string.Join("\n      ", problems.Take(40)));
+});
 
 // ---- 描画 ---------------------------------------------------------------------
 
@@ -91,7 +127,7 @@ Test("全手順を 5 つの時刻で描いても例外が出ない", () =>
     using var renderer = new StageRenderer();
     using var bmp = new Bitmap(480, 270);
     using var g = Graphics.FromImage(bmp);
-    foreach (var track in Tracks.All)
+    foreach (var track in AllTracks())
         foreach (var s in track.Steps)
             foreach (var f in new[] { 0, 0.25, 0.5, 0.75, 1.0 })
                 renderer.Draw(g, new Rectangle(0, 0, 480, 270), s, s.Timeline.Total * f);
@@ -102,7 +138,7 @@ Test("軽量モードでも描ける", () =>
     using var renderer = new StageRenderer { Light = true };
     using var bmp = new Bitmap(320, 180);
     using var g = Graphics.FromImage(bmp);
-    foreach (var s in Tracks.All.SelectMany(t => t.Steps)) renderer.Draw(g, new Rectangle(0, 0, 320, 180), s, s.Timeline.Total / 2);
+    foreach (var s in AllTracks().SelectMany(t => t.Steps)) renderer.Draw(g, new Rectangle(0, 0, 320, 180), s, s.Timeline.Total / 2);
 });
 
 Test("文字が枠や場面からはみ出さない", () =>
@@ -111,10 +147,10 @@ Test("文字が枠や場面からはみ出さない", () =>
     using var bmp = new Bitmap(960, 540);
     using var g = Graphics.FromImage(bmp);
     var problems = new List<string>();
-    foreach (var track in Tracks.All)
+    foreach (var track in AllTracks())
         foreach (var s in track.Steps)
             problems.AddRange(renderer.Overflows(g, s).Select(p => $"{track.Id} 手順 {s.Number}: {p}"));
-    Check(problems.Count == 0, $"{problems.Count} 件\n      " + string.Join("\n      ", problems));
+    Check(problems.Count == 0, $"{problems.Count} 件\n      " + string.Join("\n      ", problems.Take(40)));
 });
 
 Test("再生中の 1 コマは 1280×720 でも 33 ミリ秒（毎秒 30 回の 1 回分）より十分短い", () =>
@@ -122,11 +158,11 @@ Test("再生中の 1 コマは 1280×720 でも 33 ミリ秒（毎秒 30 回の 
     using var renderer = new StageRenderer();
     using var bmp = new Bitmap(1280, 720);
     using var g = Graphics.FromImage(bmp);
-    var steps = Tracks.All.SelectMany(t => t.Steps).ToList();
+    var steps = AllTracks().SelectMany(t => t.Steps).ToList();
     var sw = System.Diagnostics.Stopwatch.StartNew();
     var frames = 0;
     // 再生と同じく、1/30 秒ずつ進めて描く (先頭・途中・最後の手順を含む 12 手順)
-    foreach (var s in steps.Where((_, i) => i % 8 == 0))
+    foreach (var s in steps.Where((_, i) => i % Math.Max(8, steps.Count / 12) == 0))
     {
         for (var t = 0.0; t <= s.Timeline.Total; t += 1.0 / 30, frames++)
             renderer.DrawCached(g, new Rectangle(0, 0, 1280, 720), s, t);
@@ -225,6 +261,74 @@ foreach (var (name, body) in tests.Where(t => filter is null || t.Name.Contains(
     }
 }
 var counts = string.Join("、", Tracks.All.Select(t => $"{t.Title} {t.Chapters.Count} 章 {t.Steps.Count} 手順 {t.Steps.Sum(s => s.Beats.Count)} 操作"));
+var projects = ProjectCatalog.All;
 Console.WriteLine($"\n{counts}");
+Console.WriteLine($"③ フォルダー別 {projects.Count} フォルダー {projects.Sum(p => p.Track.Chapters.Count)} 章 {projects.Sum(p => p.Track.Steps.Count)} 手順 {projects.Sum(p => p.Track.Steps.Sum(s => s.Beats.Count))} 操作");
 Console.WriteLine($"合格 {passed} / 失敗 {failed}");
 return failed == 0 ? 0 : 1;
+
+static IEnumerable<Track> AllTracks() => Tracks.All.Concat(ProjectCatalog.All.Select(p => p.Track));
+
+// Desktop\Calude (このアプリのフォルダーの 1 つ上)。見つからなければ null
+static string? CaludeFolder()
+{
+    for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+    {
+        if (d.Name.Equals("procedure-animator", StringComparison.OrdinalIgnoreCase)) return d.Parent?.FullName;
+    }
+    return null;
+}
+
+// 台本 (JSON) を確かめる。問題 (直さないといけないこと) が無ければ 0 を返す
+static int CheckScripts(string[] paths)
+{
+    var files = paths.SelectMany(p => Directory.Exists(p) ? Directory.GetFiles(p, "*.json") : [p]).ToList();
+    if (files.Count == 0)
+    {
+        Console.WriteLine("確かめる台本を指定してください: --check <ファイル.json または フォルダー> ...");
+        return 2;
+    }
+    using var renderer = new StageRenderer();
+    using var bmp = new Bitmap(960, 540);
+    using var g = Graphics.FromImage(bmp);
+    var bad = 0;
+    foreach (var file in files)
+    {
+        Console.WriteLine($"■ {Path.GetFileName(file)}");
+        ProjectEntry entry;
+        try
+        {
+            entry = ProjectCatalog.LoadFile(file);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or IOException)
+        {
+            Console.WriteLine($"  ✗ JSON として読めません: {ex.Message}");
+            bad++;
+            continue;
+        }
+        var problems = new List<string>();
+        try
+        {
+            var track = entry.Track;
+            problems.AddRange(entry.Problems);
+            problems.AddRange(TrackProblems(track));
+            if (entry.Id != Path.GetFileNameWithoutExtension(file)) problems.Add($"id「{entry.Id}」がファイル名と違います");
+            foreach (var s in track.Steps)
+            {
+                problems.AddRange(renderer.Overflows(g, s).Select(p => $"手順 {s.Number}: {p}"));
+                foreach (var f in new[] { 0, 0.5, 1.0 }) renderer.Draw(g, new Rectangle(0, 0, 960, 540), s, s.Timeline.Total * f);
+            }
+            Console.WriteLine($"  {track.Chapters.Count} 章 / {track.Steps.Count} 手順 / {track.Steps.Sum(s => s.Beats.Count)} 操作 / 最長の手順 {track.Steps.Max(s => s.Timeline.Total):0} 秒");
+        }
+        catch (Exception ex)
+        {
+            problems.Add($"組み立てで例外: {ex.Message}");
+        }
+        foreach (var p in problems.Distinct()) Console.WriteLine($"  ✗ {p}");
+        foreach (var w in entry.Warnings) Console.WriteLine($"  △ {w}");
+        if (problems.Count > 0) bad++;
+        else Console.WriteLine("  ✓ 問題なし");
+    }
+    Console.WriteLine($"\n台本 {files.Count} 本のうち、問題のあるもの {bad} 本");
+    return bad == 0 ? 0 : 1;
+}

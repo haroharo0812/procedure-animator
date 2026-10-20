@@ -1,0 +1,194 @@
+{
+  "id": "zabbix-linux-wsl-guide",
+  "title": "Linux サーバー構築／Zabbix 構築・設定・運用 手順書一式",
+  "category": "構築手順書（サーバー・基盤・自動化）",
+  "kind": "mixed",
+  "summary": "業務編（全22章＋付録4編）と学習編（全14章＋付録3編）の 2 つの Word を Python で生成し、WSL の AlmaLinux-9 に Zabbix 7.0.30 を実際に構築して学習シナリオを通し、見つかった誤りを直した流れ",
+  "tech": ["Python", "python-docx", "Word", "WSL2", "Zabbix 7.0 LTS", "PostgreSQL"],
+  "chapters": [
+    {
+      "title": "範囲と前提を決める",
+      "steps": [
+        {
+          "title": "2 つの文書の役割を決める",
+          "aim": "業務環境向けの手順書と、WSL で手を動かして学ぶ学習編に分けて作ると決める。",
+          "screen": { "type": "doc", "title": "構成メモ.md - メモ帳" },
+          "ops": [
+            { "text": "文書番号と規模を決める", "columns": ["文書番号", "文書", "構成"], "rows": [["ZBX-OPS-2026-001", "業務編", "22 章＋付録 4"], ["ZBX-LAB-2026-001", "学習編", "14 章＋付録 3"]] },
+            { "text": "業務編の読み方を目的別に決める", "columns": ["目的", "読む章"], "rows": [["新規に構築する", "1→4→5〜12→13〜15"], ["運用を引き継ぐ", "2→11→20→22"], ["障害を調べる", "22→20.2 節"]] },
+            { "text": "学習編の記述に確かさの印を付けると決める", "lines": ["【実測】この端末で確かめた", "【文献】公式ドキュメントに記載", "【一般】一般的な知識"], "style": "bullets", "stamp": "構成決定" }
+          ],
+          "ok": ["2 文書の文書番号・章構成・読み方が決まっている"],
+          "pit": ["業務編のコマンドを本番でそのまま実行しない旨を注意書きに入れる"],
+          "ref": ["zabbix-linux-wsl-guide\\README.md", "zabbix-linux-wsl-guide\\build\\doc1.py"]
+        },
+        {
+          "title": "前提バージョンを確かめる",
+          "aim": "公式のライフサイクル表とリリースノートから、採用する版を根拠つきで決める。",
+          "screen": { "type": "browser", "title": "https://www.zabbix.com/life_cycle_and_release_policy" },
+          "ops": [
+            { "text": "各系列の最新を確かめる", "columns": ["系列", "最新", "採否"], "rows": [["7.0 LTS", "7.0.30（2026-08-25）", "+採用"], ["7.4", "7.4.14", "―"], ["8.0 LTS", "8.0.0beta2", "!GA 未確認"]] },
+            { "text": "OS と DB の対象を決める", "lines": ["OS: AlmaLinux 9（主）／Ubuntu 24.04 LTS（従）", "DB: PostgreSQL 16（7.0 は 13.0〜18.X に対応）"], "style": "bullets" },
+            { "text": "アイテムキーは公式テンプレートで実在を確かめる", "lines": ["templates/os/linux/template_os_linux.yaml", "!vm.memory.utilization は実在しない"], "style": "plain", "mark": "本文で注記", "stamp": "7.0 LTS" }
+          ],
+          "ok": ["8.0 を採らない理由が README と本文にある"],
+          "pit": ["ライフサイクル表の予定だけで GA と判断しない"],
+          "ref": ["zabbix-linux-wsl-guide\\README.md（前提バージョン）"]
+        },
+        {
+          "title": "この端末の WSL を実測する",
+          "aim": "学習編の第3章に載せる値を、この端末でコマンドを打って集める。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell" },
+          "ops": [
+            { "text": "WSL の版を確かめる", "lines": ["> wsl --version", "WSL バージョン: 2.4.11.0", "カーネル バージョン: 5.15.167.4-1"], "mark": "最新は 2.7.14" },
+            { "text": "入っているディストリビューションを確かめる", "lines": ["> wsl -l -v", "* OracleLinux_9_1  Running  2", "  AlmaLinux-9      Stopped  2", "  docker-desktop   Stopped  2"] },
+            { "text": "割り当てを表にする", "columns": ["項目", "実測値"], "rows": [["論理プロセッサ", "4"], ["物理メモリ", "15.8 GB"], ["WSL 割当メモリ", "7,834 MB"], ["ルート FS", "1,007 GB"]], "stamp": "実測" }
+          ],
+          "ok": ["値が .wslconfig の既定と矛盾しない"],
+          "pit": ["AlmaLinux-9 は root しかいない。第8章でユーザーを作る"],
+          "ref": ["zabbix-linux-wsl-guide\\build\\doc2_p1.py（第3章）"]
+        }
+      ]
+    },
+    {
+      "title": "生成の仕組みを作る",
+      "steps": [
+        {
+          "title": "共通ライブラリ docxlib.py を作る",
+          "aim": "表紙・目次・ヘッダー／フッター・表・コード枠・注記枠を、Word の規則どおりに出す部品を作る。",
+          "screen": { "type": "editor", "title": "build\\docxlib.py" },
+          "ops": [
+            { "text": "要素の順を守って差し込む関数を作る", "lines": ["def insert_ordered(parent, child, kind):", "def set_run_font(run, name=JP_GOTHIC, ...):", "def add_table(doc, headers, rows, widths, ...):", "def add_code(doc, text, ...):", "def add_note(doc, text, kind=\"note\", ...):"] },
+            { "text": "ヘッダー／フッターは罫線なしの表で組む", "note": { "title": "右タブが効かない", "text": "右寄せは 1 行の表で組む", "tone": "orange" }, "lines": ["def _hf_table(hf, cells, widths, ...):"] },
+            { "text": "既定テンプレートの不足を補う", "lines": ["def fix_settings(doc):", "    # <w:zoom> に percent を補う", "    z.set(qn(\"w:percent\"), \"100\")"], "mark": "XSD 検査対策" },
+            { "text": "試しに 1 本出して開けるかを見る", "files": ["smoke.docx"], "stamp": "部品完成" }
+          ],
+          "ok": ["smoke.docx が Word で開ける"],
+          "pit": ["autofit=False の tblLook と自作の tblLook が重なるとスキーマ違反"],
+          "ref": ["zabbix-linux-wsl-guide\\build\\docxlib.py", "zabbix-linux-wsl-guide\\build\\smoke.docx"]
+        },
+        {
+          "title": "設定パラメータを原本から取り込む",
+          "aim": "既定値と範囲を手で写さず、配布元の conf を解析した JSON から表を作る。",
+          "screen": { "type": "explorer", "title": "zabbix-linux-wsl-guide\\build" },
+          "ops": [
+            { "text": "conf ごとの JSON を用意する", "columns": ["ファイル", "項目数"], "rows": [["zabbix_server_opts.json", "120"], ["zabbix_proxy_opts.json", "110"], ["zabbix_agentd_opts.json", "53"]] },
+            { "text": "1 項目は名前・説明・範囲・既定値を持つ", "screen": { "type": "editor", "title": "build\\zabbix_server_opts.json" }, "lines": ["{ \"name\": \"ListenPort\",", "  \"mandatory\": \"no\",", "  \"range\": \"1024-32767\",", "  \"default\": \"ListenPort=10051\" }"] },
+            { "text": "表の行は JSON から取り出して作る", "screen": { "type": "editor", "title": "build\\doc1_p2.py" }, "lines": ["SRV = _opts(\"zabbix_server_opts.json\")", "def _row(src, name, jp, note=\"\"):", "    o = src.get(name, {})", "    return [name, jp, dflt, o.get(\"range\")…]"], "stamp": "転記ミスなし" }
+          ],
+          "ok": ["第11章の表の既定値が conf の原本と一致する"],
+          "pit": ["default は「名前=値」の形。名前の部分を取り除いてから表に出す"],
+          "ref": ["zabbix-linux-wsl-guide\\build\\doc1_p2.py", "zabbix-linux-wsl-guide\\build\\zabbix_server_opts.json"]
+        }
+      ]
+    },
+    {
+      "title": "本文を書く",
+      "steps": [
+        {
+          "title": "業務編の本文を書く",
+          "aim": "Linux の設計・構築から Zabbix の監視設計・通知・運用・バージョンアップまでを 22 章で書く。",
+          "screen": { "type": "editor", "title": "build\\doc1.py" },
+          "ops": [
+            { "text": "表紙の項目を書く", "columns": ["項目", "値"], "rows": [["文書番号", "ZBX-OPS-2026-001"], ["対象製品", "Zabbix 7.0 LTS"], ["対象OS", "RHEL 9 系 / Ubuntu 24.04"], ["対象DB", "PostgreSQL 16 / MySQL 8.0"]] },
+            { "text": "本文を 3 つのファイルに分ける", "files": ["doc1_p1.py", "doc1_p2.py", "doc1_p3.py"] },
+            { "text": "章を順に並べる", "lines": ["第8章　データベースの構築", "第9章　Zabbix サーバー／フロントエンドの導入", "第14章　監視項目の設計", "第15章　障害通知の設計", "第21章　バージョンアップ", "付録B　構築チェックシート"], "style": "plain", "stamp": "22 章＋付録 4" }
+          ],
+          "ok": ["A4 約 104 ページで、付録 D に出典一覧がある"],
+          "pit": ["本文は第2セクションから。ページ番号は 1 から振り直す"],
+          "ref": ["zabbix-linux-wsl-guide\\build\\doc1.py", "zabbix-linux-wsl-guide\\build\\doc1_p3.py"]
+        },
+        {
+          "title": "学習編の本文を書く",
+          "aim": "WSL の導入から Zabbix の構築、14 本の学習シナリオ、やり直しの方法までを書く。",
+          "screen": { "type": "editor", "title": "build\\doc2_p2.py" },
+          "ops": [
+            { "text": "構築前にバックアップを取る手順を書く", "lines": ["PS> wsl --export AlmaLinux-9 D:\\wsl-backup\\alma9-before-zabbix.tar"], "style": "terminal" },
+            { "text": "Zabbix の導入と DB の初期化を書く", "lines": ["# rpm -Uvh https://repo.zabbix.com/zabbix/7.0/alma/9/…", "# zcat /usr/share/zabbix-sql-scripts/postgresql/\\", "  server.sql.gz | sudo -u zabbix psql zabbix"], "style": "terminal" },
+            { "text": "学習シナリオを並べる", "columns": ["#", "シナリオ"], "rows": [["1", "収集されている値を読む"], ["4", "トリガーで障害を起こす"], ["5", "通知を飛ばす"], ["8", "LLD を観察する"], ["9", "API を操作する"], ["12", "メンテナンス期間"]], "stamp": "14 章＋付録 3" }
+          ],
+          "ok": ["各シナリオに目的・手順・確認ポイント・つまずきがある"],
+          "pit": ["wsl --export は対象を止めてから実行する"],
+          "ref": ["zabbix-linux-wsl-guide\\build\\doc2.py", "zabbix-linux-wsl-guide\\build\\doc2_p2.py（第11章）"]
+        }
+      ]
+    },
+    {
+      "title": "WSL で実際に構築して直す",
+      "steps": [
+        {
+          "title": "第9章の手順で Zabbix を構築する",
+          "aim": "学習編どおりに AlmaLinux-9 へ Zabbix 7.0.30 を入れ、Windows のブラウザから開けるまで確かめる。",
+          "screen": { "type": "terminal", "title": "AlmaLinux-9 - root" },
+          "ops": [
+            { "text": "構築前のスナップショットを取る", "lines": ["> wsl --export AlmaLinux-9 `", "  %LOCALAPPDATA%\\WSLBackup\\AlmaLinux-9_`", "  before-zabbix_20260922-150737.tar"], "progress": "0.92 GB" },
+            { "text": "PostgreSQL 16 を入れて起動する", "lines": ["# dnf module enable -y postgresql:16", "# dnf install -y postgresql-server", "# systemctl enable --now postgresql"] },
+            { "text": "pg_hba.conf に zabbix 用の行を足す", "lines": ["# vi /var/lib/pgsql/data/pg_hba.conf"], "note": { "title": "抜けていた手順", "text": "ident のままでは DBHost=localhost で接続できない", "tone": "red" } },
+            { "text": "ブラウザで開いてログインする", "screen": { "type": "browser", "title": "http://localhost:8080/" }, "fields": [{ "label": "Username", "value": "Admin" }], "button": "Sign in", "stamp": "7.0.30 稼働" }
+          ],
+          "ok": ["nginx + php-fpm 8.0.30 で 8080 が応答し、ダッシュボードが出る"],
+          "pit": ["dnf update で AlmaLinux が 9.5 から 9.8 に上がる", "Admin の初期パスワードは初回ログイン後に必ず変える"],
+          "ref": ["zabbix-linux-wsl-guide\\README.md（WSL 上の学習環境）", "zabbix-linux-wsl-guide\\build\\doc2_p2.py"]
+        },
+        {
+          "title": "学習シナリオを実機で通す",
+          "aim": "シナリオ 1〜5・7〜11 を実際に行い、書いた手順と実機の食い違いを洗い出す。",
+          "screen": { "type": "viewer", "title": "Zabbix - データ収集 > アイテム" },
+          "ops": [
+            { "text": "シナリオ2 でアイテムを作る", "fields": [{ "label": "キー", "value": "vfs.file.size[/etc/passwd]" }], "button": "追加" },
+            { "text": "代表的なキーは既定テンプレートと重なると記録する", "lines": ["!An item with key ... already exists"], "style": "plain", "mark": "空きキーへ差し替え" },
+            { "text": "見つかった誤りを表にする", "columns": ["箇所", "実機での事実"], "rows": [["system.cpu.util", "従属アイテムで間隔なし"], ["アクション", "作成後の新規イベントのみ"], ["ファイルシステム LLD", "tmpfs は検出されない"], ["ログ監視 skip", "開始前の行を読み飛ばす"]] },
+            { "text": "結果を §11.15 にまとめる", "lines": ["実施: 1〜5・7〜11（実測）", "未実施: 6（Windows エージェント）・12〜14"], "style": "bullets", "stamp": "5 件修正" }
+          ],
+          "ok": ["修正した 5 件が学習編 §11.15 に載っている"],
+          "pit": ["未実施のシナリオは未実施と書く。実測と混ぜない"],
+          "ref": ["zabbix-linux-wsl-guide\\README.md（記載の確からしさ）", "zabbix-linux-wsl-guide\\build\\doc2_p2.py"]
+        },
+        {
+          "title": "コマンドの誤りを直す",
+          "aim": "構築中に動かなかったコマンドを、実際に動く書き方へ直す。",
+          "screen": { "type": "terminal", "title": "AlmaLinux-9 - root" },
+          "ops": [
+            { "text": "内部アイテムを zabbix_get で取ろうとして失敗する", "lines": ["# zabbix_get -s 127.0.0.1 -k 'zabbix[...]'", "!Invalid item key format"] },
+            { "text": "サーバー側の診断コマンドに直す", "lines": ["# zabbix_server -R diaginfo"], "mark": "シナリオ13 を修正" },
+            { "text": "タイムゾーンは編集でなく追記に直す", "lines": ["php_value[date.timezone] = Asia/Tokyo"], "style": "code", "note": { "title": "§9.8", "text": "既定の zabbix.conf に行が無い", "tone": "orange" }, "stamp": "修正済み" }
+          ],
+          "ok": ["学習編のコマンドが実機でそのまま通る"],
+          "pit": ["内部アイテムはサーバーが算出する。エージェントからは取れない"],
+          "ref": ["zabbix-linux-wsl-guide\\README.md", "zabbix-linux-wsl-guide\\build\\doc2_p2.py"]
+        }
+      ]
+    },
+    {
+      "title": "生成して仕上げる",
+      "steps": [
+        {
+          "title": "2 つの docx を生成する",
+          "aim": "業務編と学習編を書き出し、表紙・改訂履歴・目次・ページ番号を確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - build" },
+          "ops": [
+            { "text": "業務編を生成する", "lines": ["> python doc1.py", "saved: …\\Linuxサーバー構築とZabbix構築・設定・運用手順書.docx"] },
+            { "text": "学習編を生成する", "lines": ["> python doc2.py", "saved: …\\【学習用】WSL構築とWSL上のZabbix構築・設定・運用手順書.docx"] },
+            { "text": "Word で目次とページ数を確かめる", "screen": { "type": "viewer", "title": "Linuxサーバー構築とZabbix構築・設定・運用手順書.docx - Word" }, "boxes": [{ "title": "業務編", "text": "A4 約 104 ページ", "tone": "blue" }, { "title": "学習編", "text": "A4 約 69 ページ", "tone": "green" }], "stamp": "生成完了" }
+          ],
+          "ok": ["目次・ヘッダー・フッターのページ番号が出ている"],
+          "pit": ["Word COM が落ちたら WINWORD を止め、Resiliency キーを消して 20 秒待つ"],
+          "ref": ["zabbix-linux-wsl-guide\\build\\doc1.py", "zabbix-linux-wsl-guide\\build\\doc2.py"]
+        },
+        {
+          "title": "ショートカットと戻し方を用意する",
+          "aim": "学習環境をデスクトップから 1 回で開けるようにし、壊したときの戻し方を README に書く。",
+          "screen": { "type": "explorer", "title": "デスクトップ" },
+          "ops": [
+            { "text": "シェルとコンソールのショートカットを置く", "files": ["WSL学習環境 (AlmaLinux-9).lnk", "Zabbix 管理コンソール (WSL).lnk"] },
+            { "text": "コンソール側は起動から応答待ちまで行う", "boxes": [{ "title": "WSL 起動", "tone": "gray" }, { "title": "サービス起動", "tone": "blue" }, { "title": "8080 応答待ち", "tone": "orange" }, { "title": "ブラウザ起動", "tone": "green" }], "flow": true, "mark": "コールドスタート 15 秒" },
+            { "text": "スナップショットから戻す手順を書く", "screen": { "type": "doc", "title": "README.md" }, "lines": ["wsl --shutdown", "wsl --unregister AlmaLinux-9", "wsl --import AlmaLinux-9 <配置先> …\\AlmaLinux-9_before-zabbix_….tar"], "style": "code", "stamp": "完成" }
+          ],
+          "ok": ["ショートカットから 15 秒ほどでログイン画面が出る"],
+          "pit": ["学習用の DB パスワードは平文で conf に残る。学習環境の外へ持ち出さない"],
+          "ref": ["zabbix-linux-wsl-guide\\README.md（デスクトップショートカット・元に戻す場合）"]
+        }
+      ]
+    }
+  ]
+}

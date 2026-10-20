@@ -1,0 +1,227 @@
+{
+  "id": "c-language-lab",
+  "title": "C言語ラボ（c-language-lab）",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "mixed",
+  "summary": "ポインタ・メモリ配置・手動のメモリ管理・未定義動作・プリプロセッサなど C 言語ならではの仕組みを、C と Win32 API だけで作ったフォームで実際に動かして確かめる 20 レッスンのアプリと、MSVC の C23 対応を実測した学習ガイドを作った流れ",
+  "tech": ["C（/std:clatest）", "Win32 API", "MSVC", "CMake", "PowerShell"],
+  "chapters": [
+    {
+      "title": "調べて範囲を決める",
+      "steps": [
+        {
+          "title": "C ならではの特徴を 20 レッスンに分ける",
+          "aim": "ほかの言語にない C の仕組みを調べ、8 つの分類・20 本のレッスンに割り振る。",
+          "screen": { "type": "doc", "title": "README.md - メモ帳" },
+          "ops": [
+            { "text": "レッスンを分類ごとに並べる", "heading": "■ レッスン（20 本）", "columns": ["#", "分類", "例"], "rows": [["01–02", "ポインタ", "配列とポインタ演算"], ["03–04", "文字列", "'\\0' とオーバーフロー"], ["05–06", "構造体", "パディング・共用体"], ["07–09", "数値表現", "ビット・整数・IEEE 754"], ["10–12", "メモリ管理", "malloc・自作アロケータ"], ["13–16", "関数・前処理", "関数ポインタ・setjmp"], ["17–18", "C11/C23", "_Generic・スレッド"], ["19–20", "入出力", "ファイル・Win32"]] },
+            { "text": "1 レッスンで見せるものを決める", "boxes": [{ "title": "解説", "tone": "gray" }, { "title": "C のコード", "text": "実際に動く核心部分", "tone": "blue" }, { "title": "実行結果", "tone": "green" }, { "title": "メモリマップ", "text": "1 マス = 1 バイト", "tone": "purple" }] },
+            { "text": "外部ライブラリを使わないと決める", "note": { "title": "C と Win32 API だけ", "text": "フォームもこの PC で実際に動かして確かめる", "tone": "blue" }, "stamp": "20 レッスン" }
+          ],
+          "ok": ["20 本すべてに分類・題名・見せるものが決まっている"],
+          "pit": ["読むだけの説明にしない。入力を変えて再実行できる形にする"],
+          "ref": ["c-language-lab\\README.md", "c-language-lab\\docs\\C言語学習ガイド.html"]
+        },
+        {
+          "title": "この PC の MSVC で C23 を実測する",
+          "aim": "小さなプログラムを cl /std:clatest でコンパイルし、使える機能と使えない機能を 1 つずつ確かめる。",
+          "screen": { "type": "terminal", "title": "Developer PowerShell for VS" },
+          "ops": [
+            { "text": "環境を確かめる", "lines": ["MSVC 14.51.36231（_MSC_VER = 1951）", "Windows SDK 10.0.26100.0", "/std:clatest → __STDC_VERSION__ = 202312L", "LLP64（long 4 / ポインタ 8 バイト）"] },
+            { "text": "C23 の機能を 1 行ずつ試す", "columns": ["機能", "結果"], "rows": [["typeof / [[nodiscard]]", "+使える"], ["0b1010・桁区切り 1'000", "+使える"], ["nullptr / constexpr", "!使えない"], ["#embed / _BitInt(N)", "!使えない"], ["<stdckdint.h>", "!ヘッダーが無い"], ["VLA", "!対応予定なし"]] },
+            { "text": "C11 の任意機能を確かめる", "lines": ["<threads.h> は 17.8 で追加、動作を確認", "<stdatomic.h> は /experimental:c11atomics", "  が必要"], "mark": "公式ページと食い違う点も記録", "stamp": "実測 2026-10-10" }
+          ],
+          "ok": ["機能ごとに「使える / 使えない」と補足が表になっている"],
+          "pit": ["使えない機能（stdckdint.h など）は、レッスン 07・08 で同じ処理を自分で書く"],
+          "ref": ["c-language-lab\\docs\\C言語学習ガイド.html"]
+        }
+      ]
+    },
+    {
+      "title": "ビルドの仕組みを作る",
+      "steps": [
+        {
+          "title": "MSVC を自動で探す build.bat を書く",
+          "aim": "Visual Studio の開発者プロンプトを開かなくても、vswhere で MSVC を探してビルドとテストまで流せるようにする。",
+          "screen": { "type": "editor", "title": "build.bat" },
+          "ops": [
+            { "text": "cl が無ければ vswhere で探して vcvars64 を呼ぶ", "lines": ["where cl >nul 2>&1", "set \"VSWHERE=%ProgramFiles(x86)%\\...\\vswhere.exe\"", "call \"%VSDIR%\\VC\\Auxiliary\\Build\\vcvars64.bat\""], "style": "code" },
+            { "text": "コンパイルの共通オプションを決める", "lines": ["/std:clatest /experimental:c11atomics", "/utf-8 /W4 /permissive-", "/DUNICODE /D_UNICODE"], "style": "code", "mark": "警告 0 を守る" },
+            { "text": "debug 指定で AddressSanitizer を付ける", "lines": ["if /i \"%~1\"==\"debug\" (", "  set \"CFLAGS=%CFLAGS% /Od /Zi /fsanitize=address\""], "style": "code" },
+            { "text": "4 段で流す", "screen": { "type": "terminal", "title": "コマンド プロンプト（c-language-lab）" }, "lines": ["> build.bat", "=== [1/4] resources (icon, manifest) ===", "=== [2/4] form app  bin\\CLangLab.exe ===", "=== [3/4] tests  bin\\CLangLabTests.exe ===", "=== [4/4] run tests ==="], "stamp": "ビルド成功" }
+          ],
+          "ok": ["bin に CLangLab.exe と CLangLabTests.exe ができる"],
+          "pit": ["MSVC が無いと止まる。「C++ によるデスクトップ開発」ワークロードを入れる"],
+          "ref": ["c-language-lab\\build.bat"]
+        },
+        {
+          "title": "CMake とリソースを用意する",
+          "aim": "Visual Studio の「フォルダーを開く」でも開けるように CMakeLists.txt を書き、アイコンとマニフェストを埋め込む。",
+          "screen": { "type": "editor", "title": "CMakeLists.txt" },
+          "ops": [
+            { "text": "MSVC 専用にしてレッスンのソースをまとめる", "lines": ["project(CLangLab LANGUAGES C RC)", "if(NOT MSVC)", "  message(FATAL_ERROR \"…MSVC 用です\")", "set(LESSON_SOURCES src/out.c src/registry.c", "    src/lessons_mem.c src/lessons_bits.c", "    src/lessons_func.c)"], "style": "code" },
+            { "text": "フォームとテストの 2 つを作る", "lines": ["add_executable(CLangLab WIN32 src/app.c ...)", "target_link_options(CLangLab PRIVATE /MANIFEST:NO)", "add_executable(CLangLabTests tests/test_main.c ...)", "add_test(NAME lessons COMMAND CLangLabTests)"], "style": "code" },
+            { "text": "アイコンとマニフェストを app.rc に入れる", "screen": { "type": "explorer", "title": "c-language-lab\\src" }, "files": ["app.rc", "app.manifest", "app.ico"], "stamp": "VS でも開ける" }
+          ],
+          "ok": ["Visual Studio の「フォルダーを開く」でビルドできる"],
+          "pit": ["マニフェストは app.rc に入れたので、リンカーの自動生成は止める"],
+          "ref": ["c-language-lab\\CMakeLists.txt", "c-language-lab\\src\\app.rc"]
+        }
+      ]
+    },
+    {
+      "title": "レッスンの仕組みを作る",
+      "steps": [
+        {
+          "title": "レッスンを const 構造体で表す",
+          "aim": "解説・コード・入力欄・実行関数を 1 つの構造体にまとめ、一覧はその住所を並べるだけにする。",
+          "screen": { "type": "editor", "title": "src\\lessons.h" },
+          "ops": [
+            { "text": "レッスンの形を決める", "lines": ["typedef void (*LessonRun)(Out *o, const char *param);", "typedef struct {", "    const char *id;  /* テスト・コマンドライン用 */", "    const char *category;", "    const char *title;", "    const char *explain;", "    const char *code;", "    LessonRun run;", "} Lesson;"], "style": "code" },
+            { "text": "一覧は住所を並べるだけにする", "screen": { "type": "editor", "title": "src\\registry.c" }, "lines": ["static const Lesson *const g_lessons_src[] = {", "    &lesson_ptr_basic, &lesson_array_ptr, ...", "    &lesson_fileio, &lesson_win32,", "};", "const int g_lesson_count = (int)(sizeof ...);"], "style": "code" },
+            { "text": "テストでも確かめる部品を公開する", "screen": { "type": "editor", "title": "src\\lessons.h" }, "lines": ["unsigned bits_popcount(uint32_t v);", "bool     checked_add_int(int a, int b, int *result);", "void    *arena_alloc(Arena *a, size_t n, size_t align);", "size_t   safe_copy(char *dst, size_t dstsz, ...);"], "style": "code", "stamp": "20 本を登録" }
+          ],
+          "ok": ["g_lesson_count が 20 になる"],
+          "pit": ["レッスンを足したら registry.c の並びにも足す（忘れると一覧に出ない）"],
+          "ref": ["c-language-lab\\src\\lessons.h", "c-language-lab\\src\\registry.c"]
+        },
+        {
+          "title": "実行結果とメモリマップの入れ物を作る",
+          "aim": "printf と同じ書式で結果をためる入れ物と、1 マス = 1 バイトのメモリマップを色分けして並べる仕組みを作る。",
+          "screen": { "type": "editor", "title": "src\\out.h" },
+          "ops": [
+            { "text": "printf と同じ書式で追記する", "lines": ["void out_printf(Out *o, const char *fmt, ...);", "void out_vprintf(Out *o, const char *fmt, va_list ap);"], "style": "code" },
+            { "text": "マスの種類を色分けする", "columns": ["種類", "意味"], "rows": [["CELL_DATA", "値が入っているバイト"], ["CELL_PAD", "パディング・未使用"], ["CELL_NUL", "文字列終端 '\\0'"], ["CELL_PTR", "ポインタのバイト"], ["CELL_WARN", "!壊された・注意"]] },
+            { "text": "任意のメモリをまとめて並べる", "lines": ["void out_bytes(Out *o, const void *p, size_t n,", "               CellKind kind, const char *label);", "#define OUT_MAX_CELLS 256"], "style": "code", "stamp": "メモリマップ" }
+          ],
+          "ok": ["構造体の実際のバイト列がそのままマスに並ぶ"],
+          "pit": ["マスは 256 個まで。大きな配列は先頭だけを並べる"],
+          "ref": ["c-language-lab\\src\\out.h", "c-language-lab\\src\\out.c"]
+        }
+      ]
+    },
+    {
+      "title": "20 本のレッスンを書く",
+      "steps": [
+        {
+          "title": "メモリのレッスンを書く",
+          "aim": "ポインタ・配列・文字列・構造体・動的メモリ・記憶域を、実際のアドレスとバイト列で見せる。",
+          "screen": { "type": "editor", "title": "src\\lessons_mem.c" },
+          "ops": [
+            { "text": "構造体のパディングを見せる", "lines": ["struct Bad  { char c; int i; char d; double x; };", "struct Good { double x; int i; char c; char d; };"], "style": "code", "mark": "灰色がパディング" },
+            { "text": "安全なコピーを書く", "lines": ["/* 戻り値 = 本来必要だった長さ */", "size_t safe_copy(char *dst, size_t dstsz,", "                 const char *src);"], "style": "code" },
+            { "text": "自作アロケータでアラインメントを見せる", "lines": ["void *arena_alloc(Arena *a, size_t n, size_t align);", "void  arena_reset(Arena *a);"], "style": "code" },
+            { "text": "このファイルのレッスンを確かめる", "files": ["01 ptr", "02 array", "03 string", "04 buffer", "05 struct", "06 endian", "10 dynamic", "11 arena", "12 storage"] }
+          ],
+          "ok": ["struct Bad の sizeof が 24 と出る"],
+          "pit": ["わざと壊すレッスンは、壊すバイトを自分の配列の中に限る"],
+          "ref": ["c-language-lab\\src\\lessons_mem.c"]
+        },
+        {
+          "title": "ビットと数値のレッスンを書く",
+          "aim": "ビット演算・整数の型と未定義動作・IEEE 754 の浮動小数点を、ビット列で見せる。",
+          "screen": { "type": "editor", "title": "src\\lessons_bits.c" },
+          "ops": [
+            { "text": "ビットを数える・2 のべき乗を判定する", "lines": ["unsigned bits_popcount(uint32_t v);", "bool     bits_is_pow2(uint32_t v);", "void     bits_to_string(uint32_t v, int width, ...);"], "style": "code" },
+            { "text": "あふれを先に調べて足す", "lines": ["/* INT_MAX + 1 は未定義動作。先に判定する */", "bool checked_add_int(int a, int b, int *result);"], "style": "code", "mark": "stdckdint.h の代わり" },
+            { "text": "float を符号・指数・仮数に分ける", "lines": ["void float_fields(float f, unsigned *sign,", "    unsigned *exponent, unsigned *mantissa);"], "style": "code" },
+            { "text": "エンディアンを手で入れ替える", "lines": ["uint32_t bswap32_manual(uint32_t v);"], "style": "code", "stamp": "07〜09" }
+          ],
+          "ok": ["1.0f の指数部が 127 と出る"],
+          "pit": ["符号付き整数のあふれは未定義動作。足してから調べても遅い"],
+          "ref": ["c-language-lab\\src\\lessons_bits.c"]
+        },
+        {
+          "title": "関数・前処理・新しい機能のレッスンを書く",
+          "aim": "関数ポインタ・可変長引数・プリプロセッサ・setjmp・C11/C23・スレッド・ファイル・Win32 を動かして見せる。",
+          "screen": { "type": "editor", "title": "src\\lessons_func.c" },
+          "ops": [
+            { "text": "可変長引数と setjmp を書く", "lines": ["int  sum_ints(int count, ...);", "bool safe_divide(int a, int b, int *result,", "                 char *err, size_t errsz);"], "style": "code" },
+            { "text": "スレッドとアトミックで数え方を比べる", "lines": ["long threads_atomic_count(int nthreads, int per_thread);", "long threads_mutex_count(int nthreads, int per_thread);"], "style": "code" },
+            { "text": "このフォーム自身のメッセージを数える", "lines": ["case WM_PAINT:     g_app_stats.paint++; break;", "case WM_COMMAND:   g_app_stats.command++; break;", "case WM_TIMER:     g_app_stats.timer++; break;"], "style": "code", "mark": "レッスン 20" },
+            { "text": "このファイルのレッスンを確かめる", "files": ["13 funcptr", "14 varargs", "15 preproc", "16 setjmp", "17 modern", "18 threads", "19 fileio", "20 win32"], "stamp": "20 本完成" }
+          ],
+          "ok": ["setjmp のレッスンで 0 で割ると「例外を捕まえた」と出る"],
+          "pit": ["typeof は使えるが nullptr は使えない。実測した範囲だけで書く"],
+          "ref": ["c-language-lab\\src\\lessons_func.c"]
+        }
+      ]
+    },
+    {
+      "title": "フォームを作る",
+      "steps": [
+        {
+          "title": "Win32 API だけでフォームを組む",
+          "aim": "レッスン一覧・解説・入力欄・コード・実行結果・メモリマップを 1 つの窓に並べ、F5 で再実行できるようにする。",
+          "screen": { "type": "editor", "title": "src\\app.c" },
+          "ops": [
+            { "text": "窓の割り付けを決める", "screen": { "type": "stage", "title": "CLangLab の画面" }, "boxes": [{ "title": "レッスン一覧", "text": "左に 20 本", "tone": "gray" }, { "title": "タイトル / 解説", "tone": "blue" }, { "title": "入力欄", "text": "[実行 F5] [既定値]", "tone": "green" }, { "title": "コード / 実行結果", "tone": "blue" }, { "title": "メモリマップ", "text": "1 マス = 1 バイト", "tone": "purple" }] },
+            { "text": "窓クラスを登録してメッセージループを回す", "screen": { "type": "editor", "title": "src\\app.c" }, "lines": ["int WINAPI wWinMain(HINSTANCE inst, ...)", "    RegisterClassExW(&wc);", "    RegisterClassExW(&mc); /* メモリマップ */", "static void paint_map(HWND h, HDC dc)", "static void run_current(void)"], "style": "code" },
+            { "text": "DPI に合わせて大きさを変える", "lines": ["static int S(int px) { return MulDiv(px, g.dpi, 96); }", "case WM_DPICHANGED: {"], "style": "code" },
+            { "text": "入力を変えて実行する", "screen": { "type": "viewer", "title": "C言語ラボ" }, "fields": [{ "label": "文字列", "value": "日本語C" }], "button": "▶ 実行 (F5)" }
+          ],
+          "ok": ["「日本語C」で strlen = 10・UTF-8 の文字数 = 4 と出る"],
+          "pit": ["表示は UTF-16。UTF-8 の文字列は変換してから窓に渡す"],
+          "ref": ["c-language-lab\\src\\app.c"]
+        },
+        {
+          "title": "起動引数と画面の保存を付ける",
+          "aim": "指定のレッスンで起動したり、全レッスンを実行して画面を BMP に保存したりできるようにする。",
+          "screen": { "type": "terminal", "title": "コマンド プロンプト（c-language-lab）" },
+          "ops": [
+            { "text": "指定レッスンを開いて起動する", "lines": ["> bin\\CLangLab.exe --lesson ptr"] },
+            { "text": "BMP のファイル形式を手で組み立てる", "screen": { "type": "editor", "title": "src\\bmp.h" }, "lines": ["/* 画面を BMP ファイルに保存する", " * (ファイル形式を手で組み立てる) */", "bool bmp_write_24(const wchar_t *path,", "    int width, int height, const unsigned char *bgra);"], "style": "code" },
+            { "text": "全レッスンの画面を保存する", "screen": { "type": "terminal", "title": "コマンド プロンプト（c-language-lab）" }, "lines": ["> bin\\CLangLab.exe --shot all <フォルダ>"] },
+            { "text": "保存した画面を docs に置く", "screen": { "type": "explorer", "title": "c-language-lab\\docs\\screenshots" }, "files": ["01_ptr.png", "05_struct.png", "09_float.png", "16_setjmp.png", "18_threads.png", "20_win32.png", "…（20 枚）"], "stamp": "20 枚" }
+          ],
+          "ok": ["docs\\screenshots に 20 レッスンぶんの画面がそろう"],
+          "pit": ["--shot は 1 レッスンだけ（例 --shot ptr）にもできる"],
+          "ref": ["c-language-lab\\src\\app.c", "c-language-lab\\src\\bmp.c"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "単体テストを流す",
+          "aim": "部品関数と全レッスンの実行を C の単体テストで確かめ、通常ビルドと AddressSanitizer ビルドの両方で通す。",
+          "screen": { "type": "editor", "title": "tests\\test_main.c" },
+          "ops": [
+            { "text": "CHECK マクロで部品を確かめる", "lines": ["CHECK(bits_popcount(45) == 4); /* 101101 */", "CHECK(!checked_add_int(INT_MAX, 1, &r));", "CHECK(bswap32_manual(0x12345678u) == 0x78563412u);", "CHECK(p2 == buf + 4); /* 4 の倍数に切り上げ */"], "style": "code" },
+            { "text": "通常ビルドでテストを流す", "screen": { "type": "terminal", "title": "コマンド プロンプト（c-language-lab）" }, "lines": ["> build.bat", "C Language Lab tests  (__STDC_VERSION__=202312)", "+passed 257 / failed 0"] },
+            { "text": "AddressSanitizer 付きでも流す", "lines": ["> build.bat debug", "+passed 257 / failed 0"], "mark": "/W4 で警告 0", "stamp": "テスト合格" }
+          ],
+          "ok": ["257 件すべて成功（通常・ASan とも）"],
+          "pit": ["ASan で落ちるときは、わざと壊すレッスンが配列の外に触れていないか確かめる"],
+          "ref": ["c-language-lab\\tests\\test_main.c", "c-language-lab\\build.bat"]
+        },
+        {
+          "title": "フォームを実際に操作して確かめる",
+          "aim": "本物のフォームに Win32 メッセージを送り、ボタン・一覧・入力欄が人の操作と同じように動くかを確かめる。",
+          "screen": { "type": "terminal", "title": "PowerShell（c-language-lab）" },
+          "ops": [
+            { "text": "UI 操作テストを流す", "lines": ["> pwsh -File tests\\ui_smoke.ps1", "  OK  window appeared", "  OK  list has 20 lessons", "  OK  struct lesson shows sizeof 24", "  OK  setjmp with divisor 4 -> 25", "  OK  win32 lesson counts real messages", "  OK  closes cleanly"] },
+            { "text": "13 項目がすべて OK か確かめる", "columns": ["結果", "件数"], "rows": [["+OK", "13"], ["NG", "0"]], "stamp": "13 項目成功" }
+          ],
+          "ok": ["13 項目すべて OK"],
+          "pit": ["コントロール ID は app.c と ui_smoke.ps1 でそろえておく"],
+          "ref": ["c-language-lab\\tests\\ui_smoke.ps1"]
+        },
+        {
+          "title": "学習ガイドと起動用ファイルを仕上げる",
+          "aim": "調査・実測・レッスン・ビルド方法・確認結果・出典を 1 つの HTML にまとめ、起動.cmd から始められるようにする。",
+          "screen": { "type": "browser", "title": "docs/C言語学習ガイド.html" },
+          "ops": [
+            { "text": "章立てを決める", "lines": ["1. このアプリでできること", "2. 調査: C 言語ならではの特徴", "3. C 規格の歴史とバージョン", "4. このPCの開発環境 (実測)", "5. MSVC の C23 対応状況", "6. 20 レッスンの内容と試し方", "7. ビルドと実行の方法", "8. レッスンの追加", "9. 動作確認の結果", "10. 出典"] },
+            { "text": "起動.cmd は exe が無いときだけビルドする", "screen": { "type": "editor", "title": "起動.cmd" }, "lines": ["@echo off", "cd /d \"%~dp0\"", "if not exist bin\\CLangLab.exe call build.bat", "start \"\" bin\\CLangLab.exe"], "style": "code" },
+            { "text": "起動.cmd から開く", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\c-language-lab" }, "files": ["bin/", "docs/", "src/", "tests/", "build.bat", "CMakeLists.txt", "README.md", "起動.cmd"], "click": "ダブルクリック", "stamp": "完成" }
+          ],
+          "ok": ["学習ガイドに確認日（2026-10-10）と出典がある"],
+          "pit": ["ソースを直したら bin を消すか build.bat を流し直す"],
+          "ref": ["c-language-lab\\docs\\C言語学習ガイド.html", "c-language-lab\\起動.cmd"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,706 @@
+{
+  "id": "copilot-governance-parameter-sheet",
+  "title": "M365 Copilot 推奨設定 再調査報告とパラメータシート",
+  "category": "技術仕様書・パラメータシート",
+  "kind": "research",
+  "summary": "Microsoft Learn の 2026 年 7 月時点の情報を根拠に、M365 管理センター・PPAC・Purview と Power Platform 全般の設定を全量洗い出し、12 シート 107 項目の Excel と、Copilot Studio の多層統制を説く再調査報告 HTML にまとめた流れ",
+  "tech": [
+    "Excel",
+    "HTML",
+    "PowerShell"
+  ],
+  "chapters": [
+    {
+      "title": "前提と方針を決める",
+      "steps": [
+        {
+          "title": "前提条件を 4 つに整理する",
+          "aim": "追加コスト・データの受け皿・Copilot Studio・全量洗い出しの 4 つの前提を先に書き、推奨の範囲を決める。",
+          "screen": {
+            "type": "doc",
+            "title": "調査計画.md - メモ帳"
+          },
+          "ops": [
+            {
+              "text": "4 つの前提を書く",
+              "columns": [
+                "前提",
+                "扱い"
+              ],
+              "rows": [
+                [
+                  "E3＋Copilot の範囲で追加コストなし",
+                  "追加費用の列を設ける"
+                ],
+                [
+                  "SharePoint 不可・Dataverse 前提",
+                  "構成変更を伴う推奨は入れない"
+                ],
+                [
+                  "Copilot Studio の全員開放を制限",
+                  "専用シートを設ける"
+                ],
+                [
+                  "設定前の全量洗い出し",
+                  "現在値・ステータス列"
+                ]
+              ]
+            },
+            {
+              "text": "情報の時点を決める",
+              "lines": [
+                "作成日 2026-07-27",
+                "情報時点: Microsoft Learn 2026 年 7 月"
+              ]
+            },
+            {
+              "text": "対象の画面を決める",
+              "boxes": [
+                {
+                  "title": "M365 管理センター",
+                  "tone": "blue"
+                },
+                {
+                  "title": "PPAC",
+                  "tone": "green",
+                  "text": "Power Platform 管理センター"
+                },
+                {
+                  "title": "Microsoft Purview",
+                  "tone": "purple"
+                },
+                {
+                  "title": "Power Platform 全般",
+                  "text": "PowerShell 統制",
+                  "tone": "gray"
+                }
+              ],
+              "stamp": "前提決定"
+            }
+          ],
+          "ok": [
+            "4 つの前提ごとに、本調査での扱いが決まっている"
+          ],
+          "pit": [
+            "E5・Managed Environments が要る項目は灰色の対象外にし、推奨に混ぜない"
+          ],
+          "ref": [
+            "copilot-governance-parameter-sheet\\copilot-governance-settings-report.html（2. 今回の前提条件と調査方針）"
+          ]
+        },
+        {
+          "title": "Copilot Studio の公式仕様を確かめる",
+          "aim": "Copilot Studio へのアクセスを完全に止められるかを公式の記載で確かめ、採るべき統制の形を決める。",
+          "screen": {
+            "type": "browser",
+            "title": "learn.microsoft.com/ja-jp/troubleshoot/power-platform/copilot-studio/licensing/authors-access"
+          },
+          "ops": [
+            {
+              "text": "完全ブロックの 3 条件を読む",
+              "checks": [
+                "authors のセキュリティグループに入っていない",
+                "Copilot Studio のライセンス・試用を持たない",
+                "-M365 Copilot ライセンスを持たない"
+              ]
+            },
+            {
+              "text": "条件 3 を満たせないと判断する",
+              "lines": [
+                "!全ユーザーに M365 Copilot 有償ライセンスを割当済み",
+                "→ ポータルへのサインイン自体は遮断できない"
+              ],
+              "mark": "完全な禁止は不可"
+            },
+            {
+              "text": "多層防御の 7 層を決める",
+              "screen": {
+                "type": "stage",
+                "title": "入口は開くが、作れる範囲・公開できる範囲を統制する"
+              },
+              "boxes": [
+                {
+                  "title": "1 ライセンス入口",
+                  "tone": "gray"
+                },
+                {
+                  "title": "2 作成者の限定",
+                  "tone": "blue"
+                },
+                {
+                  "title": "3 公開の統制",
+                  "tone": "blue"
+                },
+                {
+                  "title": "4 機能の統制",
+                  "tone": "blue"
+                },
+                {
+                  "title": "5 環境の統制",
+                  "tone": "green"
+                },
+                {
+                  "title": "6 利用・共有",
+                  "tone": "green"
+                },
+                {
+                  "title": "7 検知",
+                  "tone": "purple"
+                }
+              ],
+              "flow": true,
+              "stamp": "7 層"
+            }
+          ],
+          "ok": [
+            "7 層すべてが追加費用ゼロで構成できる"
+          ],
+          "pit": [
+            "条件付きアクセスでのブロックは Learn に制限手段としての記載が無い。推奨保留にする"
+          ],
+          "ref": [
+            "copilot-governance-parameter-sheet\\copilot-governance-settings-report.html（3. Copilot Studio「全員開放」の制限）"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "3 画面の設定を洗い出す",
+      "steps": [
+        {
+          "title": "M365 管理センターの設定を洗い出す",
+          "aim": "Copilot 設定の 4 タブ・エージェント設定・組織設定を全項目並べ、推奨と優先度を付ける。",
+          "screen": {
+            "type": "browser",
+            "title": "admin.microsoft.com > Copilot > 設定"
+          },
+          "ops": [
+            {
+              "text": "Copilot > 設定を 19 項目並べる",
+              "columns": [
+                "設定",
+                "推奨"
+              ],
+              "rows": [
+                [
+                  "セルフサービス購入・試用",
+                  "!★★★ 許可しない"
+                ],
+                [
+                  "従量課金（PAYG）",
+                  "!★★★ 構成しない"
+                ],
+                [
+                  "他社 LLM プロバイダー",
+                  "?★★ 方針決定まで無効"
+                ],
+                [
+                  "Web 検索",
+                  "?判断"
+                ]
+              ]
+            },
+            {
+              "text": "エージェント設定を 7 項目並べる",
+              "rows": [
+                [
+                  "許可するエージェントの種類",
+                  "!★★★ 外部発行者を無効"
+                ],
+                [
+                  "共有",
+                  "!★★★ 特定ユーザーに限定"
+                ]
+              ]
+            },
+            {
+              "text": "組織設定を 4 項目並べる",
+              "lines": [
+                "セルフサービスの試用版と購入（全 AI 関連製品）"
+              ],
+              "stamp": "30 項目"
+            }
+          ],
+          "ok": [
+            "3 つの画面の項目数が 19・7・4 になっている"
+          ],
+          "pit": [
+            "共有設定が止めるのは組織全体共有リンクの作成だけ。個別ユーザーへの共有は止まらない"
+          ],
+          "ref": [
+            "copilot-governance-parameter-sheet\\copilot-governance-settings-report.html（4. Microsoft 365管理センターの設定全量）"
+          ]
+        },
+        {
+          "title": "Power Platform 管理センターの設定を洗い出す",
+          "aim": "テナント設定・データポリシー・環境単位の設定を全項目並べ、DLP の副作用まで書く。",
+          "screen": {
+            "type": "browser",
+            "title": "admin.powerplatform.microsoft.com > 管理 > テナント設定"
+          },
+          "ops": [
+            {
+              "text": "テナント設定を 23 項目並べる",
+              "columns": [
+                "設定",
+                "推奨"
+              ],
+              "rows": [
+                [
+                  "Copilot Studio authors",
+                  "!★★★ グループ設定"
+                ],
+                [
+                  "開発者/試用/実稼働の作成",
+                  "!★★★ 管理者のみ"
+                ],
+                [
+                  "自動請求ポリシー",
+                  "!★★★ 作成しない"
+                ],
+                [
+                  "環境ルーティング",
+                  "対象外（マネージド環境）"
+                ]
+              ]
+            },
+            {
+              "text": "データポリシーを 8 項目並べる",
+              "lines": [
+                "テナント全体のポリシーを 1 本作成",
+                "Copilot Studio 仮想コネクタで公開チャネルを制限"
+              ],
+              "mark": "現在 DLP は 0 本"
+            },
+            {
+              "text": "環境と Dataverse を 8 項目並べる",
+              "lines": [
+                "リージョン間データ移動（日本は同意が必要）",
+                "Dataverse 監査の保持期間を有限に"
+              ],
+              "stamp": "39 項目"
+            }
+          ],
+          "ok": [
+            "テナント設定 23・DLP 8・環境 8 の項目がそろう"
+          ],
+          "pit": [
+            "違反する既存フローは 24 時間以内に自動停止する。適用前にインベントリで影響を棚卸しする"
+          ],
+          "ref": [
+            "copilot-governance-parameter-sheet\\copilot-governance-settings-report.html（5. Power Platform管理センターの設定全量）"
+          ]
+        },
+        {
+          "title": "画面に出ない PowerShell 統制を足す",
+          "aim": "管理画面に表示されないテナント統制と、棚卸し・是正の運用を Power Platform 全般の観点で 12 項目にする。",
+          "screen": {
+            "type": "terminal",
+            "title": "Windows PowerShell（Microsoft.PowerApps.Administration）"
+          },
+          "ops": [
+            {
+              "text": "試用・開発者プランの自己取得を止める",
+              "lines": [
+                "> Add-PowerAppsAccount",
+                "> Get-AllowedConsentPlans",
+                "> Remove-AllowedConsentPlans -Types \"Internal\""
+              ]
+            },
+            {
+              "text": "全員と共有と Power Pages 作成を止める",
+              "lines": [
+                "> $settings = Get-TenantSettings",
+                "> $settings.powerPlatform.powerApps.disableShareWithEveryone = $True",
+                "> Set-TenantSettings -RequestBody $settings",
+                "> Set-TenantSettings -RequestBody @{ \"disablePortalsCreationByNonAdminUsers\" = $true }"
+              ],
+              "mark": "最優先 3 項目"
+            },
+            {
+              "text": "棚卸しのコマンドを並べる",
+              "columns": [
+                "運用",
+                "コマンド"
+              ],
+              "rows": [
+                [
+                  "ライセンス実態",
+                  "Get-AdminPowerAppLicenses"
+                ],
+                [
+                  "HTTP 使用フロー",
+                  "Get-AdminFlowWithHttpAction"
+                ],
+                [
+                  "既存接続への DLP",
+                  "Start-DLPEnforcementOn…"
+                ]
+              ],
+              "stamp": "12 項目"
+            }
+          ],
+          "ok": [
+            "PPAC_PowerPlatform運用統制シートに 12 項目がある"
+          ],
+          "pit": [
+            "Internal を外すと既存の試用プラン保持者に影響する。先にライセンス実態を CSV で出す"
+          ],
+          "ref": [
+            "copilot-governance-parameter-sheet\\copilot-governance-settings-report.html（6. Power Platform全般の管理観点）"
+          ]
+        },
+        {
+          "title": "Purview の設定を E3 範囲で洗い出す",
+          "aim": "E3＋Copilot で実施できる監査・保持・DLP・ラベルを並べ、E5 が要る機能は対象外として記録する。",
+          "screen": {
+            "type": "browser",
+            "title": "purview.microsoft.com > 監査"
+          },
+          "ops": [
+            {
+              "text": "E3 で実施するものを並べる",
+              "columns": [
+                "機能",
+                "推奨"
+              ],
+              "rows": [
+                [
+                  "統合監査（Audit Standard）",
+                  "!★★★ 有効確認"
+                ],
+                [
+                  "監査ログ検索の運用",
+                  "!★★★ 月次レビュー"
+                ],
+                [
+                  "保持「Copilot experiences」",
+                  "?★★ 作成"
+                ],
+                [
+                  "秘密度ラベル（手動）",
+                  "?★★ 体系整備"
+                ]
+              ]
+            },
+            {
+              "text": "検索のレコード種類を書く",
+              "lines": [
+                "レコードの種類 = CopilotInteraction"
+              ]
+            },
+            {
+              "text": "E5 が要るものを対象外にする",
+              "lines": [
+                "自動ラベル付け／Teams DLP／Endpoint DLP",
+                "Audit Premium（1 年保持）／Insider Risk"
+              ],
+              "stamp": "11 項目"
+            }
+          ],
+          "ok": [
+            "Purview シートに 11 項目があり、E5 の機能が灰色になっている"
+          ],
+          "pit": [
+            "監査ログに対話の本文は無い。本文の調査は eDiscovery で行うと書く"
+          ],
+          "ref": [
+            "copilot-governance-parameter-sheet\\copilot-governance-settings-report.html（7. Microsoft Purviewの設定全量）"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Excel のパラメータシートにまとめる",
+      "steps": [
+        {
+          "title": "12 シートの構成と列を決める",
+          "aim": "画面ごとのシートに同じ 15 列をそろえ、現在値とステータスを記入する欄を黄色にする。",
+          "screen": {
+            "type": "viewer",
+            "title": "Copilot管理設定パラメータシート.xlsx - Excel"
+          },
+          "ops": [
+            {
+              "text": "シートを並べる",
+              "files": [
+                "概要・凡例",
+                "設定サマリー",
+                "M365管理C_Copilot設定",
+                "M365管理C_エージェント設定",
+                "M365管理C_組織設定",
+                "PPAC_テナント設定",
+                "PPAC_データポリシーDLP",
+                "PPAC_環境・Dataverse",
+                "PPAC_PowerPlatform運用統制",
+                "Purview",
+                "CopilotStudio利用制限",
+                "参考_その他画面"
+              ]
+            },
+            {
+              "text": "15 列の見出しをそろえる",
+              "lines": [
+                "No／分類／設定項目／設定場所／既定値／推奨値／優先度",
+                "推奨理由・副作用／追加費用／必要ロール／設定手順",
+                "出典(MS Learn)／現在値(記入)／ステータス(記入)／備考(記入)"
+              ]
+            },
+            {
+              "text": "優先度と色の凡例を書く",
+              "boxes": [
+                {
+                  "title": "★★★",
+                  "text": "統制の柱・コスト事故防止",
+                  "tone": "red"
+                },
+                {
+                  "title": "判断",
+                  "text": "組織方針の決定が必要",
+                  "tone": "orange"
+                },
+                {
+                  "title": "灰色",
+                  "text": "今回対象外",
+                  "tone": "gray"
+                },
+                {
+                  "title": "黄色",
+                  "text": "記入欄",
+                  "tone": "neutral"
+                }
+              ],
+              "stamp": "12 シート"
+            }
+          ],
+          "ok": [
+            "10 の画面シートの項目数の合計が 107 になる"
+          ],
+          "pit": [
+            "既定値が Learn で確かめられない項目は「要確認」にし、実測値を現在値に書いて確定させる"
+          ],
+          "ref": [
+            "copilot-governance-parameter-sheet\\Copilot管理設定パラメータシート.xlsx（概要・凡例）"
+          ]
+        },
+        {
+          "title": "設定サマリーと Copilot Studio のシートを作る",
+          "aim": "最初に着手する項目を推奨順に並べ、Copilot Studio の多層統制を方針マトリクスとして 1 シートにする。",
+          "screen": {
+            "type": "viewer",
+            "title": "Copilot管理設定パラメータシート.xlsx - 設定サマリー"
+          },
+          "ops": [
+            {
+              "text": "最初に着手する ★★★ を順に並べる",
+              "style": "plain",
+              "lines": [
+                "1. 現状棚卸し（PPAC インベントリ）",
+                "2. ライセンス実態の棚卸し",
+                "3. Purview 監査の有効化確認",
+                "4. セルフサービス試用・購入の遮断",
+                "…",
+                "13. エージェント設定の限定"
+              ]
+            },
+            {
+              "text": "Copilot Studio 利用制限シートを作る",
+              "screen": {
+                "type": "viewer",
+                "title": "Copilot管理設定パラメータシート.xlsx - CopilotStudio利用制限"
+              },
+              "columns": [
+                "No",
+                "分類",
+                "設定項目"
+              ],
+              "rows": [
+                [
+                  "1",
+                  "前提（公式仕様）",
+                  "完全ブロックは不可"
+                ],
+                [
+                  "2",
+                  "レイヤー1: ライセンス入口",
+                  "試用・購入の遮断"
+                ],
+                [
+                  "3",
+                  "レイヤー2: 作成者の限定",
+                  "authors グループ"
+                ],
+                [
+                  "4",
+                  "レイヤー3: 公開の統制",
+                  "公開チャネルを限定"
+                ]
+              ]
+            },
+            {
+              "text": "スコープ外の補完統制を参考に置く",
+              "lines": [
+                "参考_その他画面: Defender／Edge／Entra／Teams（5 項目）"
+              ],
+              "stamp": "107 項目"
+            }
+          ],
+          "ok": [
+            "設定サマリーの 13 項目に、参照するシート名と No が書かれている"
+          ],
+          "pit": [
+            "「現在値」「ステータス」を記入してから設定変更に入る、と注記する"
+          ],
+          "ref": [
+            "copilot-governance-parameter-sheet\\Copilot管理設定パラメータシート.xlsx（設定サマリー・CopilotStudio利用制限）"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "再調査報告を書く",
+      "steps": [
+        {
+          "title": "報告書 HTML を 12 章で書く",
+          "aim": "結論・前提・3 画面の全量・Excel の使い方・実施順・未確認事項・出典を 1 つの HTML にまとめる。",
+          "screen": {
+            "type": "editor",
+            "title": "copilot-governance-settings-report.html"
+          },
+          "ops": [
+            {
+              "text": "目次を並べる",
+              "style": "plain",
+              "lines": [
+                "1. 結論サマリー／2. 前提条件と調査方針",
+                "3. Copilot Studio「全員開放」の制限",
+                "4-7. 3 画面と Power Platform 全般の設定全量",
+                "8. Dataverse 前提の整理",
+                "9. Excel の構成と使い方／10. 推奨実施順序",
+                "11. 未確認事項／12. 出典一覧"
+              ]
+            },
+            {
+              "text": "推奨実施順序を 8 段で書く",
+              "boxes": [
+                {
+                  "title": "棚卸し",
+                  "tone": "gray"
+                },
+                {
+                  "title": "検知の確立",
+                  "tone": "purple"
+                },
+                {
+                  "title": "コスト事故の遮断",
+                  "tone": "red"
+                },
+                {
+                  "title": "環境・作成者・公開",
+                  "tone": "blue"
+                },
+                {
+                  "title": "DLP",
+                  "tone": "blue"
+                },
+                {
+                  "title": "エージェント統制",
+                  "tone": "green"
+                },
+                {
+                  "title": "データ保護",
+                  "tone": "green"
+                },
+                {
+                  "title": "方針判断",
+                  "tone": "orange"
+                }
+              ],
+              "flow": true
+            },
+            {
+              "text": "未確認事項を明示する",
+              "lines": [
+                "日本語 UI のラベルは英語版 Learn からの対訳",
+                "サービスプラン無効化の効果範囲は未検証"
+              ],
+              "mark": "推測で書かない"
+            },
+            {
+              "text": "出典を表にする",
+              "columns": [
+                "内容",
+                "URL"
+              ],
+              "rows": [
+                [
+                  "PPAC テナント設定一覧",
+                  "…/power-platform/admin/tenant-settings"
+                ],
+                [
+                  "Copilot の監査ログ",
+                  "…/purview/audit-copilot"
+                ]
+              ],
+              "stamp": "出典 24 件"
+            }
+          ],
+          "ok": [
+            "各章の末尾に Microsoft Learn の出典が付いている"
+          ],
+          "pit": [
+            "画面名・メニューは頻繁に変わる。乖離したときは出典ページを正とすると書く"
+          ],
+          "ref": [
+            "copilot-governance-parameter-sheet\\copilot-governance-settings-report.html"
+          ]
+        },
+        {
+          "title": "README を添えて一式にする",
+          "aim": "報告書と Excel の関係を README にまとめ、作成時点の情報であることを書き添える。",
+          "screen": {
+            "type": "explorer",
+            "title": "C:\\Users\\…\\Desktop\\Calude\\copilot-governance-parameter-sheet"
+          },
+          "ops": [
+            {
+              "text": "ファイルがそろっているか確かめる",
+              "files": [
+                "Copilot管理設定パラメータシート.xlsx",
+                "copilot-governance-settings-report.html",
+                "README.md"
+              ]
+            },
+            {
+              "text": "README に概要を書く",
+              "screen": {
+                "type": "doc",
+                "title": "README.md"
+              },
+              "lines": [
+                "3 画面と Power Platform 全般管理を全量洗い出し",
+                "推奨設定をパラメータシートにまとめた報告"
+              ]
+            },
+            {
+              "text": "最新の公式ドキュメントで確かめる旨を添える",
+              "lines": [
+                "記載は作成時点の内容です"
+              ],
+              "stamp": "完成"
+            }
+          ],
+          "ok": [
+            "README から報告書と Excel の両方にたどれる"
+          ],
+          "pit": [
+            "報告書の項目数（107）と Excel の各シートの行数を最後に突き合わせる"
+          ],
+          "ref": [
+            "copilot-governance-parameter-sheet\\README.md"
+          ]
+        }
+      ]
+    }
+  ]
+}

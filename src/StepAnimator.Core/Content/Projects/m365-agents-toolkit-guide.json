@@ -1,0 +1,177 @@
+{
+  "id": "m365-agents-toolkit-guide",
+  "title": "Microsoft 365 Agents Toolkit 解説スライド（構築例つき）",
+  "category": "学習ガイド・試験対策",
+  "kind": "mixed",
+  "summary": "M365 Agents Toolkit を公開情報で調べ、宣言型 FAQ とカスタムエンジンの点検報告の 2 つの構築例を含む 15 枚のスライドを、pptxgenjs の生成スクリプト gen.js で作り、画像に書き出して確かめた流れ",
+  "tech": ["JavaScript", "Node.js", "pptxgenjs", "PowerPoint", "Microsoft Learn"],
+  "chapters": [
+    {
+      "title": "目的と出典を決める",
+      "steps": [
+        {
+          "title": "目的と検証環境を決める",
+          "aim": "ATK とは何かを解説し、個人テナントで試せる構築例を付ける、というスライドの目的を決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "スライドの目的を書く", "heading": "■ 目的", "lines": ["ATK とは何か ― 解説と検証環境向け構築例", "2026-08-23 時点の公開情報に基づく"] },
+            { "text": "検証環境の前提を書く", "columns": ["項目", "内容"], "rows": [["ライセンス", "Business Premium ×1"], ["アドオン", "M365 Copilot ×1"], ["事前設定", "カスタムアプリのアップロード許可"]] },
+            { "text": "未確認事項は最終頁に集めると決める", "note": { "title": "書き方", "text": "変動し得る事項は断定せず、最終頁に明示する", "tone": "orange" }, "stamp": "方針決定" }
+          ],
+          "ok": ["目的・検証環境・未確認の扱いがメモにある"],
+          "pit": ["費用は構成次第。金額を断定しないと先に決めておく"],
+          "ref": ["m365-agents-toolkit-guide\\gen.js（1. Title・9. 検証環境の前提）"]
+        },
+        {
+          "title": "公開情報で版と変遷を調べる",
+          "aim": "Learn・GitHub の CHANGELOG・Build のブログで、旧名称・現行版・非推奨の情報を確かめる。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com（Agents Toolkit Overview）" },
+          "ops": [
+            { "text": "名前の変遷を控える", "columns": ["項目", "内容"], "rows": [["旧名称", "Teams Toolkit"], ["改名", "Build 2025（v6.0.0）"], ["現行版", "v6.14.0（2026-08-05）"], ["CLI", "atk"]] },
+            { "text": "非推奨の情報を控える", "lines": ["!旧 TeamsFx SDK は非推奨（2026-09 終了予定）", "新規は Microsoft 365 Agents SDK が推奨"] },
+            { "text": "主な出典を控える", "lines": ["Microsoft Learn（Agents Toolkit Overview / CLI）", "OfficeDev GitHub CHANGELOG", "Teams Build 2026 ブログ"], "stamp": "出典確認" }
+          ],
+          "ok": ["版と日付に出典がある"],
+          "pit": ["テンプレート名や画面表記は版で大きく変わる。拡張内の表記を正とする"],
+          "ref": ["m365-agents-toolkit-guide\\gen.js（2. ATK とは・15. まとめ）"]
+        }
+      ]
+    },
+    {
+      "title": "スライドの構成を決める",
+      "steps": [
+        {
+          "title": "15 枚の並びを決める",
+          "aim": "解説 9 枚・構築例 5 枚・まとめ 1 枚の 15 枚で、「何か → 何ができるか → 試し方」の順にする。",
+          "screen": { "type": "doc", "title": "構成案.md - メモ帳" },
+          "ops": [
+            { "text": "解説の 9 枚を並べる", "columns": ["#", "スライド"], "rows": [["1", "表紙"], ["2〜3", "ATK とは / Copilot Studio との違い"], ["4〜6", "3 つの類型・宣言型・カスタムエンジン"], ["7〜8", "開発サイクル / 具体例カタログ"], ["9", "検証環境の前提"]] },
+            { "text": "構築例とまとめを並べる", "columns": ["#", "スライド"], "rows": [["10〜11", "構築例① 概要・手順"], ["12〜14", "構築例② 概要・構成・手順"], ["15", "まとめと留意事項"]], "stamp": "15 枚" }
+          ],
+          "ok": ["15 枚の題が決まっている"],
+          "pit": ["構築例の前に検証環境（9 枚目）を置かないと、試せるかが分からない"],
+          "ref": ["m365-agents-toolkit-guide\\gen.js"]
+        },
+        {
+          "title": "2 つの構築例を選ぶ",
+          "aim": "簡単な宣言型と、複雑で実務の利点が大きいカスタムエンジンの 2 つを、段階的に試せる順で選ぶ。",
+          "screen": { "type": "stage", "title": "構築例の選定" },
+          "ops": [
+            { "text": "例① を宣言型の社内規程 FAQ にする", "boxes": [ { "title": "例①（簡単）", "text": "社内規程 FAQ・30〜60 分・追加費用なし", "tone": "green" } ] },
+            { "text": "例② をカスタムエンジンの点検報告にする", "boxes": [ { "title": "例②（複雑）", "text": "点検報告アシスタント・SDK と LLM", "tone": "orange" } ] },
+            { "text": "例② の処理の流れを決める", "boxes": [ { "title": "現場担当", "text": "Teams で自然文" }, { "title": "エージェント", "text": "Agents SDK", "tone": "purple" }, { "title": "LLM", "text": "自然文→JSON", "tone": "blue" }, { "title": "登録先", "text": "SP リスト代替" } ], "flow": true, "stamp": "例を決定" }
+          ],
+          "ok": ["例① だけでも開発サイクルを一巡できる"],
+          "pit": ["例② は Azure が要る。ローカルは Agents Playground で始める"],
+          "ref": ["m365-agents-toolkit-guide\\gen.js（10〜14. 構築例）"]
+        }
+      ]
+    },
+    {
+      "title": "生成スクリプト gen.js を書く",
+      "steps": [
+        {
+          "title": "土台と色・書体を決める",
+          "aim": "pptxgenjs でワイド画面の資料を作り、色と書体を 1 か所にまとめる。",
+          "screen": { "type": "editor", "title": "gen.js" },
+          "ops": [
+            { "text": "pptxgenjs を読み込み、ワイドにする", "style": "code", "lines": ["const pptxgen = require(\"pptxgenjs\");", "const pres = new pptxgen();", "pres.layout = \"LAYOUT_WIDE\"; // 13.33 x 7.5"] },
+            { "text": "色を C にまとめる", "style": "code", "lines": ["const C = {", "  ink: \"1B1F3B\", primary: \"3D2E8C\",", "  accent: \"7C5CFC\", light: \"F4F2FC\",", "  ok: \"1E9E6A\", gold: \"E8A33D\", … };"] },
+            { "text": "書体を決める", "style": "code", "lines": ["const FONT = \"Meiryo UI\";"], "mark": "全スライドで共通", "stamp": "土台完成" }
+          ],
+          "ok": ["色と書体を変えるときに 1 か所直せば済む"],
+          "pit": ["座標はインチ。ワイドは横 13.33 なので右端を超えないよう計算する"],
+          "ref": ["m365-agents-toolkit-guide\\gen.js（1〜19 行）"]
+        },
+        {
+          "title": "部品の関数を作る",
+          "aim": "題・ページ番号・角丸の札・箇条書き・手順の帯を関数にし、スライドを短く書けるようにする。",
+          "screen": { "type": "editor", "title": "gen.js" },
+          "ops": [
+            { "text": "スライドの土台と題の関数を作る", "style": "code", "lines": ["function slideBase(dark = false) {", "  const s = pres.addSlide();", "  s.background = { color: dark ? C.ink : C.white };", "  return s; }"] },
+            { "text": "部品の関数をそろえる", "boxes": [ { "title": "title / pageNum", "text": "題・右下の番号" }, { "title": "card / chip", "text": "角丸の箱・札", "tone": "purple" }, { "title": "bullets / header", "text": "箇条書き・小見出し", "tone": "blue" }, { "title": "stepFlow", "text": "番号付きの手順の帯", "tone": "green" } ] },
+            { "text": "ページ番号は順に数える", "style": "code", "lines": ["let pn = 0;", "pageNum(s, ++pn);"], "stamp": "部品 8 個" }
+          ],
+          "ok": ["どのスライドも同じ位置に題と番号が出る"],
+          "pit": ["番号を手で書くと、スライドを足したときにずれる"],
+          "ref": ["m365-agents-toolkit-guide\\gen.js（21〜61 行）"]
+        },
+        {
+          "title": "解説のスライドを書く",
+          "aim": "ATK の位置付け・3 つの類型・開発サイクル・具体例を、表・3 列の箱・手順の帯で書き分ける。",
+          "screen": { "type": "editor", "title": "gen.js" },
+          "ops": [
+            { "text": "3 枚目は Copilot Studio との比較表にする", "columns": ["", "Copilot Studio", "ATK"], "rows": [["開発スタイル", "ローコード", "プロコード"], ["主な言語", "Power Fx", "TS / JS / C# / Python"], ["デバッグ", "テストパネル", "F5 + Playground"]] },
+            { "text": "4 枚目は 3 つの類型を 3 列にする", "boxes": [ { "title": "① 宣言型", "text": "難易度：低", "tone": "blue" }, { "title": "② カスタムエンジン", "text": "難易度：高", "tone": "orange" }, { "title": "③ Teams アプリ", "text": "従来領域", "tone": "gray" } ] },
+            { "text": "7 枚目は開発サイクルを stepFlow で描く", "style": "code", "lines": ["stepFlow(s, [", "  \"ひな形作成…\", \"ローカル開発…\",", "  \"F5 デバッグ…\", \"プロビジョン…\", \"発行…\",", "], 0.55, 1.3, 12.2, 2.1, C.light, C.ink);"], "stamp": "解説 9 枚" }
+          ],
+          "ok": ["2〜9 枚目がそれぞれ 1 つの問いに答えている"],
+          "pit": ["二者択一に見せない。併用が現実的と注記する"],
+          "ref": ["m365-agents-toolkit-guide\\gen.js（2〜9 のスライド）"]
+        },
+        {
+          "title": "構築例とまとめのスライドを書く",
+          "aim": "例① は Step 0〜5、例② は構成図と Phase 0〜3 で書き、最後に暗い背景でまとめと未確認事項を置く。",
+          "screen": { "type": "editor", "title": "gen.js" },
+          "ops": [
+            { "text": "例① の手順を 6 行で書く", "columns": ["Step", "内容"], "rows": [["0", "VS Code＋ATK＋Node.js LTS"], ["1", "Declarative Agent を選ぶ"], ["2", "instruction.txt を書く"], ["3", "capabilities に SharePoint"], ["4", "F5 で Copilot に出す"], ["5", "直して F5、Publish"]] },
+            { "text": "例② の構成図を箱と矢印で描く", "style": "code", "lines": ["s.addShape(\"rightArrow\", { x: x1 + 0.02,", "  y: 2.2, w: x2 - x1 - 0.04, h: 0.3,", "  fill: { color: C.midgray } });"] },
+            { "text": "例② の手順を Phase 0〜3 で書く", "lines": ["Phase 0 準備 / Phase 1 ひな形〜ローカル", "Phase 2 業務ロジック（工数の中心）", "Phase 3 Azure 配信・実機"] },
+            { "text": "まとめは暗い背景にする", "style": "code", "lines": ["const s = slideBase(true);", "title(s, \"まとめと留意事項\", true);"], "stamp": "15 枚" }
+          ],
+          "ok": ["例① の手順だけで実際に作り始められる"],
+          "pit": ["Phase 1 までで止めても確認になる、と段階検証を勧める"],
+          "ref": ["m365-agents-toolkit-guide\\gen.js（10〜15 のスライド）"]
+        }
+      ]
+    },
+    {
+      "title": "生成して確かめる",
+      "steps": [
+        {
+          "title": "gen.js を実行して PPTX を作る",
+          "aim": "Node.js で gen.js を実行し、フォルダーに ATK解説_構築例付き.pptx を書き出す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（m365-agents-toolkit-guide）" },
+          "ops": [
+            { "text": "書き出し先を確かめる", "screen": { "type": "editor", "title": "gen.js（最終行）" }, "style": "code", "lines": ["pres.writeFile({ fileName:", "  \"…/m365-agents-toolkit-guide/", "   ATK解説_構築例付き.pptx\" })", "  .then(() => console.log(\"done\"));"] },
+            { "text": "gen.js を実行する", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（m365-agents-toolkit-guide）" }, "lines": ["> node gen.js", "+done"], "progress": "生成" },
+            { "text": "できたファイルを確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\m365-agents-toolkit-guide" }, "files": ["ATK解説_構築例付き.pptx", "gen.js"], "stamp": "生成完了" }
+          ],
+          "ok": ["done と出て PPTX が上書きされる"],
+          "pit": ["PowerPoint で開いたままだと書き出しに失敗する。閉じてから実行する"],
+          "ref": ["m365-agents-toolkit-guide\\gen.js（最終行）", "m365-agents-toolkit-guide\\ATK解説_構築例付き.pptx"]
+        },
+        {
+          "title": "画像に書き出して見た目を確かめる",
+          "aim": "PowerPoint から全スライドを PNG に書き出し、文字のはみ出しや重なりを 1 枚ずつ確かめる。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\m365-agents-toolkit-guide\\qa\\slides" },
+          "ops": [
+            { "text": "全スライドを PNG で書き出す", "files": ["スライド1.PNG", "スライド2.PNG", "スライド3.PNG", "…", "スライド13.PNG", "スライド14.PNG", "スライド15.PNG"] },
+            { "text": "1280×720 の画像を 1 枚ずつ見る", "screen": { "type": "viewer", "title": "スライド13.PNG - フォト" }, "heading": "構築例② アーキテクチャと処理の流れ", "boxes": [ { "title": "現場担当" }, { "title": "エージェント本体", "tone": "purple" }, { "title": "LLM", "tone": "blue" }, { "title": "登録先" } ], "flow": true },
+            { "text": "見る点を確かめる", "checks": ["文字が箱からはみ出していない", "右下のページ番号が 1〜15 で続く", "矢印が箱の間に収まっている"], "stamp": "15 枚確認" }
+          ],
+          "ok": ["qa\\slides に 15 枚そろっている"],
+          "pit": ["直したら gen.js から作り直し、画像も書き出し直す（古い画像が残る）"],
+          "ref": ["m365-agents-toolkit-guide\\qa\\slides\\スライド13.PNG"]
+        }
+      ]
+    },
+    {
+      "title": "取り込む",
+      "steps": [
+        {
+          "title": "README を書いて取り込む",
+          "aim": "スライドと同梱物（生成スクリプト・確認画像）を README にまとめ、Git に取り込む。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "収録ファイルと同梱物を書く", "heading": "■ 同梱物", "lines": ["JavaScript（1 件）… gen.js", "画像（15 件）… qa/slides/スライド1.PNG ほか"] },
+            { "text": "コミットを確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> git log --oneline", "b52e53a README を追加（概要・収録ファイル・補足）", "3fcb3d1 初期取り込み"], "stamp": "完了" }
+          ],
+          "ok": ["PPTX・gen.js・画像 15 枚がそろって取り込まれている"],
+          "pit": ["gen.js の書き出し先は絶対パス。別の場所では書き換えてから実行する"],
+          "ref": ["m365-agents-toolkit-guide\\README.md"]
+        }
+      ]
+    }
+  ]
+}

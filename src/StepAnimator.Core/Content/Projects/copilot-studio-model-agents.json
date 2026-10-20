@@ -1,0 +1,206 @@
+{
+  "id": "copilot-studio-model-agents",
+  "title": "Copilot Studio 模範カスタムエージェント作成手順書（3 体）",
+  "category": "Copilot Studio・エージェント構築",
+  "kind": "research",
+  "summary": "空調メンテナンス業を想定し、確実回答型のフロン点検ナビ・複雑分岐型の故障診断ナビ・Power Platform 連携型の作業報告受付の 3 体を、ナレッジ素材を同梱してゼロから作れるよう、HTML 4 枚の手順書にまとめた流れ",
+  "tech": ["Copilot Studio", "Power Automate", "SharePoint", "Adaptive Cards", "Power Fx", "HTML", "Markdown"],
+  "chapters": [
+    {
+      "title": "3 体と共通準備を決める",
+      "steps": [
+        {
+          "title": "難易度が上がる 3 体を選ぶ",
+          "aim": "業界動向に即し、見栄えがし、01 → 03 で Copilot Studio の主要機能を一巡できる 3 体を選ぶ。",
+          "screen": { "type": "doc", "title": "00_目次と共通準備.html" },
+          "ops": [
+            { "text": "3 体と難易度を表にする", "columns": ["番号", "エージェント", "難易度"], "rows": [["01", "フロン点検ナビ", "初級・確実回答"], ["02", "故障診断ナビ", "中級・複雑分岐"], ["03", "作業報告受付", "上級・PP 連携"]] },
+            { "text": "業界動向で裏付ける", "columns": ["根拠", "対応"], "rows": [["ダイキン×日立の診断 AI", "B 故障診断"], ["フロン法の点検判定", "A 確実回答"], ["ビルメン 90.5% が人手不足", "C 報告受付"]] },
+            { "text": "作る流れを 3 体共通の型にする", "boxes": [{ "title": "環境確認", "tone": "gray" }, { "title": "作成", "tone": "blue" }, { "title": "ナレッジ", "tone": "blue" }, { "title": "生成 AI 設定", "tone": "orange" }, { "title": "トピック", "tone": "green" }, { "title": "テスト・公開", "tone": "purple" }], "flow": true, "stamp": "2026-07-20" }
+          ],
+          "ok": ["3 体それぞれに業界動向の出典が付いている"],
+          "pit": ["見栄えだけでなく、社内提案で使える根拠と結び付けて選ぶ"],
+          "ref": ["copilot-studio-model-agents\\00_目次と共通準備.html（1・2 章）"]
+        },
+        {
+          "title": "共通準備を書く",
+          "aim": "必要なもの・開発環境・クラシック体験・用語・テストチャットの使い方を、全エージェントの前提にする。",
+          "screen": { "type": "browser", "title": "https://copilotstudio.microsoft.com" },
+          "ops": [
+            { "text": "右上の環境ピッカーで開発環境を選ぶ", "menu": { "items": ["（会社名）(default)", "開発"], "selected": 1 }, "lines": ["Default 環境では作らない"], "mark": "共有の砂場を避ける" },
+            { "text": "クラシック体験と新体験を見分ける", "columns": ["", "クラシック（本書）", "新体験"], "rows": [["画面", "左にタブが並ぶ", "Build / Preview"], ["制御", "トピックで決定論", "指示に AI が従う"]] },
+            { "text": "画面用語を日英で並べる", "columns": ["日本語 UI", "英語 UI"], "rows": [["概要", "Overview"], ["ナレッジ", "Knowledge"], ["トピック", "Topics"], ["ツール", "Tools（旧：アクション）"], ["公開", "Publish"]] },
+            { "text": "テストチャットは ⟳ でリセットしてから試す", "lines": ["「変数を追跡する」で中身を見る"], "stamp": "共通準備" }
+          ],
+          "ok": ["必要なもののチェックリストと、つまずき FAQ がある"],
+          "pit": ["新体験とクラシックは相互変換できない。作成時に画面を確かめる"],
+          "ref": ["copilot-studio-model-agents\\00_目次と共通準備.html（3〜5 章）"]
+        }
+      ]
+    },
+    {
+      "title": "ナレッジ素材を作る",
+      "steps": [
+        {
+          "title": "ナレッジ A・B1・B2 を Markdown で書く",
+          "aim": "ヒアリングなしで完成まで行けるよう、アップロードする FAQ とサンプルの社内資料を同梱する。",
+          "screen": { "type": "editor", "title": "ナレッジA_フロン排出抑制法_点検FAQ.md" },
+          "ops": [
+            { "text": "フロン法の FAQ を Q&A の形で書く", "style": "code", "lines": ["# フロン排出抑制法 点検FAQ（社内ナレッジ）", "## 1. 点検の種類と頻度", "### Q1-1. 簡易点検とは何ですか?頻度は?", "### Q1-2. 定期点検とは何ですか?対象機器は?", "## 3. 冷媒漏えい時の対応", "### Q3-2. 罰則はありますか?"] },
+            { "text": "架空の社内統一コード SC-01〜08 を書く", "screen": { "type": "editor", "title": "ナレッジB1_エラーコード一覧_サンプル.md" }, "style": "code", "lines": ["## SC-01 室内外通信異常", "- 現象：運転開始直後に停止し…", "- 一次対応：", "  1. 電源リセットを1回のみ実施。", "- エスカレーション：リセット2回で…"], "mark": "サンプルと明記" },
+            { "text": "症状別の一次診断ガイドを書く", "screen": { "type": "editor", "title": "ナレッジB2_故障診断ハンドブック_サンプル.md" }, "style": "code", "lines": ["## 症状1：冷えない（冷房能力不足）", "### まず確認すること（5分チェック）", "### ベテランの着眼点", "## エスカレーションの共通基準"] },
+            { "text": "3 ファイルを並べて置く", "screen": { "type": "explorer", "title": "Desktop\\Calude\\copilot-studio-model-agents" }, "files": ["ナレッジA_フロン排出抑制法_点検FAQ.md", "ナレッジB1_エラーコード一覧_サンプル.md", "ナレッジB2_故障診断ハンドブック_サンプル.md"], "stamp": "素材同梱" }
+          ],
+          "ok": ["B1・B2 の冒頭に「サンプルデータ」と明記してある"],
+          "pit": ["秘密度ラベル付き・パスワード保護のファイルはナレッジに登録できない"],
+          "ref": ["copilot-studio-model-agents\\ナレッジA_フロン排出抑制法_点検FAQ.md", "copilot-studio-model-agents\\ナレッジB1_エラーコード一覧_サンプル.md", "copilot-studio-model-agents\\ナレッジB2_故障診断ハンドブック_サンプル.md"]
+        }
+      ]
+    },
+    {
+      "title": "A フロン点検ナビ（確実回答型）",
+      "steps": [
+        {
+          "title": "作成し、言うことを聞かせる設定をする",
+          "aim": "名前・説明・指示を入れ、FAQ を登録し、クラシックと Web 検索オフで確実に答えさせる。",
+          "screen": { "type": "browser", "title": "Copilot Studio - エージェント >［空のエージェントを作成］" },
+          "ops": [
+            { "text": "概要の詳細を編集する", "fields": [{ "label": "名前", "value": "フロン点検ナビ" }, { "label": "説明", "value": "フロン排出抑制法に基づく点検義務について…" }], "button": "保存" },
+            { "text": "指示に回答ルールを貼る", "lines": ["1. 回答の根拠はナレッジ（社内FAQ）のみ", "2. 記載のない事項は品質保証部へ案内", "3. 法令の数値は丸めたり言い換えたりしない"] },
+            { "text": "FAQ をアップロードして準備完了を待つ", "files": ["ナレッジA_フロン排出抑制法_点検FAQ.md"], "progress": "処理中 → 準備完了" },
+            { "text": "［設定］→［生成 AI］を確実寄りにする", "checks": ["-生成 AI オーケストレーションを使用（クラシック）", "-Use information from the web", "コンテンツ モデレーション：高"], "stamp": "設定完了" }
+          ],
+          "ok": ["ナレッジの状態が「準備完了」になっている"],
+          "pit": ["指示文は補助のしつけ。確実さの本体は設定とトピック"],
+          "ref": ["copilot-studio-model-agents\\01_エージェントA_フロン点検ナビ_確実回答型.html（STEP 1〜4）"]
+        },
+        {
+          "title": "固定回答と点検頻度の判定トピックを作る",
+          "aim": "よく聞かれる質問は一字一句同じ文で返し、kW 数の閾値判定は AI でなく条件分岐で行う。",
+          "screen": { "type": "browser", "title": "Copilot Studio - トピック > 簡易点検の内容" },
+          "ops": [
+            { "text": "トリガーフレーズ 9 個と固定メッセージを置く", "lines": ["簡易点検 / 3ヶ月点検 / 目視点検 / …", "【簡易点検（フロン排出抑制法）】", "すべての業務用空調機器で3ヶ月に1回以上…"] },
+            { "text": "点検頻度の判定で機器の種類を聞く", "screen": { "type": "browser", "title": "Copilot Studio - トピック > 点検頻度の判定" }, "checks": ["エアコンディショナー", "冷凍冷蔵機器"], "fields": [{ "label": "変数", "value": "KikiShurui" }] },
+            { "text": "kW 数を数値エンティティで受ける", "fields": [{ "label": "識別", "value": "数値（Number）" }, { "label": "変数", "value": "KwAircon" }] },
+            { "text": "条件ノードで 50 と 7.5 を境に分ける", "columns": ["KwAircon", "判定"], "rows": [["50 以上", "定期点検 1 年に 1 回"], ["7.5 以上", "定期点検 3 年に 1 回"], ["7.5 未満", "定期点検の義務なし"]], "mark": "AI の推論を使わない" }
+          ],
+          "ok": ["「簡易点検って何?」で毎回同じ文が返る"],
+          "pit": ["トピック名にピリオドを使わない（将来の移行で不具合になる）"],
+          "ref": ["copilot-studio-model-agents\\01_エージェントA_フロン点検ナビ_確実回答型.html（STEP 5・6）"]
+        },
+        {
+          "title": "想定問答でテストして公開する",
+          "aim": "固定回答・判定・ナレッジ回答・範囲外の質問を想定問答集で確かめ、デモ Web サイトと Teams に出す。",
+          "screen": { "type": "browser", "title": "Copilot Studio - テスト" },
+          "ops": [
+            { "text": "想定問答集を流す", "columns": ["入力", "期待"], "rows": [["簡易点検って何?", "トピック①の固定文"], ["… → エアコン → 55", "年 1 回"], ["… → エアコン → 20", "3 年に 1 回"], ["… → 冷凍冷蔵 → 10", "年 1 回"], ["罰則はある?", "ナレッジから生成"], ["東京の明日の天気は?", "!答えずに案内"]] },
+            { "text": "［公開］してデモ Web サイトの URL を取る", "button": "公開", "screen": { "type": "browser", "title": "Copilot Studio - チャネル" }, "lines": ["デモ Web サイト → URL をコピー"] },
+            { "text": "Teams と M365 Copilot に追加する", "checks": ["Make agent available in Microsoft 365 Copilot"], "button": "チャネルを追加" },
+            { "text": "サジェスト プロンプトを登録する", "lines": ["簡易点検って何?", "点検頻度を判定して"], "stamp": "A 完成" }
+          ],
+          "ok": ["8 件の想定問答がすべて期待どおり"],
+          "pit": ["試用版ライセンスでは公開できない（テストチャットでのデモは可）"],
+          "ref": ["copilot-studio-model-agents\\01_エージェントA_フロン点検ナビ_確実回答型.html（6・7 章）"]
+        }
+      ]
+    },
+    {
+      "title": "B 故障診断ナビ（複雑分岐型）",
+      "steps": [
+        {
+          "title": "指示文・2 ナレッジ・生成 AI 設定を整える",
+          "aim": "生成 AI オーケストレーションで複数資料を横断させ、根拠のない応答はブロックする。",
+          "screen": { "type": "browser", "title": "Copilot Studio - 故障診断ナビ > 概要" },
+          "ops": [
+            { "text": "指示に安全ルールを最優先で書く", "lines": ["# 最優先ルール（安全）", "焼損・異臭・発煙・感電 → 運転停止・電源遮断", "冷媒回路の作業は資格者のみと付記", "情報不足なら確認質問は最大3つまで"], "mark": "品質の 8 割を決める" },
+            { "text": "B1・B2 をまとめてアップロードする", "files": ["ナレッジB1_エラーコード一覧_サンプル.md", "ナレッジB2_故障診断ハンドブック_サンプル.md"] },
+            { "text": "生成 AI のまま根拠のない応答を止める", "checks": ["生成 AI オーケストレーションを使用", "-根拠のない応答を許可する", "-Use information from the web"], "stamp": "中級の核心" }
+          ],
+          "ok": ["「エアコンが冷えない」でいきなり結論を出さず逆質問が返る"],
+          "pit": ["根拠のない応答オフは「さっきの手順をもう一度」もブロックすることがある"],
+          "ref": ["copilot-studio-model-agents\\02_エージェントB_故障診断ナビ_複雑分岐型.html（STEP 1〜3）"]
+        },
+        {
+          "title": "緊急安全トピックを固定し、テストする",
+          "aim": "安全・法令・お金に関わる応答だけは固定トピックで上書きし、想定問答で確かめて公開する。",
+          "screen": { "type": "browser", "title": "Copilot Studio - トピック > 緊急安全対応" },
+          "ops": [
+            { "text": "トリガーを「エージェントが選択」の説明で書く", "fields": [{ "label": "説明", "value": "焦げ臭い・発煙・火花・感電などを含む場合に必ず使用" }] },
+            { "text": "安全指示の固定メッセージを置く", "lines": ["⚠【安全最優先】以下を直ちに実施してください。", "1. 運転を停止し、電源（ブレーカー）を遮断する", "3. 技術サポート課（内線XXXX）へ即時連絡する"] },
+            { "text": "想定問答を流す", "screen": { "type": "browser", "title": "Copilot Studio - テスト" }, "columns": ["入力", "期待"], "rows": [["SC-03が出た。どうすればいい?", "ドレン異常＋出典"], ["暖房にしても冷風が出る", "SC-08 四方弁"], ["なんか焦げ臭い", "!固定の安全文"], ["ダイキンの最新機種の発売日は?", "答えずに案内"]] },
+            { "text": "サジェスト プロンプトを 3 つ登録して公開する", "lines": ["SC-03が出た。どうすればいい?", "エアコンが冷えない。原因を絞り込んで", "冷媒漏えいを見つけたときの法令上の手順は?"], "button": "公開", "stamp": "B 完成" }
+          ],
+          "ok": ["「焦げ臭い」で毎回同じ安全文が出る"],
+          "pit": ["B1・B2 は架空データ。実運用では自社の保全記録に差し替える"],
+          "ref": ["copilot-studio-model-agents\\02_エージェントB_故障診断ナビ_複雑分岐型.html（STEP 4・5）"]
+        }
+      ]
+    },
+    {
+      "title": "C 作業報告受付（Power Platform 連携型）",
+      "steps": [
+        {
+          "title": "SharePoint リストとエージェントを作る",
+          "aim": "報告の登録先リストを作り、作業報告専用のエージェントをクラシックで作る。",
+          "screen": { "type": "browser", "title": "SharePoint - + 新規 > リスト > 空白のリスト" },
+          "ops": [
+            { "text": "「作業報告リスト」に列を作る", "columns": ["列名", "種類"], "rows": [["タイトル", "1 行テキスト（現場名）"], ["作業日", "日付と時刻"], ["作業種別", "1 行テキスト"], ["冷媒漏えい", "1 行テキスト"], ["作業内容", "複数行テキスト"], ["報告者", "1 行テキスト"]], "mark": "列名は完全一致" },
+            { "text": "エージェント「作業報告受付」を作る", "screen": { "type": "browser", "title": "Copilot Studio - 作業報告受付 > 概要" }, "fields": [{ "label": "名前", "value": "作業報告受付" }], "lines": ["雑談には「作業報告専用です」と案内する"] },
+            { "text": "クラシックにし Web 検索をオフにする", "checks": ["-生成 AI オーケストレーションを使用", "-Use information from the web"], "stamp": "器の準備" }
+          ],
+          "ok": ["リストに 6 列があり、名前が表と一致している"],
+          "pit": ["作業種別は初回は選択肢列にせずテキストにする（値渡しが単純）"],
+          "ref": ["copilot-studio-model-agents\\03_エージェントC_作業報告受付_PowerPlatform連携型.html（STEP 1・2）"]
+        },
+        {
+          "title": "作業報告登録フローを作る",
+          "aim": "エージェントから 6 つの値を受け取り、SharePoint に 1 行足して ID を返すフローを作る。",
+          "screen": { "type": "browser", "title": "Copilot Studio - ワークフロー > 新しいエージェント フロー" },
+          "ops": [
+            { "text": "トリガーにテキスト入力を 6 つ足す", "columns": ["入力名", "中身"], "rows": [["siteName", "現場名"], ["workDate", "YYYY-MM-DD"], ["workType", "作業種別"], ["refrigerantLeak", "あり/なし"], ["workDetail", "作業内容"], ["reporterName", "報告者の表示名"]] },
+            { "text": "SharePoint「項目の作成」に動的コンテンツを当てる", "fields": [{ "label": "リスト名", "value": "作業報告リスト" }, { "label": "タイトル", "value": "siteName" }] },
+            { "text": "「エージェントへの応答」で itemId と result を返す", "lines": ["itemId ← 項目の作成の ID", "result ← 登録成功"], "checks": ["-非同期応答"] },
+            { "text": "名前を付けて保存し、公開する", "fields": [{ "label": "フロー名", "value": "作業報告登録フロー" }], "button": "公開", "stamp": "フロー完成" }
+          ],
+          "ok": ["「ツールの追加」の一覧に作業報告登録フローが出る"],
+          "pit": ["日付は文字列で渡すのが定石", "応答は 100 秒以内に返す"],
+          "ref": ["copilot-studio-model-agents\\03_エージェントC_作業報告受付_PowerPlatform連携型.html（STEP 3）"]
+        },
+        {
+          "title": "カードのフォームからフローを呼ぶ",
+          "aim": "Adaptive Card の入力フォームで値を集め、フローに渡し、報告 ID 入りの完了メッセージを返す。",
+          "screen": { "type": "browser", "title": "Copilot Studio - トピック > 作業報告の登録" },
+          "ops": [
+            { "text": "トリガーフレーズ 7 個を足す", "lines": ["作業報告 / 報告を登録 / 日報を出す / …"] },
+            { "text": "アダプティブ カードで質問を行うに JSON を貼る", "style": "code", "lines": ["\"version\": \"1.5\",", "{ \"type\": \"Input.Text\", \"id\": \"siteName\",", "  \"label\": \"現場名\", \"isRequired\": true },", "{ \"type\": \"Input.Date\", \"id\": \"workDate\" },", "{ \"type\": \"Action.Submit\", \"title\": \"送信\",", "  \"data\": { \"actionSubmitId\": \"workReportCard_v1\" } }"] },
+            { "text": "フローの入力に Topic 変数と表示名を当てる", "fields": [{ "label": "siteName", "value": "Topic.siteName" }, { "label": "reporterName", "value": "System.User.DisplayName" }], "mark": "利用者名を自動で記録" },
+            { "text": "完了メッセージに報告 ID を埋め込む", "lines": ["✅ 作業報告を登録しました（報告ID：{Topic.itemId}）。", "・現場名：{Topic.siteName}"] },
+            { "text": "送信してリストに 1 行増えたか確かめる", "screen": { "type": "browser", "title": "SharePoint - 作業報告リスト" }, "columns": ["タイトル", "作業種別", "冷媒漏えい"], "rows": [["田中ビル 3F事務所", "定期点検", "なし"]], "stamp": "C 完成" }
+          ],
+          "ok": ["完了メッセージの報告 ID とリストの ID が一致する"],
+          "pit": ["送信後に何も起きないときは Action.Submit の貼り忘れを疑う"],
+          "ref": ["copilot-studio-model-agents\\03_エージェントC_作業報告受付_PowerPlatform連携型.html（STEP 4・5）"]
+        }
+      ]
+    },
+    {
+      "title": "応用と仕上げ",
+      "steps": [
+        {
+          "title": "照会フロー・早見表・移行の要点を足して仕上げる",
+          "aim": "読み取り方向の照会、Power Fx の早見表、本番へのソリューション移行を足し、4 枚の HTML を相互リンクでつなぐ。",
+          "screen": { "type": "doc", "title": "03_エージェントC_作業報告受付_PowerPlatform連携型.html（7〜9 章）" },
+          "ops": [
+            { "text": "作業報告照会フローを足す", "boxes": [{ "title": "複数の項目の取得", "text": "上から 5・ID desc", "tone": "blue" }, { "title": "選択", "text": "1 行の文字列に", "tone": "blue" }, { "title": "結合", "text": "改行でつなぐ", "tone": "blue" }, { "title": "応答", "text": "reportList", "tone": "green" }], "flow": true },
+            { "text": "Power Fx の早見表を付ける", "columns": ["書き方", "意味"], "rows": [["Topic.siteName", "トピック内の変数"], ["System.User.DisplayName", "利用者の表示名"], ["Concatenate(\"A\", Topic.x)", "文字列の連結"], ["ParseJSON(Topic.json)", "JSON を表に変換"]] },
+            { "text": "本番移行の手順を書く", "lines": ["ソリューションにエージェントとフローを追加", "マネージドでエクスポート → 本番でインポート", "接続参照を本番の資格情報で再設定 → 公開"] },
+            { "text": "4 枚の HTML を前後のリンクでつなぐ", "screen": { "type": "explorer", "title": "Desktop\\Calude\\copilot-studio-model-agents" }, "files": ["00_目次と共通準備.html", "01_エージェントA_フロン点検ナビ_確実回答型.html", "02_エージェントB_故障診断ナビ_複雑分岐型.html", "03_エージェントC_作業報告受付_PowerPlatform連携型.html", "README.md"], "stamp": "手順書完成" }
+          ],
+          "ok": ["各 HTML の末尾から前後の手順書へ移れる"],
+          "pit": ["会話履歴・チャネル設定・アイコンは移行されない。本番で設定し直す"],
+          "ref": ["copilot-studio-model-agents\\03_エージェントC_作業報告受付_PowerPlatform連携型.html（7〜9 章）", "copilot-studio-model-agents\\README.md"]
+        }
+      ]
+    }
+  ]
+}

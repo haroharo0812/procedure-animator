@@ -1,0 +1,234 @@
+{
+  "id": "citizen-dev-mgmt",
+  "title": "市民開発アプリ管理システム",
+  "category": "業務システム（C# / .NET）",
+  "kind": "dev",
+  "summary": "市民開発アプリの開発タスクを推進事務局と現場が一緒に管理する WinForms と SQL Server のアプリを、タスク一覧・ガントチャート・月別状況・チャットの 4 要件から作り、182 件のテストと画面の自動撮影で確かめた流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "SQL Server", "sqlcmd", "PowerShell", "xUnit"],
+  "chapters": [
+    {
+      "title": "要件と設計を決める",
+      "steps": [
+        {
+          "title": "4 つの要件と利用者の役割を決める",
+          "aim": "依頼された 4 つの機能と、管理システムとして要る機能・役割を最初に整理する。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md" },
+          "ops": [
+            { "text": "依頼された 4 つの要件を書く", "columns": ["#", "要件", "画面"], "rows": [["①", "タスク一覧と詳細（目的別カテゴリ）", "タスク一覧・詳細"], ["②", "ガントチャート", "ガントチャート"], ["③", "月別開発状況の確認", "月別開発状況"], ["④", "タスクごとのチャット", "タスク詳細のタブ"]] },
+            { "text": "管理システムとして足す機能を書く", "heading": "■ あわせて作るもの", "lines": ["ダッシュボード・アプリ台帳・マスタ管理", "ログインと役割・変更履歴・CSV 出力", "依存関係の循環チェック・楽観的排他制御"] },
+            { "text": "役割を 5 つに分ける", "columns": ["役割コード", "名称", "権限"], "rows": [["ADMIN", "システム管理者", "全機能"], ["PM", "推進事務局", "タスク・アプリ・マスタ"], ["DEV", "市民開発者", "登録・編集・チャット"], ["REVIEWER", "レビュア", "編集・チャット"], ["VIEWER", "閲覧のみ", "参照のみ"]], "stamp": "要件決定" }
+          ],
+          "ok": ["要件 ①〜④ がどの画面で満たされるか対応が取れている"],
+          "pit": ["権限は画面だけでなくサービス層でも確かめる"],
+          "ref": ["citizen-dev-mgmt\\docs\\設計書.md", "citizen-dev-mgmt\\README.md"]
+        },
+        {
+          "title": "画面と処理の層を分ける",
+          "aim": "画面に依存しない日程計算・集計・入力チェックを Core に集め、単体テストで確かめられる形にする。",
+          "screen": { "type": "stage", "title": "システム構成" },
+          "ops": [
+            { "text": "3 つの層を決める", "boxes": [ { "title": "App", "text": "WinForms の画面・部品", "tone": "blue" }, { "title": "Core", "text": "Services・Repositories・Data", "tone": "green" }, { "title": "SQL Server", "text": "CitizenDevMgmtDb", "tone": "gray" } ], "flow": true },
+            { "text": "データアクセスは ORM を使わずパラメータ化 SQL にする", "boxes": [ { "title": "Microsoft.Data.SqlClient", "text": "ADO.NET・パラメータ化", "tone": "purple" } ] },
+            { "text": "ガントは「座標計算」と「描画」を分ける", "note": { "title": "分ける理由", "text": "座標計算を Core に置けば画面なしでテストできる", "tone": "blue" }, "stamp": "構成決定" }
+          ],
+          "ok": ["Core が Windows フォームを参照していない"],
+          "pit": ["デザイナーファイルを使わず、コードビハインドだけで画面を組む"],
+          "ref": ["citizen-dev-mgmt\\docs\\設計書.md（3. システム構成）"]
+        }
+      ]
+    },
+    {
+      "title": "ソリューションと DB を作る",
+      "steps": [
+        {
+          "title": "4 つのプロジェクトを作る",
+          "aim": "Core・App・Tests に、画面を撮影して確かめる UiSmoke を足し、.slnx でフォルダーごとにまとめる。",
+          "screen": { "type": "editor", "title": "CitizenDevMgmt.slnx" },
+          "ops": [
+            { "text": "src・tests・tools の 3 つのフォルダーに分けて入れる", "lines": ["<Folder Name=\"/src/\">", "  <Project Path=\"src/CitizenDevMgmt.App/…App.csproj\" />", "  <Project Path=\"src/CitizenDevMgmt.Core/…Core.csproj\" />", "<Folder Name=\"/tests/\">", "  <Project Path=\"tests/CitizenDevMgmt.Tests/…\" />", "<Folder Name=\"/tools/\">", "  <Project Path=\"tools/CitizenDevMgmt.UiSmoke/…\" />"] },
+            { "text": "Core は net10.0 にして SqlClient を入れる", "screen": { "type": "editor", "title": "src\\CitizenDevMgmt.Core\\CitizenDevMgmt.Core.csproj" }, "lines": ["<TargetFramework>net10.0</TargetFramework>", "<PackageReference Include=\"Microsoft.Data.SqlClient\"", "                  Version=\"7.1.0\" />", "<InternalsVisibleTo Include=\"CitizenDevMgmt.Tests\" />"] },
+            { "text": "App は WinForms にし、既定の文字を決める", "screen": { "type": "editor", "title": "src\\CitizenDevMgmt.App\\CitizenDevMgmt.App.csproj" }, "lines": ["<TargetFramework>net10.0-windows</TargetFramework>", "<UseWindowsForms>true</UseWindowsForms>", "<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>", "<ApplicationDefaultFont>Yu Gothic UI, 9pt</ApplicationDefaultFont>"], "stamp": "4 プロジェクト" }
+          ],
+          "ok": ["ソリューションを開くと /src/ /tests/ /tools/ に 4 つが並ぶ"],
+          "pit": ["App のターゲットは net10.0-windows。Core は net10.0 のままにする"],
+          "ref": ["citizen-dev-mgmt\\CitizenDevMgmt.slnx", "citizen-dev-mgmt\\src\\CitizenDevMgmt.Core\\CitizenDevMgmt.Core.csproj"]
+        },
+        {
+          "title": "スキーマを SQL で書く",
+          "aim": "11 のテーブルと 3 つのビューを作り、日付の前後や進捗の範囲は CHECK 制約で DB 側でも守る。",
+          "screen": { "type": "editor", "title": "db\\01_schema.sql" },
+          "ops": [
+            { "text": "DB 名を :setvar で切り替えられるようにする", "lines": [":setvar DbName \"CitizenDevMgmtDb\"", "IF DB_ID(N'$(DbName)') IS NULL", "    CREATE DATABASE [$(DbName)] COLLATE Japanese_CI_AS;"], "mark": "テスト用 DB にも使う" },
+            { "text": "テーブルをマスタ・台帳・明細・ログに分ける", "columns": ["区分", "テーブル"], "rows": [["マスタ", "m_department・m_user・m_category"], ["マスタ", "m_platform・m_status"], ["台帳", "t_app"], ["明細", "t_task・t_task_dependency"], ["明細", "t_task_comment・t_task_comment_read"], ["ログ", "t_task_history"]] },
+            { "text": "t_task に CHECK 制約と rowversion を付ける", "lines": ["CONSTRAINT CK_t_task_progress CHECK (progress_rate BETWEEN 0 AND 100),", "CONSTRAINT CK_t_task_plan_span CHECK (", "  planned_start_date <= planned_end_date),", "CONSTRAINT CK_t_task_selfparent CHECK (parent_task_id <> task_id)", "row_version rowversion"] },
+            { "text": "一覧用のビューを作る", "files": ["v_task_list", "v_app_summary", "v_task_chat_summary"], "stamp": "11 表 + 3 ビュー" }
+          ],
+          "ok": ["sqlcmd で 01_schema.sql が最後まで通る"],
+          "pit": ["遅延日数は v_task_list で計算し、一覧・ガント・集計で同じ値を使う"],
+          "ref": ["citizen-dev-mgmt\\db\\01_schema.sql"]
+        },
+        {
+          "title": "マスタとデモデータを用意する",
+          "aim": "目的別カテゴリ 8 種などのマスタと、いつ流してもガントと月別集計が成立するデモデータを入れる。",
+          "screen": { "type": "editor", "title": "db\\02_seed_master.sql" },
+          "ops": [
+            { "text": "目的別カテゴリを MERGE で入れ、表示色を持たせる", "columns": ["コード", "名称", "色"], "rows": [["EFFICIENCY", "業務効率化・自動化", "#2E75B6"], ["PAPERLESS", "ペーパーレス・脱紙帳票", "#548235"], ["DATAVIZ", "データ可視化・分析", "#7030A0"], ["GOVERNANCE", "内部統制・ガバナンス", "#BF4040"], ["INTEGRATION", "基幹システム連携", "#2F9C95"], ["ENABLEMENT", "人材育成・内製化推進", "#6F7B8A"]] },
+            { "text": "状態は status_kind で 5 区分にそろえる", "lines": ["NOT_STARTED / IN_PROGRESS / DONE / SUSPENDED / CANCELED"], "style": "plain" },
+            { "text": "デモデータは実行年の 1 月 1 日と実行日から相対で作る", "screen": { "type": "editor", "title": "db\\03_seed_demo.sql" }, "note": { "title": "相対の日付", "text": "いつ流し直してもガントと月別集計が成り立つ", "tone": "green" }, "stamp": "データ準備" }
+          ],
+          "ok": ["MERGE なので 02_seed_master.sql を何度流しても重複しない"],
+          "pit": ["03_seed_demo.sql を流し直すと明細系のデータは作り直される"],
+          "ref": ["citizen-dev-mgmt\\db\\02_seed_master.sql", "citizen-dev-mgmt\\db\\03_seed_demo.sql"]
+        },
+        {
+          "title": "DB 構築スクリプトを作る",
+          "aim": "文字コードの正規化から 3 本の SQL の実行までを 1 つのコマンドで終わらせる。",
+          "screen": { "type": "editor", "title": "build\\normalize-sql-encoding.ps1" },
+          "ops": [
+            { "text": "SQL を UTF-8 BOM 付き・CRLF にそろえる", "lines": ["$utf8Bom = New-Object System.Text.UTF8Encoding($true)", "$text = ($text -replace \"`r`n\", \"`n\") -replace \"`n\", \"`r`n\"", "[System.IO.File]::WriteAllText($f.FullName, $text, $utf8Bom)"], "note": { "title": "BOM が要る理由", "text": "BOM なしだと全角の -- コメントが次の行を巻き込む", "tone": "orange" } },
+            { "text": ":setvar を書き換えた一時コピーを sqlcmd で流す", "screen": { "type": "editor", "title": "build\\setup-database.ps1" }, "lines": ["param([string]$Server = \".\\SQLEXPRESS\",", "      [string]$DatabaseName = \"CitizenDevMgmtDb\",", "      [switch]$SkipDemoData)", "sqlcmd -S $Server -E -C -b -i $temp"] },
+            { "text": "スクリプトを流す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（citizen-dev-mgmt）" }, "lines": ["> pwsh -File build\\setup-database.ps1", "[1/4] SQL ファイルの文字コードを正規化します", "[2/4] 01_schema.sql を実行します", "[3/4] 02_seed_master.sql を実行します", "[4/4] 03_seed_demo.sql を実行します", "+データベースの準備が完了しました。"], "stamp": "DB 構築" }
+          ],
+          "ok": ["接続先と DB 名が最後に表示される"],
+          "pit": ["sqlcmd の -v は :setvar より弱いので、一時コピーの行を書き換える"],
+          "ref": ["citizen-dev-mgmt\\build\\setup-database.ps1", "citizen-dev-mgmt\\build\\normalize-sql-encoding.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "業務ロジックを作る（Core）",
+      "steps": [
+        {
+          "title": "SQL の実行とリポジトリを作る",
+          "aim": "接続設定と実行ヘルパーを用意し、タスク・アプリ・チャット・履歴・集計の SQL をリポジトリに分ける。",
+          "screen": { "type": "explorer", "title": "src\\CitizenDevMgmt.Core" },
+          "ops": [
+            { "text": "Core のフォルダーを分ける", "lines": ["CitizenDevMgmt.Core/", "  Data/          接続設定・実行ヘルパー", "  Models/        エンティティ・集計モデル", "  Repositories/  SQL", "  Services/      入力チェック・集計・認証"], "style": "tree" },
+            { "text": "接続文字列は環境変数があればそれを優先する", "screen": { "type": "editor", "title": "src\\CitizenDevMgmt.App\\appsettings.json" }, "lines": ["\"CitizenDevMgmt\": \"Server=.\\\\SQLEXPRESS;", "  Database=CitizenDevMgmtDb;Trusted_Connection=True;…\"", "\"ChatRefreshSeconds\": 30"], "mark": "CITIZENDEV_CONNECTION" },
+            { "text": "更新は rowversion が一致したときだけ通す", "screen": { "type": "editor", "title": "src\\CitizenDevMgmt.Core\\Repositories\\TaskRepository.cs" }, "lines": ["AND (@RowVersion IS NULL OR row_version = @RowVersion);", "if (affected == 0)", "    throw new ConcurrencyConflictException(", "        \"他の利用者が先にこのタスクを更新したため…\");"], "stamp": "楽観的排他" }
+          ],
+          "ok": ["2 人で同じタスクを保存すると、後の人に競合が出る"],
+          "pit": ["SQL に値を文字列で埋め込まない。必ずパラメータにする"],
+          "ref": ["citizen-dev-mgmt\\src\\CitizenDevMgmt.Core\\Data\\SqlDatabase.cs", "citizen-dev-mgmt\\src\\CitizenDevMgmt.Core\\Repositories\\TaskRepository.cs", "citizen-dev-mgmt\\src\\CitizenDevMgmt.Core\\Data\\AppConfig.cs"]
+        },
+        {
+          "title": "入力チェックと日程のルールを作る",
+          "aim": "必須・日付の前後・完了時の補正を入力チェックにまとめ、依存関係の循環と日程の矛盾を見つける。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md（6. 業務ルール）" },
+          "ops": [
+            { "text": "業務ルールと実装の場所を対にする", "columns": ["ルール", "実装"], "rows": [["件名 120 文字以内・必須項目", "TaskValidator.Validate"], ["完了なら進捗 100%・実績終了日", "TaskValidator.Normalize"], ["子を持つタスクは削除不可", "TaskService.Delete"], ["親は子から期間・工数を再集計", "RecalculateParent"], ["依存の循環禁止", "WouldCreateCycle"]] },
+            { "text": "後続から辿って先行に戻れたら循環と判定する", "screen": { "type": "editor", "title": "src\\CitizenDevMgmt.Core\\Services\\ScheduleAnalyzer.cs" }, "lines": ["if (predecessorTaskId == successorTaskId) return true;", "// 後続タスクから辿って先行タスクに戻れるなら循環になる", "var visited = new HashSet<int>();"] },
+            { "text": "FS 依存で後続が先に始まるものを日程の矛盾として出す", "lines": ["public static List<ScheduleIssue> FindDependencyIssues(…)", "public static int CalculateDelayDays(TaskItem task, DateTime today)"], "stamp": "業務ルール" }
+          ],
+          "ok": ["循環になる依存関係は登録できない"],
+          "pit": ["サマリ行（親タスク）は予定日が無くてもよい。明細だけ必須にする"],
+          "ref": ["citizen-dev-mgmt\\src\\CitizenDevMgmt.Core\\Services\\TaskValidator.cs", "citizen-dev-mgmt\\src\\CitizenDevMgmt.Core\\Services\\ScheduleAnalyzer.cs", "citizen-dev-mgmt\\src\\CitizenDevMgmt.Core\\Services\\TaskService.cs"]
+        },
+        {
+          "title": "ガントの座標と月別の集計を計算する",
+          "aim": "日付を横位置に変える計算と、月ごとの起票・着手・完了・仕掛・工数の集計を画面から切り離して作る。",
+          "screen": { "type": "editor", "title": "src\\CitizenDevMgmt.Core\\Services\\GanttLayout.cs" },
+          "ops": [
+            { "text": "表示単位ごとに 1 日の幅を決める", "lines": ["public double PixelsPerDay => Scale switch", "{", "    GanttScale.Day => 26.0,", "    GanttScale.Week => 8.0,", "    _ => 3.0 // 月", "};"] },
+            { "text": "日付と横位置を行き来する", "lines": ["public double XOf(DateTime date)", "    => (date.Date - RangeStart).Days * PixelsPerDay;", "public DateTime DateOf(double x)", "    => RangeStart.AddDays(Math.Floor(x / PixelsPerDay));"] },
+            { "text": "月別の集計の約束を決める", "screen": { "type": "doc", "title": "docs\\設計書.md（4.3 集計上の約束）" }, "lines": ["サマリ行は件数・工数の集計から除く", "過去月は月末時点、当月は基準日時点で数える", "予定工数は予定期間で日割りして按分", "実績工数は完了した月にまとめて計上"], "stamp": "計算を分離" }
+          ],
+          "ok": ["MonthlyReportBuilder と SQL が同じ判定でサマリ行を除く"],
+          "pit": ["基準日より後の月は実績が無いので「－」にする（0 にしない）"],
+          "ref": ["citizen-dev-mgmt\\src\\CitizenDevMgmt.Core\\Services\\GanttLayout.cs", "citizen-dev-mgmt\\src\\CitizenDevMgmt.Core\\Services\\MonthlyReportBuilder.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "メイン画面とタスク一覧を作る",
+          "aim": "左のナビゲーションで 6 つの画面を切り替え、タスク一覧は目的別カテゴリの色と未読件数で見分けられるようにする。",
+          "screen": { "type": "viewer", "title": "市民開発アプリ管理システム" },
+          "ops": [
+            { "text": "左に 6 つの画面の入口を置く", "lines": ["ダッシュボード", "タスク一覧・詳細", "ガントチャート", "月別開発状況", "アプリ台帳", "マスタ管理"], "style": "bullets" },
+            { "text": "ダッシュボードに KPI を並べる", "boxes": [ { "title": "全タスク", "tone": "blue" }, { "title": "進行中", "tone": "blue" }, { "title": "遅延", "tone": "red" }, { "title": "期限間近", "tone": "orange" }, { "title": "今月完了", "tone": "green" }, { "title": "未読チャット", "tone": "purple" } ] },
+            { "text": "一覧は行頭にカテゴリの色帯、チャット列に未読を出す", "clear": true, "columns": ["コード", "件名", "状態", "遅延", "チャット"], "rows": [["TSK-0001", "（タスク件名）", "進行中", "!3 日", "● 9（未読3）"]], "mark": "遅延は赤字" },
+            { "text": "絞り込みを並べる", "checks": ["完了・中止を除く", "-遅延のみ", "-自分の担当のみ"], "button": "CSV出力", "stamp": "一覧完成" }
+          ],
+          "ok": ["F5 で今の画面を読み直せる"],
+          "pit": ["CSV は UTF-8 BOM 付きで出し、Excel で文字化けさせない"],
+          "ref": ["citizen-dev-mgmt\\src\\CitizenDevMgmt.App\\Forms\\MainForm.cs", "citizen-dev-mgmt\\src\\CitizenDevMgmt.App\\Views\\DashboardView.cs", "citizen-dev-mgmt\\src\\CitizenDevMgmt.App\\Views\\TaskListView.cs"]
+        },
+        {
+          "title": "タスク詳細とチャットを作る",
+          "aim": "左に入力項目、右にチャット・依存関係・変更履歴のタブを置き、状態を変えたらチャットに自動で投稿する。",
+          "screen": { "type": "viewer", "title": "タスクの詳細" },
+          "ops": [
+            { "text": "左に入力項目を並べる", "fields": [ { "label": "目的別カテゴリ", "value": "業務効率化・自動化" }, { "label": "状態", "value": "進行中" }, { "label": "進捗率", "value": "60" } ] },
+            { "text": "右にタブを 3 つ置く", "boxes": [ { "title": "チャット", "tone": "blue" }, { "title": "依存関係", "tone": "green" }, { "title": "変更履歴", "tone": "gray" } ] },
+            { "text": "チャットは吹き出しで見せ、未読の先頭に区切りを出す", "lines": ["（相手の投稿）", "── ここから未読 ──", "*（システム）状態を「進行中」に変更しました"], "style": "plain", "mark": "自動投稿" },
+            { "text": "Ctrl+Enter で送り、30 秒ごとに新着を確かめる", "button": "送信", "stamp": "チャット" }
+          ],
+          "ok": ["自分の投稿だけ右クリックで編集でき、「編集済み」と出る"],
+          "pit": ["閲覧のみの利用者は投稿できない（サービス層でも止める）"],
+          "ref": ["citizen-dev-mgmt\\src\\CitizenDevMgmt.App\\Forms\\TaskEditForm.cs", "citizen-dev-mgmt\\src\\CitizenDevMgmt.App\\Controls\\ChatPanel.cs", "citizen-dev-mgmt\\src\\CitizenDevMgmt.Core\\Services\\CommentService.cs"]
+        },
+        {
+          "title": "ガントチャートと月別グラフを自前で描く",
+          "aim": "外部の部品を使わず、予定・実績・進捗・依存線・本日線・マイルストーンを描き、月別の棒と折れ線も描く。",
+          "screen": { "type": "viewer", "title": "ガントチャート" },
+          "ops": [
+            { "text": "バーの見せ方を決める", "columns": ["表し方", "意味"], "rows": [["カテゴリ色のバー", "予定期間"], ["濃い部分", "進捗"], ["下の細い線", "実績期間"], ["!赤枠", "遅延"], ["◆", "マイルストーン"]] },
+            { "text": "依存関係をかぎ線と矢印で描き、本日を赤い破線にする", "boxes": [ { "title": "先行タスク", "tone": "blue" }, { "title": "後続タスク", "tone": "blue" } ], "flow": true, "button": "本日へ移動" },
+            { "text": "月別の画面に 2 つのグラフと 2 つの表を置く", "screen": { "type": "viewer", "title": "月別開発状況" }, "boxes": [ { "title": "起票・着手・完了", "text": "縦棒 + 月末仕掛の折れ線", "tone": "blue" }, { "title": "予定・実績工数", "text": "縦棒 + 遅延件数の折れ線", "tone": "green" }, { "title": "月別集計表", "text": "合計行付き", "tone": "gray" }, { "title": "カテゴリ×月", "text": "クロス集計", "tone": "purple" } ], "stamp": "描画完成" }
+          ],
+          "ok": ["日・週・月の切り替えで縮尺が 26 / 8 / 3 px に変わる"],
+          "pit": ["ドラッグでの日程変更はしない。日程は詳細画面で直す"],
+          "ref": ["citizen-dev-mgmt\\src\\CitizenDevMgmt.App\\Controls\\GanttChartControl.cs", "citizen-dev-mgmt\\src\\CitizenDevMgmt.App\\Controls\\MonthlyBarChart.cs", "citizen-dev-mgmt\\src\\CitizenDevMgmt.App\\Views\\MonthlyView.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "単体テストと DB 結合テストを流す",
+          "aim": "計算と入力チェックの単体テストに加え、本物の SQL Server に専用 DB を作って SQL まで確かめる。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md（7. テスト）" },
+          "ops": [
+            { "text": "テストを分類ごとに用意する", "columns": ["分類", "件数"], "rows": [["入力チェック", "17"], ["日程・依存関係", "18"], ["ガント座標計算", "18"], ["月別集計", "16"], ["モデル・ユーティリティ", "32"], ["DB 結合", "68"], ["デモデータ投入", "13"]] },
+            { "text": "DB 結合テストは db\\*.sql をそのまま流して専用 DB を作る", "lines": ["CitizenDevMgmtDb_Test", "CitizenDevMgmtDb_Demo_Test"], "style": "plain", "mark": "SQL の不具合も見つかる" },
+            { "text": "テストを流す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（citizen-dev-mgmt）" }, "lines": ["> dotnet test tests\\CitizenDevMgmt.Tests"], "progress": "テスト", "stamp": "182 件" }
+          ],
+          "ok": ["182 件がすべて成功する"],
+          "pit": ["SQL Server に接続できない環境では DB 結合の 81 件が失敗する"],
+          "ref": ["citizen-dev-mgmt\\tests\\CitizenDevMgmt.Tests\\Database\\DatabaseFixture.cs", "citizen-dev-mgmt\\tests\\CitizenDevMgmt.Tests\\GanttLayoutTests.cs"]
+        },
+        {
+          "title": "全画面を描いて撮影する",
+          "aim": "UiSmoke で全画面を実データで描き、PNG と結果のファイルを出して、画面構築時の例外を見つける。",
+          "screen": { "type": "editor", "title": "tools\\CitizenDevMgmt.UiSmoke\\Program.cs" },
+          "ops": [
+            { "text": "DB につなぎ、推進事務局の利用者でログインしてから撮る", "lines": ["if (!services.Database.TryConnect(out var message))", "    return 2;", "var auth = services.Auth.Authenticate(\"yamada\", …);", "Capture(outputDirectory, \"01_login\", () => …);"] },
+            { "text": "撮影ツールを流す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（citizen-dev-mgmt）" }, "lines": ["> dotnet run --project tools\\CitizenDevMgmt.UiSmoke -- build\\screenshots"] },
+            { "text": "smoke-result.txt で全画面が OK か確かめる", "screen": { "type": "editor", "title": "build\\screenshots\\smoke-result.txt" }, "lines": ["OK   01_login (ログイン - 市民開発アプリ管理システム)", "OK   04_gantt (ガントチャート)", "OK   05_monthly (月別開発状況)", "OK   08_task_detail (タスクの詳細)", "OK   09_app_edit (アプリの編集)"] },
+            { "text": "9 枚の画面写真がそろう", "screen": { "type": "explorer", "title": "C:\\Users\\…\\citizen-dev-mgmt\\build\\screenshots" }, "files": ["01_login.png", "02_dashboard.png", "03_task_list.png", "04_gantt.png", "05_monthly.png", "06_app_ledger.png", "07_masters.png", "08_task_detail.png", "09_app_edit.png"], "stamp": "全画面 OK" }
+          ],
+          "ok": ["終了コードが 0（例外のある画面があると 1）"],
+          "pit": ["DB が空だと画面が描けても中身を確かめられない。デモデータを入れてから流す"],
+          "ref": ["citizen-dev-mgmt\\tools\\CitizenDevMgmt.UiSmoke\\Program.cs", "citizen-dev-mgmt\\build\\screenshots\\smoke-result.txt"]
+        },
+        {
+          "title": "依存の脆弱性を直し、README を仕上げる",
+          "aim": "推移的に入る古いパッケージを修正版で上書きし、セットアップから起動・テストまでを README にまとめる。",
+          "screen": { "type": "editor", "title": "src\\CitizenDevMgmt.Core\\CitizenDevMgmt.Core.csproj" },
+          "ops": [
+            { "text": "SqlClient が引き込む Pkcs 9.0.x を修正版で上書きする", "lines": ["<!-- GHSA-846f-f764-76mx / GHSA-2fmv-rv2c-59x7 -->", "<PackageReference", "  Include=\"System.Security.Cryptography.Pkcs\"", "  Version=\"10.0.13\" />"], "mark": "推移的な依存" },
+            { "text": "README にセットアップの 4 段を書く", "screen": { "type": "doc", "title": "README.md" }, "heading": "■ セットアップ", "lines": ["1. pwsh -File build\\setup-database.ps1", "2. 既定以外なら appsettings.json の接続文字列", "3. dotnet run --project src\\CitizenDevMgmt.App", "4. 役割ごとのログイン ID でログイン"] },
+            { "text": "既知の制約を書く", "heading": "■ 既知の制約", "lines": ["アプリ内のパスワード認証（SHA-256 + ソルト）", "添付・メンション・メール通知は未実装", "ガントのドラッグでの日程変更は未対応"], "stamp": "完成" }
+          ],
+          "ok": ["README の手順だけで DB 構築から起動までできる"],
+          "pit": ["デモの初期パスワードは実運用前に必ず変える"],
+          "ref": ["citizen-dev-mgmt\\src\\CitizenDevMgmt.Core\\CitizenDevMgmt.Core.csproj", "citizen-dev-mgmt\\README.md"]
+        }
+      ]
+    }
+  ]
+}

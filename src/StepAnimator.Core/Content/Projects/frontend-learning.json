@@ -1,0 +1,169 @@
+{
+  "id": "frontend-learning",
+  "title": "フロントエンド学習用サンプル（TaskFlow）",
+  "category": "学習ガイド・試験対策",
+  "kind": "mixed",
+  "summary": "HTML・CSS・JavaScript だけで 1 ファイルのタスク管理アプリ TaskFlow を作り、その作り方を 9 セクションでたどるチュートリアル HTML を書いて、README とともにまとめた流れ",
+  "tech": ["HTML", "CSS", "JavaScript", "localStorage"],
+  "chapters": [
+    {
+      "title": "題材と構成を決める",
+      "steps": [
+        {
+          "title": "学ぶ題材と 1 ファイル構成を決める",
+          "aim": "HTML・CSS・JS の 3 つの役割が 1 つのアプリで見える題材として、タスク管理アプリを選ぶ。",
+          "screen": { "type": "doc", "title": "構成メモ.md - メモ帳" },
+          "ops": [
+            { "text": "題材をタスク管理アプリ TaskFlow に決める", "heading": "■ 題材", "lines": ["TaskFlow — タスク管理", "追加・編集・完了・削除・検索・並べ替え"] },
+            { "text": "3 つの技術の役割を並べる", "boxes": [ { "title": "HTML", "text": "構造（骨組み）", "tone": "blue" }, { "title": "CSS", "text": "見た目（内装）", "tone": "green" }, { "title": "JavaScript", "text": "動作（電気・水道）", "tone": "orange" } ], "flow": true },
+            { "text": "アプリとチュートリアルの 2 ファイルに分ける", "files": ["task-app.html", "tutorial.html"], "mark": "どちらも 1 ファイルで完結" },
+            { "text": "外部ライブラリも サーバーも使わないと決める", "heading": "■ 条件", "lines": ["ブラウザーで開くだけで動く", "データは localStorage に保存"], "stamp": "方針決定" }
+          ],
+          "ok": ["アプリと解説の 2 ファイル構成が決まっている"],
+          "pit": ["実務では CSS・JS を分けるが、学習では 1 ファイルのほうが全体を追いやすい"],
+          "ref": ["frontend-learning\\README.md", "frontend-learning\\tutorial.html（Section 01）"]
+        }
+      ]
+    },
+    {
+      "title": "TaskFlow アプリを作る",
+      "steps": [
+        {
+          "title": "画面の骨格を HTML で書く",
+          "aim": "サイドバー・ヘッダー・一覧・追加用モーダル・通知の置き場を、id と data 属性つきで用意する。",
+          "screen": { "type": "editor", "title": "task-app.html" },
+          "ops": [
+            { "text": "サイドバーに 4 つのビューを置く", "lines": ["<aside class=\"sidebar\" id=\"sidebar\">", "  <button data-view=\"all\">すべてのタスク", "  <button data-view=\"today\">今日", "  <button data-view=\"upcoming\">今後7日間", "  <button data-view=\"completed\">完了済み"] },
+            { "text": "ヘッダーに検索欄と追加ボタンを置く", "lines": ["<input id=\"search-input\"", "       placeholder=\"タスクを検索…\">", "<button id=\"btn-open-modal\">+ 追加</button>"] },
+            { "text": "絞り込みボタンと並べ替えの選択肢を置く", "columns": ["data-filter / value", "表示"], "rows": [["all / active / completed", "すべて / 未完了 / 完了"], ["created-desc", "作成日（新しい順）"], ["due-asc", "期限（近い順）"], ["priority-desc", "優先度（高い順）"]] },
+            { "text": "追加・編集用のモーダルに入力欄を置く", "fields": [ { "label": "タイトル", "value": "見積書を作成する" }, { "label": "カテゴリ", "value": "仕事" }, { "label": "優先度", "value": "中" }, { "label": "期限", "value": "日付" } ], "stamp": "骨格" }
+          ],
+          "ok": ["JS から取る要素に id、操作の種類に data 属性が付いている"],
+          "pit": ["同じ id を 2 か所に書くと querySelector が最初の 1 つしか取らない"],
+          "ref": ["frontend-learning\\task-app.html（<body> の HTML 部分）"]
+        },
+        {
+          "title": "CSS 変数とダークモードで見た目を整える",
+          "aim": "色と寸法を :root の CSS 変数にまとめ、ダークモード・スマホ幅・動きを減らす設定に対応させる。",
+          "screen": { "type": "editor", "title": "task-app.html（<style>）" },
+          "ops": [
+            { "text": "色と寸法を :root にまとめる", "lines": [":root {", "  --bg-primary: #f5f3ee;", "  --accent: #3a7ca5;", "  --priority-high: #c75c2e;", "  --radius: 6px;", "  --sidebar-width: 240px;", "}"] },
+            { "text": "OS の設定に合わせて暗い色に切り替える", "lines": ["@media (prefers-color-scheme: dark) {", "  --bg-primary: #14161c;", "  --text-primary: #d4d4d8;"], "mark": "変数だけ差し替える" },
+            { "text": "768px 以下ではサイドバーを隠して ☰ で開く", "lines": ["@media (max-width: 768px) {", "  .sidebar { transform: translateX(-100%); }", "  .sidebar.open { transform: translateX(0); }"] },
+            { "text": "動きを減らす設定の人には遷移を止める", "lines": ["@media (prefers-reduced-motion: reduce) {", "  transition-duration: 0.01ms !important;"], "stamp": "見た目完成" }
+          ],
+          "ok": ["OS をダーク表示にすると画面全体の色が変わる"],
+          "pit": ["色を各セレクターに直書きすると、ダークモードで直す場所が増える"],
+          "ref": ["frontend-learning\\task-app.html（<style> の :root と @media）"]
+        },
+        {
+          "title": "状態と localStorage 保存を書く",
+          "aim": "tasks 配列を唯一のデータ源にし、変えるたびに localStorage に保存する仕組みを作る。",
+          "screen": { "type": "editor", "title": "task-app.html（<script> 1〜3）" },
+          "ops": [
+            { "text": "要素を取る短い関数 $ と $$ を用意する", "lines": ["const $ = (sel) => document.querySelector(sel);", "const $$ = (sel) => document.querySelectorAll(sel);"] },
+            { "text": "保存済みのタスクとカテゴリを読み込む", "lines": ["let tasks = JSON.parse(", "  localStorage.getItem('taskflow-tasks') || '[]');", "let categories = ... '[\"仕事\",\"個人\",\"買い物\"]'", "let currentView = 'all';", "let currentFilter = 'all';"], "mark": "状態はここだけ" },
+            { "text": "保存する関数を書く", "lines": ["function saveTasks() {", "  localStorage.setItem('taskflow-tasks',", "    JSON.stringify(tasks));", "}"] },
+            { "text": "ID 生成・日付表示・HTML 無害化を用意する", "files": ["generateId()", "formatDate()", "isToday()", "isWithinDays()", "isOverdue()", "escapeHtml()"], "stamp": "状態管理" }
+          ],
+          "ok": ["再読み込みしても追加したタスクが残る"],
+          "pit": ["escapeHtml を通さずに入力値を innerHTML に入れると、タグが実行されてしまう"],
+          "ref": ["frontend-learning\\task-app.html（1. 定数 / 2. 状態管理 / 3. ユーティリティ）"]
+        },
+        {
+          "title": "絞り込み・並べ替えと描画を書く",
+          "aim": "ビュー・絞り込み・検索・並べ替えを 1 つの関数で通し、結果をテンプレート文字列で一覧に描く。",
+          "screen": { "type": "editor", "title": "task-app.html（<script> 4〜8）" },
+          "ops": [
+            { "text": "ビュー → 状態 → 検索 → 並べ替えの順に絞る", "lines": ["function getFilteredTasks() {", "  let filtered = [...tasks];", "  if (currentView === 'today')", "    filtered = filtered.filter(t => isToday(t.due));", "  ...", "  filtered.sort((a, b) => ...);"] },
+            { "text": "タスクを 1 件ずつ HTML に変えて一覧に入れる", "lines": ["taskList.innerHTML = filtered.map(task => `", "  <div class=\"task-item\" data-id=\"${task.id}\">", "    <button data-action=\"toggle\">", "  ...`).join('');"] },
+            { "text": "renderAll で一覧とサイドバーの件数をまとめて描き直す", "boxes": [ { "title": "renderTasks", "text": "一覧を作り直す", "tone": "blue" }, { "title": "renderSidebar", "text": "件数を更新", "tone": "green" } ] },
+            { "text": "保存・完了切替・削除のあとに通知を出す", "lines": ["showToast('タスクを追加しました');", "// 2 秒で消える"], "stamp": "描画" }
+          ],
+          "ok": ["期限切れのタスクに overdue の色が付く"],
+          "pit": ["部分的に DOM を直すより、状態を変えて全部描き直すほうが食い違いが起きない"],
+          "ref": ["frontend-learning\\task-app.html（getFilteredTasks / renderTasks / saveTask）"]
+        },
+        {
+          "title": "イベントを登録して初期データを入れる",
+          "aim": "動的に増える一覧はイベント委譲で受け、初回だけサンプルの 6 件を入れて描画する。",
+          "screen": { "type": "editor", "title": "task-app.html（<script> 10〜11）" },
+          "ops": [
+            { "text": "一覧のクリックは親要素でまとめて受ける", "lines": ["taskList.addEventListener('click', (e) => {", "  const btn = e.target.closest('[data-action]');", "  if (action === 'toggle') toggleTask(id);", "  if (action === 'delete') deleteTask(id);"], "mark": "イベント委譲" },
+            { "text": "検索・並べ替え・絞り込みで描き直す", "lines": ["searchInput.addEventListener('input', renderTasks);", "sortSelect.addEventListener('change', renderTasks);"] },
+            { "text": "Esc で閉じ、n キーで追加画面を開く", "columns": ["キー", "動き"], "rows": [["Esc", "モーダルを閉じる"], ["n", "追加画面を開く"], ["Enter", "タイトル欄で保存"]] },
+            { "text": "タスクが 0 件ならサンプル 6 件を入れる", "lines": ["if (tasks.length === 0) {", "  tasks = [ { title: 'プロジェクト企画書を作成する' ...", "  saveTasks();", "}", "renderAll();"], "stamp": "完成" }
+          ],
+          "ok": ["初回に開くと 6 件のサンプルが並ぶ"],
+          "pit": ["入力欄にいるときに n キーを拾うと文字が打てない。INPUT などは除外する"],
+          "ref": ["frontend-learning\\task-app.html（10. イベント登録 / 11. 初期化）"]
+        },
+        {
+          "title": "ブラウザーで動きを確かめる",
+          "aim": "追加・完了・絞り込み・再読み込み・スマホ幅を、ブラウザーで実際に触って確かめる。",
+          "screen": { "type": "browser", "title": "file:///…/frontend-learning/task-app.html" },
+          "ops": [
+            { "text": "task-app.html をブラウザーで開く", "heading": "すべてのタスク", "lines": ["プロジェクト企画書を作成する  高  仕事", "見積書の確認と送付  高  仕事（期限切れ）", "牛乳と卵を買う  低  買い物"] },
+            { "text": "+ 追加 でタスクを足して保存する", "button": "+ 追加", "click": "クリック" },
+            { "text": "サイドバーで「今日」「完了済み」に切り替える", "menu": { "items": ["すべてのタスク", "今日", "今後7日間", "完了済み"], "selected": 1 } },
+            { "text": "F5 で再読み込みし、F12 でエラーがないか見る", "checks": ["追加したタスクが残っている", "Console にエラーがない"], "stamp": "動作確認" }
+          ],
+          "ok": ["再読み込み後も状態が保たれ、Console にエラーがない"],
+          "pit": ["file:// で開くとブラウザーごとに保存先が分かれる。同じブラウザーで確かめる"],
+          "ref": ["frontend-learning\\task-app.html"]
+        }
+      ]
+    },
+    {
+      "title": "チュートリアルを書く",
+      "steps": [
+        {
+          "title": "目次と 9 セクションの章立てを作る",
+          "aim": "アプリのコードを題材に、基礎 → HTML → CSS → JS → 保存 → イベント → レスポンシブの順で解説を組む。",
+          "screen": { "type": "editor", "title": "tutorial.html" },
+          "ops": [
+            { "text": "題名と見出しを書く", "lines": ["<title>フロントエンド開発入門 —", "  HTML+CSS+JSでタスク管理アプリを作る</title>"] },
+            { "text": "目次に 9 セクションを並べる", "screen": { "type": "doc", "title": "tutorial.html の目次" }, "columns": ["#", "セクション", "分類"], "rows": [["01", "Webページの3つの役割", "基礎"], ["02", "HTML ― ページの骨格", "HTML"], ["03", "CSS ― 見た目を整える", "CSS"], ["04", "JavaScript ― 動きをつける", "JS"], ["05", "データの保存 ― localStorage", "JS"], ["06", "イベント処理のパターン", "JS"], ["07", "レスポンシブデザイン", "CSS"]] },
+            { "text": "残りの 2 セクションを足す", "rows": [["08", "アプリ全体の設計を読み解く", "総合"], ["09", "自分で改造してみよう", "演習"]] },
+            { "text": "各セクションにアプリの実際のコードを抜き出して載せる", "heading": "■ 例（Section 03）", "lines": ["CSS変数 / Flexbox / CSS Grid / トランジション"], "stamp": "章立て" }
+          ],
+          "ok": ["9 セクションすべてに id（s1〜s9）が付き、目次から飛べる"],
+          "pit": ["解説のコードとアプリのコードがずれないよう、アプリから抜き出して書く"],
+          "ref": ["frontend-learning\\tutorial.html（目次・Section 01〜07）"]
+        },
+        {
+          "title": "設計の読み解きと改造課題を書く",
+          "aim": "JS の 11 ブロックの役割と処理の流れを表にし、難易度順の改造課題 4 つで手を動かせるようにする。",
+          "screen": { "type": "doc", "title": "tutorial.html（Section 08・09）" },
+          "ops": [
+            { "text": "JS を 11 のブロックに分けて表にする", "columns": ["#", "ブロック", "役割"], "rows": [["1", "定数・DOM取得", "要素を変数に格納"], ["2", "状態管理", "tasks と currentView"], ["4", "フィルタ・ソート", "表示条件で加工"], ["5", "描画", "HTML を生成して反映"], ["10", "イベント登録", "操作と処理を紐づけ"], ["11", "初期化", "サンプルと初回描画"]] },
+            { "text": "タスクを追加したときの流れを矢印で書く", "boxes": [ { "title": "+ 追加", "tone": "gray" }, { "title": "openModal()", "tone": "blue" }, { "title": "saveTask()", "tone": "blue" }, { "title": "saveTasks()", "text": "localStorage", "tone": "green" }, { "title": "renderAll()", "tone": "orange" } ], "flow": true },
+            { "text": "改造課題を難易度順に 4 つ書く", "clear": true, "columns": ["課題", "学ぶこと"], "rows": [["1 色を変える", "CSS 変数"], ["2 タイトル順を追加", "HTML + JS の連携"], ["3 詳細を展開表示", "DOM 操作"], ["4 ドラッグで並べ替え", "Drag and Drop API（上級）"]], "stamp": "解説完成" }
+          ],
+          "ok": ["設計の原則（単一の情報源・状態変更→再描画など）が書いてある"],
+          "pit": ["課題 4 は dragstart・dragover・drop の 3 つが要る。ヒントを添える"],
+          "ref": ["frontend-learning\\tutorial.html（Section 08・09）"]
+        }
+      ]
+    },
+    {
+      "title": "リポジトリにまとめる",
+      "steps": [
+        {
+          "title": "git に取り込んで README を足す",
+          "aim": "2 つの HTML を git に取り込み、収録ファイルの一覧を README にまとめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - frontend-learning" },
+          "ops": [
+            { "text": ".gitignore と .gitattributes を置いて初回コミットする", "lines": ["> git add .gitattributes .gitignore task-app.html tutorial.html", "> git commit -m \"初期取り込み\"", "+4 files changed, 2636 insertions(+)"] },
+            { "text": "README に概要と収録ファイルの表を書く", "screen": { "type": "doc", "title": "README.md" }, "heading": "# フロントエンド学習用サンプル（TaskFlow）", "columns": ["ファイル", "内容"], "rows": [["task-app.html", "TaskFlow — タスク管理"], ["tutorial.html", "フロントエンド開発入門"]] },
+            { "text": "README をコミットする", "screen": { "type": "terminal", "title": "ターミナル - frontend-learning" }, "lines": ["> git add README.md", "> git commit -m \"README を追加\"", "+1 file changed, 14 insertions(+)"] },
+            { "text": "フォルダーの形を確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\frontend-learning" }, "files": [".gitattributes", ".gitignore", "README.md", "task-app.html", "tutorial.html"], "stamp": "完成" }
+          ],
+          "ok": ["git log に 2 件のコミットがある"],
+          "pit": [".gitattributes の * -text で改行コードを変換しない。HTML の見た目が崩れない"],
+          "ref": ["frontend-learning\\README.md", "frontend-learning\\.gitattributes"]
+        }
+      ]
+    }
+  ]
+}

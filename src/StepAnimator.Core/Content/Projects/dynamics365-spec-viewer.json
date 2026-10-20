@@ -1,0 +1,259 @@
+{
+  "id": "dynamics365-spec-viewer",
+  "title": "Dynamics 365 調査結果ビューアー（WinForms）",
+  "category": "ビューアー・開発支援ツール",
+  "kind": "mixed",
+  "summary": "dynamics365-spec-sheets の成果物 HTML 6 冊をそのまま読み込んで 7 つのタブで確かめ、出典 69 件を Microsoft Learn から取り直して差分を判定し、定期実行とメール通知まで足した流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "RTF", "xUnit", "タスクスケジューラ"],
+  "chapters": [
+    {
+      "title": "要件と土台を決める",
+      "steps": [
+        {
+          "title": "何を読み込み、何を見せるかを決める",
+          "aim": "調査成果物のコピーを持たず、成果物 HTML を直接読んで 1 つの画面で確かめる、という方針を決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "読み込む成果物を 6 冊に決める", "heading": "■ 読み込むもの（dynamics365-spec-sheets）", "files": ["01_d365_technical_spec.html", "02_d365_parameter_sheet.html", "03_d365_sources.html", "04_pp_technical_spec.html", "05_pp_parameter_sheet.html", "06_pp_sources.html"] },
+            { "text": "アプリ側に調査結果を持たないと決める", "heading": "■ 方針", "lines": ["HTML を更新したら F5 で入れ替わる", "外部パッケージは使わない（解析・RTF も自作）"], "mark": "コピーを持たない" },
+            { "text": "成果物フォルダーを探す順番を決める", "heading": "■ フォルダーを探す順", "lines": ["1. 起動引数", "2. 前回のフォルダー（settings.json）", "3. EXE の隣の spec-data", "4. 上位 8 階層の dynamics365-spec-sheets", "5. Desktop\\Calude\\dynamics365-spec-sheets"], "stamp": "方針決定" }
+          ],
+          "ok": ["読み込む 6 ファイルと探す順番がメモにある"],
+          "pit": ["見つからないときの逃げ道（［成果物フォルダーを開く］）を必ず用意する"],
+          "ref": ["dynamics365-spec-viewer\\README.md", "dynamics365-spec-viewer\\src\\D365SpecViewer.Core\\SpecWorkspaceLoader.cs"]
+        },
+        {
+          "title": "ソリューションと 3 つのプロジェクトを作る",
+          "aim": "画面に依存しない Core、WinForms の App、xUnit の Tests に分け、Core を実物の HTML で検証できるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（dynamics365-spec-viewer）" },
+          "ops": [
+            { "text": "ソリューション（.slnx）を作る", "lines": ["> dotnet new sln -n D365SpecViewer --format slnx"] },
+            { "text": "Core（net10.0）と App（net10.0-windows）を作る", "lines": ["> dotnet new classlib -n D365SpecViewer.Core", "> dotnet new winforms -n D365SpecViewer.App"] },
+            { "text": "Tests（xUnit）を作り、Core を参照させる", "lines": ["> dotnet new xunit -n D365SpecViewer.Tests", "> dotnet add reference ..\\..\\src\\D365SpecViewer.Core"] },
+            { "text": "App に版とアイコンを設定する", "screen": { "type": "editor", "title": "src\\D365SpecViewer.App\\D365SpecViewer.App.csproj" }, "lines": ["<TargetFramework>net10.0-windows</TargetFramework>", "<UseWindowsForms>true</UseWindowsForms>", "<ApplicationIcon>app.ico</ApplicationIcon>", "<Version>1.1.0</Version>"], "mark": "EXE とフォームに同じ app.ico", "stamp": "土台完成" }
+          ],
+          "ok": ["D365SpecViewer.slnx に src と tests のプロジェクトが入っている"],
+          "pit": ["app.ico は EmbeddedResource にも入れないとフォームの左上に出ない"],
+          "ref": ["dynamics365-spec-viewer\\D365SpecViewer.slnx", "dynamics365-spec-viewer\\src\\D365SpecViewer.App\\D365SpecViewer.App.csproj"]
+        }
+      ]
+    },
+    {
+      "title": "成果物 HTML を読む（Core）",
+      "steps": [
+        {
+          "title": "HTML を自作のトークナイザーで解析する",
+          "aim": "外部パッケージなしで HTML を読み、見出し・段落・箇条書き・表・注意喚起ボックスをモデルに変える。",
+          "screen": { "type": "editor", "title": "src\\D365SpecViewer.Core\\Model.cs" },
+          "ops": [
+            { "text": "本文のかたまり（ブロック）を record で決める", "lines": ["public abstract record SpecBlock;", "record HeadingBlock(int Level, …) : SpecBlock;", "record ParagraphBlock(…) : SpecBlock;", "record ListBlock(bool Ordered, …) : SpecBlock;", "record TableBlock(…) : SpecBlock;", "record CalloutBlock(CalloutKind Kind, …)"] },
+            { "text": "HtmlTokenizer でタグと文字に分ける", "screen": { "type": "editor", "title": "src\\D365SpecViewer.Core\\SpecHtmlParser.cs" }, "lines": ["public void OnStart(HtmlToken t)", "public void OnEnd(string name)", "public void OnText(string text)"] },
+            { "text": "開始・終了・文字の 3 つの出来事から節と表を組み立てる", "boxes": [ { "title": "HtmlTokenizer", "text": "タグと文字", "tone": "gray" }, { "title": "SpecHtmlParser", "text": "節・ブロック", "tone": "blue" }, { "title": "SpecDocument", "text": "章の木", "tone": "green" } ], "flow": true, "stamp": "自作の解析" }
+          ],
+          "ok": ["6 冊とも例外なく SpecDocument になる"],
+          "pit": ["表の結合セル（rowspan・colspan）を落とすと列がずれる"],
+          "ref": ["dynamics365-spec-viewer\\src\\D365SpecViewer.Core\\HtmlTokenizer.cs", "dynamics365-spec-viewer\\src\\D365SpecViewer.Core\\SpecHtmlParser.cs"]
+        },
+        {
+          "title": "6 冊を読み込みパラメータと出典を取り出す",
+          "aim": "決まったファイル名の 6 冊を読み、パラメータシートと出典一覧表から一覧を取り出して 1 つのワークスペースにまとめる。",
+          "screen": { "type": "editor", "title": "src\\D365SpecViewer.Core\\SpecWorkspaceLoader.cs" },
+          "ops": [
+            { "text": "想定するファイルと種類を並べる", "lines": ["(\"01\", \"01_d365_technical_spec.html\", …),", "(\"02\", \"02_d365_parameter_sheet.html\", …),", "(\"03\", \"03_d365_sources.html\", …),", "(\"04\", \"04_pp_technical_spec.html\", …),"] },
+            { "text": "4 冊以上あれば成果物フォルダーとみなす", "lines": ["ExpectedFiles.Count(f => File.Exists(…)) >= 4"] },
+            { "text": "パラメータと出典を取り出し、調査基準日を拾う", "columns": ["取り出すもの", "件数"], "rows": [["パラメータ（447 + 301）", "+748"], ["出典（41 + 28）", "+69"], ["未確認", "?5"], ["調査基準日", "2026-09-29"]] },
+            { "text": "見つからないファイルは警告に積んで続ける", "lines": ["warnings.Add($\"{fileName} が見つかりません。\");"], "mark": "1 冊欠けても開ける", "stamp": "読み込み" }
+          ],
+          "ok": ["パラメータ 748 件・出典 69 件が読める"],
+          "pit": ["パラメータの出典番号は 01〜03 なら 03、04〜06 なら 06 の出典表を見る"],
+          "ref": ["dynamics365-spec-viewer\\src\\D365SpecViewer.Core\\SpecWorkspaceLoader.cs"]
+        },
+        {
+          "title": "横断検索を作る",
+          "aim": "本文・表・注意喚起・パラメータ・出典を、空白区切りの AND 検索でまとめて探せるようにする。",
+          "screen": { "type": "editor", "title": "src\\D365SpecViewer.Core\\SearchService.cs" },
+          "ops": [
+            { "text": "全角・半角などをそろえる Normalize を作る", "lines": ["public static string Normalize(string s)", "public static string[] SplitTerms(string query)"] },
+            { "text": "当たった場所の種類を決める", "boxes": [ { "title": "本文", "tone": "blue" }, { "title": "表", "tone": "blue" }, { "title": "注意喚起", "tone": "orange" }, { "title": "パラメータ", "tone": "green" }, { "title": "出典", "tone": "gray" } ] },
+            { "text": "結果に文書・場所・抜粋を持たせ、画面から飛べるようにする", "lines": ["public required string Location { get; init; }", "public required string Snippet { get; init; }", "public string SectionId { get; init; } = \"\";"], "stamp": "AND 検索" }
+          ],
+          "ok": ["2 語を空白で区切ると両方を含む行だけが出る"],
+          "pit": ["全角英数とかなの揺れをそろえないと、見えているのに当たらない"],
+          "ref": ["dynamics365-spec-viewer\\src\\D365SpecViewer.Core\\SearchService.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "主画面に 7 つのタブを並べる",
+          "aim": "ホームから最新情報の更新までを 7 つのタブに分け、Ctrl+1〜7 で切り替えられるようにする。",
+          "screen": { "type": "viewer", "title": "Dynamics 365 調査結果ビューアー" },
+          "ops": [
+            { "text": "タブを 7 つ並べる", "boxes": [ { "title": "ホーム", "tone": "blue" }, { "title": "技術仕様書", "tone": "blue" }, { "title": "パラメータ", "tone": "green" }, { "title": "出典", "tone": "green" }, { "title": "要確認事項", "tone": "orange" }, { "title": "横断検索", "tone": "purple" }, { "title": "最新情報の更新", "tone": "red" } ] },
+            { "text": "［ファイル］メニューにフォルダー選択と再読み込みを置く", "menu": { "items": ["成果物フォルダーを開く  Ctrl+O", "再読み込み  F5", "最新情報を取得"], "selected": 1 } },
+            { "text": "ホームに件数の集計と成果物ファイルの一覧を出す", "columns": ["集計", "件数"], "rows": [["パラメータ", "748"], ["出典", "69"], ["要確認", "?5"]] },
+            { "text": "最後に開いたフォルダーを settings.json に残す", "lines": ["%APPDATA%\\D365SpecViewer\\settings.json"], "style": "plain", "stamp": "7 タブ" }
+          ],
+          "ok": ["Ctrl+1〜Ctrl+7 で各タブに移る", "F5 で HTML の変更が反映される"],
+          "pit": ["SplitterDistance は最初の SizeChanged で割合から入れる（生成直後は例外）"],
+          "ref": ["dynamics365-spec-viewer\\src\\D365SpecViewer.App\\MainForm.cs", "dynamics365-spec-viewer\\src\\D365SpecViewer.App\\MainForm.Home.cs", "dynamics365-spec-viewer\\src\\D365SpecViewer.App\\UiHelper.cs"]
+        },
+        {
+          "title": "技術仕様書を RTF で HTML と同じ体裁に描く",
+          "aim": "章ツリーで節を選ぶと、表・箇条書き・注意喚起ボックスを HTML と同じ色と形で本文に描く。",
+          "screen": { "type": "editor", "title": "src\\D365SpecViewer.App\\Rendering\\RtfBuilder.cs" },
+          "ops": [
+            { "text": "RTF の頭（UTF-8・フォント表）を自作で組み立てる", "lines": ["sb.Append(\"{\\\\rtf1\\\\ansi\\\\ansicpg65001\\\\deff0\");", "sb.Append(\"{\\\\fonttbl{\\\\f0\\\\fnil\\\\fcharset128 \")"] },
+            { "text": "見出し・段落・箇条書きを書き出す", "lines": ["_body.Append(\"\\\\pard\");", "_body.Append(\"\\\\par\\n\");"] },
+            { "text": "色は SpecColors にまとめ、表と注意喚起は SpecRenderer で描く", "files": ["RtfBuilder.cs", "SpecColors.cs", "SpecRenderer.cs"] },
+            { "text": "左に章ツリー、右に本文を置く", "screen": { "type": "viewer", "title": "技術仕様書" }, "boxes": [ { "title": "章ツリー", "text": "24 章 / 18 章（節まで）", "tone": "gray" }, { "title": "本文", "text": "表・箇条書き・重要／注意", "tone": "blue" } ], "stamp": "HTML と同じ体裁" }
+          ],
+          "ok": ["第 5 章の表と注意喚起が HTML と同じ並びで出る"],
+          "pit": ["本文の幅は Dock=Top の実測値で決める。見積もりが狭いと右に帯が残る"],
+          "ref": ["dynamics365-spec-viewer\\src\\D365SpecViewer.App\\Rendering\\RtfBuilder.cs", "dynamics365-spec-viewer\\src\\D365SpecViewer.App\\MainForm.Spec.cs"]
+        },
+        {
+          "title": "一覧のタブ（パラメータ・出典・要確認・検索）を作る",
+          "aim": "絞り込み・全文表示・出典へのジャンプ・CSV 出力を、4 つの一覧タブにそろえて付ける。",
+          "screen": { "type": "viewer", "title": "パラメータ" },
+          "ops": [
+            { "text": "パラメータを文書・区分・キーワード・未確認で絞り込む", "fields": [ { "label": "文書", "value": "02 Dynamics 365" }, { "label": "キーワード", "value": "上限" } ], "checks": ["-未確認だけ"] },
+            { "text": "出典はダブルクリックでブラウザーを開き、疎通をまとめて確かめる", "screen": { "type": "viewer", "title": "出典" }, "button": "URL 疎通確認", "click": "クリック" },
+            { "text": "要確認事項に未確認 5 項目と注意喚起を並べる", "screen": { "type": "viewer", "title": "要確認事項" }, "columns": ["種類", "件数"], "rows": [["未確認", "?5"], ["重要", "!20"], ["注意", "?19"]] },
+            { "text": "各一覧を BOM 付き UTF-8 の CSV に出す", "button": "CSV 出力", "stamp": "一覧 4 つ" }
+          ],
+          "ok": ["検索結果の行をダブルクリックすると該当タブへ移る", "CSV を Excel で開いて文字化けしない"],
+          "pit": ["BOM を付けないと Excel で日本語が化ける"],
+          "ref": ["dynamics365-spec-viewer\\src\\D365SpecViewer.App\\MainForm.Parameters.cs", "dynamics365-spec-viewer\\src\\D365SpecViewer.App\\MainForm.Sources.cs", "dynamics365-spec-viewer\\src\\D365SpecViewer.App\\MainForm.Review.cs", "dynamics365-spec-viewer\\src\\D365SpecViewer.App\\MainForm.Search.cs"]
+        }
+      ]
+    },
+    {
+      "title": "最新情報の更新を足す",
+      "steps": [
+        {
+          "title": "出典のページを Microsoft Learn から取り直す",
+          "aim": "出典 69 件の URL を取得し、更新日・本文のハッシュ・見出しを取り出して前回と比べられる形にする。",
+          "screen": { "type": "editor", "title": "src\\D365SpecViewer.Core\\LearnFetcher.cs" },
+          "ops": [
+            { "text": "取得用の HttpClient を 40 秒のタイムアウトで作る", "lines": ["new HttpClient(handler)", "  { Timeout = TimeSpan.FromSeconds(40) };"] },
+            { "text": "meta から基準日と最終更新日時を拾う", "lines": ["MsDate = ParseDate(Get(meta, \"ms.date\")),", "UpdatedAt = ParseDate(Get(meta, \"updated_at\")),"] },
+            { "text": "<main> の本文からページの枠を除き、SHA-256 を取る", "lines": ["var bytes = SHA256.HashData(", "    Encoding.UTF8.GetBytes(text));"] },
+            { "text": "本文の取り出し方を変えたら版を上げる", "lines": ["public const int ExtractorVersion = 3;"], "mark": "版違いは本文を比べない", "stamp": "取得" }
+          ],
+          "ok": ["HTML でない PDF も Last-Modified だけで取れる"],
+          "pit": ["取り出し方を変えて版を上げないと、全件「本文が変化」と誤検知する"],
+          "ref": ["dynamics365-spec-viewer\\src\\D365SpecViewer.Core\\LearnFetcher.cs"]
+        },
+        {
+          "title": "スナップショットを保存して差分を判定する",
+          "aim": "取得ごとに新しい名前の JSON で残し、履歴の最新と比べて 4 つの状態に分ける。",
+          "screen": { "type": "editor", "title": "src\\D365SpecViewer.Core\\UpdateComparer.cs" },
+          "ops": [
+            { "text": "状態を決める", "columns": ["状態", "意味"], "rows": [["!取得失敗", "HTTP エラー・タイムアウト"], ["?本文が変化", "前回とハッシュが違う"], ["?基準日より新しい", "2026-09-29 より後"], ["+変化なし", "上のどれでもない"]] },
+            { "text": "要確認は 3 つの状態とする", "lines": ["NeedsReview => Status is UpdateStatus.Failed", "  or UpdateStatus.Changed", "  or UpdateStatus.NewerThanBaseline;"] },
+            { "text": "履歴を時刻付きの名前で保存する", "screen": { "type": "explorer", "title": "%APPDATA%\\D365SpecViewer\\learn-snapshots" }, "lines": ["learn-snapshots/", "  history/", "    snapshot-yyyyMMdd-HHmmss.json", "  latest.json"], "mark": "比較の基準は history の最新", "stamp": "差分判定" }
+          ],
+          "ok": ["同じ内容で 2 回取ると「変化なし」になる"],
+          "pit": ["latest.json は定期実行で上書きされないことがある。履歴の最新を読む"],
+          "ref": ["dynamics365-spec-viewer\\src\\D365SpecViewer.Core\\SnapshotStore.cs", "dynamics365-spec-viewer\\src\\D365SpecViewer.Core\\UpdateComparer.cs"]
+        },
+        {
+          "title": "更新タブで見直す記載までたどれるようにする",
+          "aim": "変わった出典を選ぶと、それを根拠にしたパラメータが下段に並び、パラメータタブの該当行へ飛べるようにする。",
+          "screen": { "type": "viewer", "title": "最新情報の更新" },
+          "ops": [
+            { "text": "［最新情報を取得］を押し、確認ダイアログで接続を許す", "button": "最新情報を取得", "click": "クリック" },
+            { "text": "69 件を取得する", "progress": "取得 69 件" },
+            { "text": "状態と根拠にしているパラメータ件数を並べる", "columns": ["列", "中身"], "rows": [["状態", "取得失敗／本文が変化 など"], ["見出し・文字数", "増減を併記"], ["パラメータ", "根拠にしている件数"]] },
+            { "text": "下段の行をダブルクリックしてパラメータタブへ移る", "lines": ["見直す記載がそのままたどれる"], "style": "plain", "stamp": "見直し先へ" }
+          ],
+          "ok": ["インターネットに出るのは［最新情報を取得］のときだけ"],
+          "pit": ["確認ダイアログを出さずに取得すると、意図せず通信が走る"],
+          "ref": ["dynamics365-spec-viewer\\src\\D365SpecViewer.App\\MainForm.Updates.cs", "dynamics365-spec-viewer\\docs\\screenshots\\09_updates.png"]
+        }
+      ]
+    },
+    {
+      "title": "定期実行とメール通知を足す",
+      "steps": [
+        {
+          "title": "コマンドライン d365speccheck を作る",
+          "aim": "画面なしで更新チェックを回し、報告書を出して、結果を終了コードで返す CLI を作る。",
+          "screen": { "type": "terminal", "title": "ターミナル - d365speccheck" },
+          "ops": [
+            { "text": "Cli プロジェクトを足し、App のビルドで cli フォルダーへ複製する", "lines": ["> dotnet new console -n D365SpecViewer.Cli", "> dotnet sln add src\\D365SpecViewer.Cli"] },
+            { "text": "オプションを受け付ける", "lines": ["> d365speccheck --help", "  --folder --snapshots --reports", "  --parallel --timeout --open --quiet", "  --mail-setup --mail-test --no-mail"] },
+            { "text": "終了コードで結果を返す", "columns": ["終了コード", "意味"], "rows": [["+0", "要確認なし"], ["?1", "要確認あり"], ["!2", "エラー"]] },
+            { "text": "毎回、時刻付きの報告書を書く", "files": ["report-yyyyMMdd-HHmmss.html", "report-yyyyMMdd-HHmmss.txt", "check.log"], "stamp": "CLI 完成" }
+          ],
+          "ok": ["タスクスケジューラの「前回の実行結果」で 0 / 1 / 2 が見える"],
+          "pit": ["［最新の報告書］は latest-report.html でなく時刻付きの最新を開く"],
+          "ref": ["dynamics365-spec-viewer\\src\\D365SpecViewer.Cli\\Program.cs", "dynamics365-spec-viewer\\src\\D365SpecViewer.Core\\UpdateReport.cs", "dynamics365-spec-viewer\\src\\D365SpecViewer.Core\\UpdateRunner.cs"]
+        },
+        {
+          "title": "タスクスケジューラに登録する",
+          "aim": "毎日 09:00 を既定に、毎週の曜日指定もできる登録用の cmd と、アプリからの登録画面を用意する。",
+          "screen": { "type": "terminal", "title": "ターミナル - コマンド プロンプト" },
+          "ops": [
+            { "text": "既定（毎日 09:00）で登録する", "lines": ["> tools\\register-auto-check.cmd", "+登録しました: D365SpecViewer 更新チェック（毎日 09:00）"] },
+            { "text": "曜日と時刻を指定して登録する", "lines": ["> tools\\register-auto-check.cmd FRI 09:00"] },
+            { "text": "アプリの「定期実行」から頻度と時刻を選ぶ", "screen": { "type": "dialog", "title": "定期実行の登録" }, "fields": [ { "label": "頻度", "value": "毎日" }, { "label": "時刻", "value": "09:00" } ], "button": "登録" },
+            { "text": "今すぐ 1 回流して報告書を開く", "screen": { "type": "terminal", "title": "ターミナル - コマンド プロンプト" }, "lines": ["> tools\\run-check-now.cmd"], "stamp": "毎日 09:00" }
+          ],
+          "ok": ["タスクが「サインインしているとき」に管理者権限なしで動く"],
+          "pit": [".cmd は CRLF・UTF-8（BOM なし）で書く。Shift_JIS だとタスク名が化ける", "schtasks /TR は 261 文字まで。長いときは .cmd に包む"],
+          "ref": ["dynamics365-spec-viewer\\tools\\register-auto-check.cmd", "dynamics365-spec-viewer\\tools\\run-check-now.cmd", "dynamics365-spec-viewer\\src\\D365SpecViewer.App\\AutoCheckTask.cs"]
+        },
+        {
+          "title": "要確認が出たらメールで知らせる",
+          "aim": "SMTP の設定を mail.json に、パスワードは資格情報マネージャーに分けて保存し、要確認のときだけ送る。",
+          "screen": { "type": "dialog", "title": "メール通知の設定" },
+          "ops": [
+            { "text": "サーバー・差出人・宛先と送る条件を入れる", "fields": [ { "label": "ポート", "value": "587" }, { "label": "暗号化", "value": "STARTTLS" } ], "checks": ["要確認があるときだけ送る", "HTML の報告書を添付する"] },
+            { "text": "パスワードは資格情報マネージャーに入れる", "lines": ["SmtpTarget = \"D365SpecViewer/SMTP\";", "CredWriteW(ref credential, 0);"], "style": "code", "mark": "mail.json に書かない" },
+            { "text": "パスワードを登録してテスト送信する", "screen": { "type": "terminal", "title": "ターミナル - コマンド プロンプト" }, "lines": ["> tools\\set-mail-password.cmd", "> d365speccheck --mail-test"] },
+            { "text": "件名に要確認の件数を入れる", "lines": ["[D365仕様] 要確認 3 件（取得失敗 1 件）"], "stamp": "通知" }
+          ],
+          "ok": ["mail.json にパスワードが入っていない", "テストメールが届く"],
+          "pit": ["System.Net.Mail は 465 の暗黙 SSL に非対応。587 の STARTTLS を使う", "2 段階認証のアカウントはアプリパスワードが要る"],
+          "ref": ["dynamics365-spec-viewer\\src\\D365SpecViewer.Core\\MailNotifier.cs", "dynamics365-spec-viewer\\src\\D365SpecViewer.Core\\WindowsCredentialStore.cs", "dynamics365-spec-viewer\\src\\D365SpecViewer.App\\MailSettingsDialog.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "実物の成果物でテストする",
+          "aim": "実際の成果物 HTML の章数・件数・連番と、更新機能・報告書・メール通知をネットワークなしで確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（dynamics365-spec-viewer）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet test D365SpecViewer.slnx"], "progress": "テスト 61 件" },
+            { "text": "成果物の期待値を確かめる", "columns": ["項目", "期待値"], "rows": [["章数", "24 / 18"], ["表の数", "56 / 37"], ["パラメータ", "447 / 301"], ["出典", "41 / 28"], ["注意喚起", "20 / 19"]] },
+            { "text": "メールは localhost の簡易 SMTP で受けて確かめる", "boxes": [ { "title": "MailNotifier", "tone": "blue" }, { "title": "簡易 SMTP", "text": "localhost", "tone": "gray" } ], "flow": true },
+            { "text": "合格を確かめる", "lines": ["+成功! -失敗: 0、合格: 61、合計: 61"], "stamp": "テスト合格" }
+          ],
+          "ok": ["61 件すべて合格"],
+          "pit": ["成果物を改訂したら（第 1.1 版など）期待値も更新する", "成果物の場所は D365_SPEC_FOLDER でも指定できる"],
+          "ref": ["dynamics365-spec-viewer\\tests\\D365SpecViewer.Tests\\SpecParserTests.cs", "dynamics365-spec-viewer\\tests\\D365SpecViewer.Tests\\MailNotifierTests.cs", "dynamics365-spec-viewer\\tests\\D365SpecViewer.Tests\\UpdateFeatureTests.cs"]
+        },
+        {
+          "title": "起動用の cmd と画面キャプチャをそろえる",
+          "aim": "start-viewer.cmd から起動でき、README に全タブのキャプチャと注意点がそろった状態にする。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\dynamics365-spec-viewer" },
+          "ops": [
+            { "text": "start-viewer.cmd は Release、Debug の順に EXE を探し、無ければビルドする", "screen": { "type": "editor", "title": "start-viewer.cmd" }, "lines": ["if exist \"%REL%\" ( start \"\" \"%REL%\" %* )", "if exist \"%DBG%\" ( start \"\" \"%DBG%\" %* )", "dotnet build D365SpecViewer.slnx -c Debug"] },
+            { "text": "全タブの画面キャプチャを docs\\screenshots に置く", "screen": { "type": "explorer", "title": "docs\\screenshots" }, "files": ["01_home.png", "02_spec.png", "04_parameters.png", "05_sources.png", "06_review.png", "08_search_result.png", "09_updates.png", "10_auto_check.png", "11_mail_settings.png"] },
+            { "text": "README を第 1.1 版の内容に更新する", "screen": { "type": "doc", "title": "README.md" }, "lines": ["起動・画面・最新情報の更新", "定期実行・メール通知・保存先", "構成・テスト・実装上の注意点"], "stamp": "第 1.1 版" }
+          ],
+          "ok": ["start-viewer.cmd をダブルクリックして起動する"],
+          "pit": ["成果物を改訂したらキャプチャも撮り直す"],
+          "ref": ["dynamics365-spec-viewer\\start-viewer.cmd", "dynamics365-spec-viewer\\README.md"]
+        }
+      ]
+    }
+  ]
+}

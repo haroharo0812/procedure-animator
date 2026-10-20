@@ -1,0 +1,178 @@
+{
+  "id": "workflow-kikan-iaas",
+  "title": "ワークフロー型基幹システム Azure IaaS 設計書（約 3,000 名規模）",
+  "category": "構築手順書（サーバー・基盤・自動化）",
+  "kind": "mixed",
+  "summary": "ローカルの WinForms＋SQL Server の基幹システムを約 3,000 名で本番運用する前提で、Azure IaaS の構成・バックアップ・年間費用を設計し、構成図 5 点と元の設計書を Python で 1 本の統合設計書（全59章）にまとめた流れ",
+  "tech": ["HTML", "SVG", "Python", "Microsoft Azure", "Azure Virtual Desktop", "SQL Server"],
+  "chapters": [
+    {
+      "title": "要件と前提を固める",
+      "steps": [
+        {
+          "title": "与えられた要件と範囲を書く",
+          "aim": "利用者規模・認証・バックアップ・セキュリティの要件と、書く範囲・書かない範囲を最初に決める。",
+          "screen": { "type": "doc", "title": "IaaS設計書.html - 1. 本書の目的と前提" },
+          "ops": [
+            { "text": "与えられた要件を表にする", "columns": ["項目", "内容"], "rows": [["利用者規模", "約3,000名"], ["認証", "Entra ID による SSO を必須"], ["バックアップ", "ランサムウェア対策の多段階"], ["セキュリティ", "強度な構成"]] },
+            { "text": "含むものと含まないものを分ける", "columns": ["区分", "内容"], "rows": [["+含む", "IaaS 構成・認証・バックアップ・年間費用"], ["!含まない", "構築・改修・移行の人件費、工事費"]] },
+            { "text": "Azure を選ぶ理由を 3 つ書く", "lines": ["Entra ID SSO を追加の基盤なしで使える", "Windows と SQL Server を従量課金に載せやすい", "不変バックアップと複数ユーザー承認が標準"], "style": "bullets", "stamp": "要件確定" }
+          ],
+          "ok": ["要件 4 つと範囲の内外が 1 章にそろっている"],
+          "pit": ["人件費は体制で大きく変わる。想定値を置かず対象外と明記する"],
+          "ref": ["workflow-kikan-iaas\\IaaS設計書.html（1 章）"]
+        },
+        {
+          "title": "利用者とトランザクション量を想定する",
+          "aim": "実データがないため一般的な 3,000 名企業を想定し、以降のサイジングと費用の基準にする。",
+          "screen": { "type": "doc", "title": "IaaS設計書.html - 3. 利用者数とトランザクション量" },
+          "ops": [
+            { "text": "ロールごとの人数を置く", "columns": ["区分", "人数"], "rows": [["一般（EMPLOYEE）", "2,600"], ["部門長（MANAGER）", "280"], ["経理（ACCOUNTING）", "45"], ["役員（EXECUTIVE）", "25"], ["協力会社・監査法人", "40"]] },
+            { "text": "同時接続を時間帯ごとに置く", "columns": ["時間帯", "同時", "率"], "rows": [["ピーク（月末月初）", "750", "25%"], ["平常の営業時間", "350", "12%"], ["夜間・休日", "20", "0.7%"]] },
+            { "text": "年間の件数を見積もる", "lines": ["経費申請 72,000 件／承認タスク 312,000 件", "仕訳明細 900,000 行"], "style": "bullets", "stamp": "基準値" }
+          ],
+          "ok": ["同時 750 セッションがサイジングの起点になっている"],
+          "pit": ["想定値は想定値と書く。20 章の未確認事項にも載せる"],
+          "ref": ["workflow-kikan-iaas\\IaaS設計書.html（3 章）"]
+        }
+      ]
+    },
+    {
+      "title": "方式と構成を設計する",
+      "steps": [
+        {
+          "title": "デプロイメント方式を 3 案で比べる",
+          "aim": "WinForms の 2 層構成を 3,000 名へ届ける方法を比べ、要件に合う 1 案を選ぶ。",
+          "screen": { "type": "doc", "title": "IaaS設計書.html - 4. デプロイメント方式の比較と選定" },
+          "ops": [
+            { "text": "3 案を並べる", "columns": ["案", "方式", "年間費用"], "rows": [["+A", "AVD RemoteApp", "約 3,300 万円"], ["B", "PC 配布＋閉域接続", "約 2,770 万円"], ["C", "Web アプリへ再構築", "試算せず"]] },
+            { "text": "観点ごとに比べる", "columns": ["観点", "A", "B"], "rows": [["体感速度", "+◎", "?△"], ["配布・更新", "+◎", "?△"], ["端末へのデータ残存", "+◎ なし", "!× 残る"]] },
+            { "text": "B を採らない理由を書く", "note": { "title": "差額 530 万円より重い", "text": "証憑・CSV が端末に残り、ランサムウェア対策の要件に反する", "tone": "red" }, "stamp": "案A 採用" }
+          ],
+          "ok": ["安い案を採らない理由が要件に結び付いている"],
+          "pit": ["費用だけで選ぶと、配布管理の人件費と端末のリスクを見落とす"],
+          "ref": ["workflow-kikan-iaas\\IaaS設計書.html（4 章）"]
+        },
+        {
+          "title": "AVD とデータベースを設計する",
+          "aim": "セッションホストの台数と自動スケール、SQL Server の可用性方式を数値で決める。",
+          "screen": { "type": "doc", "title": "IaaS設計書.html - 6・7 章" },
+          "ops": [
+            { "text": "セッションホストをサイジングする", "columns": ["項目", "値"], "rows": [["VM サイズ", "D8as_v5（8 vCPU / 32GiB）"], ["1 台の収容", "16 セッション"], ["ピーク台数", "47 台＋予備 3 台"], ["ゾーン", "AZ1／AZ2／AZ3"]] },
+            { "text": "自動スケールで稼働時間を絞る", "lines": ["平日 8:00〜19:00 平均 30 台", "月間 約 9,744 時間（常時 50 台の約 27%）"], "style": "bullets", "mark": "費用に最も効く" },
+            { "text": "SQL Server の方式を決める", "columns": ["項目", "採用"], "rows": [["エディション", "SQL Server 2022 Standard"], ["可用性", "Always On AG 2 ノード同期"], ["接続", "分散ネットワーク名（DNN）"], ["VM", "E8ds_v5（8 vCPU / 64GiB）"]], "stamp": "サイジング" }
+          ],
+          "ok": ["750 ÷ 16 から台数が導かれている"],
+          "pit": ["マルチセッションではログと一時ファイルを利用者ごとに分ける改修が要る"],
+          "ref": ["workflow-kikan-iaas\\IaaS設計書.html（6 章・7 章）"]
+        },
+        {
+          "title": "ネットワークとバックアップを設計する",
+          "aim": "受信を開けない通信制御と、本番の管理者でも消せない多段階バックアップを決める。",
+          "screen": { "type": "doc", "title": "IaaS設計書.html - 9・12 章" },
+          "ops": [
+            { "text": "アドレスを割り当てる", "columns": ["VNet", "CIDR"], "rows": [["ハブ", "10.10.0.0/16"], ["アプリ実行（AVD）", "10.10.16.0/20"], ["データ・業務", "10.10.32.0/20"], ["Japan West（DR）", "10.20.0.0/16"]] },
+            { "text": "通信制御の原則を書く", "lines": ["受信ポートは一切開けない（AVD は送信 443 のみ）", "送信は Azure Firewall Premium で許可リスト", "管理の RDP は Azure Bastion だけ"], "style": "bullets" },
+            { "text": "バックアップを 6 段にする", "columns": ["段", "保管先", "保持"], "rows": [["1", "本番のコンテナー（RPO 15 分）", "35 日"], ["3", "別サブスクリプションの不変", "365 日"], ["5", "Blob 不変ストレージ（WORM）", "7 年"], ["6", "オフライン媒体", "3 年"]], "stamp": "多段階" }
+          ],
+          "ok": ["第3段以降は本番の全権管理者でも削除できない"],
+          "pit": ["Resource Guard は別テナントに置かないと複数ユーザー承認の意味が薄れる"],
+          "ref": ["workflow-kikan-iaas\\IaaS設計書.html（9 章・12 章）"]
+        }
+      ]
+    },
+    {
+      "title": "年間費用を試算する",
+      "steps": [
+        {
+          "title": "小売価格 API で費用を積み上げる",
+          "aim": "前提を明示したうえで、項目ごとに数量×単価で年額を出す。",
+          "screen": { "type": "browser", "title": "https://prices.azure.com/api/retail/prices" },
+          "ops": [
+            { "text": "価格の出典と条件を決める", "lines": ["JPY 建て・Japan East・2026年9月時点・税抜", "企業契約の割引と Hybrid Benefit は入れない"], "style": "bullets" },
+            { "text": "項目ごとに単価を引く", "screen": { "type": "doc", "title": "IaaS設計書.html - 18-2. 費用項目別の内訳" }, "columns": ["項目", "単価(円)", "年額(円)"], "rows": [["D8as_v5 3年予約 8台", "246,999.1067", "1,975,993"], ["D8as_v5 従量 46,848h", "71.3754", "3,343,795"], ["SQL Standard 8vCPU×2", "127.456", "2,233,029"]] },
+            { "text": "合計と 1 人あたりを出す", "boxes": [{ "title": "年間費用", "text": "32,979,000 円", "tone": "blue" }, { "title": "1 人月額", "text": "916 円", "tone": "green" }], "stamp": "3,298 万円" }
+          ],
+          "ok": ["内訳の年額の合計が 18-3 のサマリと一致する"],
+          "pit": ["M365 E3 に含まれる利用権は既存費用として含めない、と前提に書く"],
+          "ref": ["workflow-kikan-iaas\\IaaS設計書.html（18 章）", "workflow-kikan-iaas\\README.md"]
+        },
+        {
+          "title": "代替案と未確認事項をまとめる",
+          "aim": "採用案と代替案を同じ物差しで比べ、机上設計で確かめられていない点を一覧にする。",
+          "screen": { "type": "doc", "title": "IaaS設計書.html - 19・20 章" },
+          "ops": [
+            { "text": "代替案と比べる", "columns": ["案", "年間", "1人月額"], "rows": [["+A：AVD（採用）", "32,979,000", "916"], ["B：PC 配布", "約 27,670,000", "769"], ["A'＋Hybrid Benefit", "28,359,000", "788"]] },
+            { "text": "未確認事項を影響の大きい順に並べる", "columns": ["#", "事項", "影響"], "rows": [["1", "実テナントでの Entra ID サインイン", "!大"], ["2", "Azure Files の拒否 ACL", "!大"], ["3", "1 台あたりの収容数", "!大"], ["8", "ExpressRoute の事業者費用", "?中"]], "stamp": "リスク明示" }
+          ],
+          "ok": ["収容数が費用に最も効く変数だと書かれている"],
+          "pit": ["机上設計であることを冒頭ではなく一覧の頭にも書く"],
+          "ref": ["workflow-kikan-iaas\\IaaS設計書.html（19 章・20 章）"]
+        }
+      ]
+    },
+    {
+      "title": "構成図を描く",
+      "steps": [
+        {
+          "title": "インフラ構成図を 5 点描く",
+          "aim": "全体構成・バックアップ・認証・通信経路・現行との対応を、HTML の中の図として描く。",
+          "screen": { "type": "browser", "title": "インフラ構成図.html" },
+          "ops": [
+            { "text": "図を 5 つに分ける", "columns": ["図", "題"], "rows": [["1", "全体構成（俯瞰）"], ["2", "多段階バックアップ（3-2-1-1-0）"], ["3", "認証と接続の流れ"], ["4", "通信経路と許可ポリシー"], ["5", "現行のローカル構成との対応"]] },
+            { "text": "図1 は利用者からバックアップまでを左から右へ描く", "boxes": [{ "title": "利用者", "tone": "gray" }, { "title": "認証", "text": "Entra ID", "tone": "purple" }, { "title": "アプリ実行", "text": "AVD", "tone": "blue" }, { "title": "データベース", "text": "SQL AG", "tone": "green" }, { "title": "バックアップ", "tone": "orange" }], "flow": true },
+            { "text": "各図を section と h2 で区切る", "screen": { "type": "editor", "title": "インフラ構成図.html" }, "lines": ["<section>", "  <h2>図1. 全体構成（俯瞰）<span>…</span></h2>", "  <div class=\"figwrap\"><svg …></svg></div>", "</section>"], "stamp": "図 5 点" }
+          ],
+          "ok": ["図1〜図5 が 1 つずつ section に入っている"],
+          "pit": ["統合のときに正規表現で図を抜き出すため、見出しの形をそろえる"],
+          "ref": ["workflow-kikan-iaas\\インフラ構成図.html"]
+        }
+      ]
+    },
+    {
+      "title": "統合設計書にまとめる",
+      "steps": [
+        {
+          "title": "3 つの HTML を読み込んで部品に分ける",
+          "aim": "元の業務設計書・IaaS 設計書・構成図から、本文・目次・CSS・図を取り出す。",
+          "screen": { "type": "editor", "title": "_merge.py" },
+          "ops": [
+            { "text": "3 つのファイルを読む", "lines": ["app  = open(SRC+'設計書.html', …).read()", "iaas = open(SRC+'IaaS設計書.html', …).read()", "fig  = open(SRC+'インフラ構成図.html', …).read()"] },
+            { "text": "図を 5 点抜き出して数を確かめる", "lines": ["for m in re.finditer(r'<section>\\s*<h2>図(\\d)…'", "assert len(figs) == 5"] },
+            { "text": "IaaS の 20 章を抜き出す", "lines": ["for m in re.finditer(r'<section id=\"s(\\d+)\">…'", "assert sorted(secs.keys()) == list(range(1, 21))"], "mark": "欠けたら止める", "stamp": "抽出" }
+          ],
+          "ok": ["図 5 点と 20 章がそろわなければ assert で止まる"],
+          "pit": ["元の業務設計書は Downloads にある。統合の前に置き場所を確かめる"],
+          "ref": ["workflow-kikan-iaas\\_merge.py"]
+        },
+        {
+          "title": "章番号と参照を付け替えて書き出す",
+          "aim": "IaaS の章を 40〜59 章に振り直し、別紙の図への参照を本文中の図に直して 1 本にする。",
+          "screen": { "type": "editor", "title": "_merge.py" },
+          "ops": [
+            { "text": "章番号に 39 を足す", "lines": ["OFFSET = 39", "new_n = n + OFFSET", "'<h2 id=\"s%d\">%d. %s</h2>' % (new_n, …)"] },
+            { "text": "図を該当する章に差し込む", "lines": ["FIG_AT = {5: 1, 12: 2, 10: 3, 9: 4, 2: 5}"], "mark": "章 → 図" },
+            { "text": "別紙への参照を本文の図に直す", "columns": ["元の文言", "直した文言"], "rows": [["別紙「インフラ構成図」の図2", "図2"], ["設計書 17-2", "第I部 17-2"], ["本書", "第II部"]] },
+            { "text": "実行して書き出す", "screen": { "type": "terminal", "title": "ターミナル - workflow-kikan-iaas" }, "lines": ["> python _merge.py", "written …", "part2 chapters: 20"], "stamp": "統合完了" }
+          ],
+          "ok": ["part2 chapters: 20 と出る"],
+          "pit": ["注記のクラス名は一度仮の名前に置き換えてから入れ替える（連鎖置換を防ぐ）"],
+          "ref": ["workflow-kikan-iaas\\_merge.py"]
+        },
+        {
+          "title": "統合設計書をブラウザーで確かめる",
+          "aim": "第I部・第II部の表紙、目次、図、印刷時の改ページを確かめ、README を添える。",
+          "screen": { "type": "browser", "title": "ワークフロー型基幹システム 統合設計書.html" },
+          "ops": [
+            { "text": "目次に 2 部が並ぶのを確かめる", "boxes": [{ "title": "第 I 部", "text": "業務・アプリケーション設計（1〜39章）", "tone": "blue" }, { "title": "第 II 部", "text": "インフラ・運用設計（40〜59章）", "tone": "green" }] },
+            { "text": "本文中に図1〜図5 があるのを確かめる", "lines": ["44 章 全体アーキテクチャ → 図1", "51 章 バックアップ設計 → 図2"], "style": "bullets" },
+            { "text": "README に収録ファイルと試算額を書く", "screen": { "type": "doc", "title": "README.md" }, "files": ["IaaS設計書.html", "インフラ構成図.html", "ワークフロー型基幹システム 統合設計書.html", "_merge.py"], "stamp": "全59章＋図5点" }
+          ],
+          "ok": ["印刷プレビューで第 II 部の表紙が新しいページから始まる"],
+          "pit": ["別紙の HTML も残す。統合版だけにすると図の単体参照ができない"],
+          "ref": ["workflow-kikan-iaas\\ワークフロー型基幹システム 統合設計書.html", "workflow-kikan-iaas\\README.md"]
+        }
+      ]
+    }
+  ]
+}

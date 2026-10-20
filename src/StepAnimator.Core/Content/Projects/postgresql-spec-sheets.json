@@ -1,0 +1,191 @@
+{
+  "id": "postgresql-spec-sheets",
+  "title": "PostgreSQL 18 解説・技術仕様書・パラメータシート",
+  "category": "技術仕様書・パラメータシート",
+  "kind": "research",
+  "summary": "PostgreSQL 公式文書と Microsoft Learn だけを根拠に、SQL Server 経験者向けの PostgreSQL 18 初心者向け解説 16 章・技術仕様書 27 章・パラメータ 22 区分 587 行・出典 65 件を HTML 4 編にまとめた流れ",
+  "tech": ["HTML", "CSS", "JavaScript"],
+  "chapters": [
+    {
+      "title": "目的と範囲を決める",
+      "steps": [
+        {
+          "title": "対象版・比較相手・4 編を決める",
+          "aim": "どの版を対象に、何と比べて、どの文書番号で書くかを決め、4 編の役割を分ける。",
+          "screen": { "type": "doc", "title": "調査計画.md - メモ帳" },
+          "ops": [
+            { "text": "対象を PostgreSQL 18.6 に固定する", "heading": "■ 対象", "lines": ["PostgreSQL 18.6（2026-08-13 リリース・安定版最新）", "19（Beta 3）の予告は区別して併記する"] },
+            { "text": "比較相手を SQL Server に決める", "heading": "■ 比較", "lines": ["Microsoft Learn の SQL Server 2025（17.x）文書", "読者は SQL Server 2012 世代までの経験者"], "mark": "変わらない基本概念で対比" },
+            { "text": "4 編と文書番号を割り当てる", "columns": ["編", "文書番号"], "rows": [["第0編 初心者向け解説", "PG-INTRO-2026-01"], ["第I編 技術仕様書", "PG-SPEC-2026-01"], ["第II編 パラメータシート", "PG-PARAM-2026-01"], ["別冊 出典一覧表", "PG-SRC-2026-01"]], "stamp": "v1.0／2026-09-19" }
+          ],
+          "ok": ["対象版・比較相手・4 編の文書番号と版がメモにある"],
+          "pit": ["「最新版」とだけ書くと、マイナー版が上がったときに範囲があいまいになる"],
+          "ref": ["postgresql-spec-sheets\\index.html（文書体系・調査対象・比較対象）"]
+        },
+        {
+          "title": "出典の採用方針を決める",
+          "aim": "一次情報だけを採り、版を固定し、推奨値と事実を混ぜない、という 3 つの方針を先に決める。",
+          "screen": { "type": "doc", "title": "調査計画.md - メモ帳" },
+          "ops": [
+            { "text": "採用する出典を一次情報に限る", "boxes": [{ "title": "採る", "text": "postgresql.org の文書・リリースノート", "tone": "green" }, { "title": "採る", "text": "SQL Server 側は Microsoft Learn", "tone": "green" }, { "title": "採らない", "text": "技術ブログ・Q&A・書籍", "tone": "red" }] },
+            { "text": "参照する版を固定する", "lines": ["/docs/18/ を参照する", "!/docs/current/ は指す先が変わるので使わない"] },
+            { "text": "推奨値と事実を分ける", "lines": ["推奨値は第0編 第14章の「出発点」だけに書く", "第II編には公式の既定値・範囲だけを載せる"], "stamp": "方針決定" }
+          ],
+          "ok": ["採る出典・固定する版・推奨値の置き場所の 3 つが決まっている"],
+          "pit": ["shared_buffers 25% のような目安を公式値のように表へ入れない"],
+          "ref": ["postgresql-spec-sheets\\03_source_list.html（1. 採用方針）"]
+        }
+      ]
+    },
+    {
+      "title": "出典を集める",
+      "steps": [
+        {
+          "title": "公式文書から 59 件を集める",
+          "aim": "/docs/18/ と公式サイトのリリースノート・ポリシーから、本文と数値の根拠を S-01 から番号で集める。",
+          "screen": { "type": "browser", "title": "https://www.postgresql.org/docs/18/" },
+          "ops": [
+            { "text": "版とサポートの根拠を集める", "columns": ["ID", "資料"], "rows": [["S-01", "PostgreSQL 18.6 Documentation"], ["S-02", "Versioning Policy"], ["S-03", "E.6. Release 18"], ["S-04", "18.6 release notes"]] },
+            { "text": "サーバー設定（第 19 章）の節を集める", "lines": ["S-11〜S-22 サーバー設定の各節（12 ページ）", "S-23 Appendix K（上限値）"], "mark": "既定値の根拠" },
+            { "text": "19 の予告は 19 の文書とニュースから採る", "lines": ["S-06 19 Beta 1 告知／S-08 Release 19"], "stamp": "公式 59 件" }
+          ],
+          "ok": ["S-01〜S-59 が分野別（2.1〜2.7）に並んでいる"],
+          "pit": ["18.5 はリグレッションで欠番。18.6 のリリースノートを根拠にする"],
+          "ref": ["postgresql-spec-sheets\\03_source_list.html（2. PostgreSQL 公式ドキュメント）"]
+        },
+        {
+          "title": "Microsoft 側の出典と検証の範囲を書く",
+          "aim": "SQL Server 側の 6 件を足し、部分取得の出典と未確認の事項を隠さずに書き出す。",
+          "screen": { "type": "browser", "title": "https://learn.microsoft.com/ja-jp/sql/" },
+          "ops": [
+            { "text": "SQL Server 側の出典を足す", "lines": ["S-60 最大容量仕様／S-63 可用性グループ ほか", "計 6 件（S-60〜S-65）"], "stamp": "計 65 件" },
+            { "text": "部分取得の 3 件を書く", "screen": { "type": "doc", "title": "03_source_list.html（4.2）" }, "columns": ["ID", "確かめた範囲"], "rows": [["S-10", "?対応 OS・CPU のみ"], ["S-41", "?照合順序の一部"], ["S-04", "?Migration 節と主要 CVE"]] },
+            { "text": "未確認とした 8 事項を書く", "lines": ["Windows のサポート対象下限", "TOAST テーブルの行数上限", "19 の GA 確定日", "SQL Server 2012 固有の上限との差分"], "mark": "断定しない" }
+          ],
+          "ok": ["部分取得 3 件と未確認 8 事項が別冊にある"],
+          "pit": ["確かめていない範囲を「確認済み」と読めるように書かない"],
+          "ref": ["postgresql-spec-sheets\\03_source_list.html（3. Microsoft Learn／4. 取得方法と検証の範囲）"]
+        }
+      ]
+    },
+    {
+      "title": "解説と技術仕様書を書く",
+      "steps": [
+        {
+          "title": "第0編 初心者向け解説を 16 章で書く",
+          "aim": "SQL Server 経験者が読み替えで入れるよう、構造の違いと用語辞書を軸に 16 章で書く。",
+          "screen": { "type": "editor", "title": "00_beginner_guide.html" },
+          "ops": [
+            { "text": "最初に 4 つの構造的な違いを置く", "boxes": [{ "title": "①", "text": "1 接続＝1 データベース", "tone": "blue" }, { "title": "②", "text": "追記型 MVCC と VACUUM", "tone": "blue" }, { "title": "③", "text": "クラスタ化インデックスなし", "tone": "blue" }, { "title": "④", "text": "復旧モデルなし（常に FULL 相当）", "tone": "blue" }] },
+            { "text": "用語読み替え辞書を作る", "columns": ["SQL Server", "PostgreSQL"], "rows": [["インスタンス", "データベースクラスタ"], ["ログイン＋DB ユーザー", "ロール（1 層）"], ["model", "template1"]] },
+            { "text": "接続・VACUUM・最初の設定の章を書く", "style": "plain", "lines": ["5. 接続する（pg_hba.conf という第一関門）", "10. 追記型アーキテクチャと VACUUM", "14. 最初に設定しておく項目", "15. つまずきポイント 20 選"], "stamp": "16 章" }
+          ],
+          "ok": ["16 章がそろい、第2章・第3章で読み替えの軸が示されている"],
+          "pit": ["第14章の値は「一般的な出発点」と明記し、公式の推奨値と書かない"],
+          "ref": ["postgresql-spec-sheets\\00_beginner_guide.html"]
+        },
+        {
+          "title": "第I編 技術仕様書を 27 章で書く",
+          "aim": "プロセス構成から上限値・移行観点までを整理し、各章末に SQL Server との差分を置く。",
+          "screen": { "type": "editor", "title": "01_technical_spec.html" },
+          "ops": [
+            { "text": "章を領域ごとに並べる", "style": "plain", "lines": ["1-7 製品・版・プロセス・ストレージ・型", "8-14 MVCC・ロック・VACUUM・WAL・PITR・複製", "15-19 インデックス・プランナ・パーティション", "20-24 認証・権限・拡張・監視・運用", "25 上限値（SQL Server 対比）／26 移行観点"] },
+            { "text": "各章末に SQL Server との差分を置く", "lines": ["例: クエリヒントは無い（NOLOCK・MAXDOP も無い）"], "mark": "章末に対比" },
+            { "text": "第27章に制約事項と未確認事項を集める", "lines": ["27.2 未確認事項（本文では断定しない）"], "stamp": "27 章" }
+          ],
+          "ok": ["27 章がそろい、27.2 が別冊 4.3 の未確認事項と一致している"],
+          "pit": ["自動フェイルオーバーは組み込み機能ではない。Patroni などは対象外と明記する"],
+          "ref": ["postgresql-spec-sheets\\01_technical_spec.html"]
+        }
+      ]
+    },
+    {
+      "title": "パラメータシートと別冊を作る",
+      "steps": [
+        {
+          "title": "第II編の列と適用スコープを決める",
+          "aim": "既定値を変える手間まで読めるよう、適用スコープの書き方と目印のタグを先に決める。",
+          "screen": { "type": "editor", "title": "02_parameter_sheet.html" },
+          "ops": [
+            { "text": "7 列の見出しを決める", "columns": ["ID", "パラメータ", "既定値", "範囲・注記", "単位", "スコープ", "出典"], "rows": [["MEM-006", "work_mem", "4MB", "演算ごとに確保", "バイト", "セッション", "S-11"]] },
+            { "text": "適用スコープの言葉をそろえる", "columns": ["スコープ", "意味"], "rows": [["再起動", "サーバー再起動が必要"], ["リロード", "pg_reload_conf() で反映"], ["セッション", "SET で変更可"]] },
+            { "text": "目印のタグを決める", "boxes": [{ "title": "18 新／18 変更", "tone": "blue" }, { "title": "19 予定", "tone": "purple" }, { "title": "要注意／要対応", "tone": "orange" }, { "title": "SQL Server", "text": "対比値", "tone": "gray" }], "stamp": "書式決定" }
+          ],
+          "ok": ["すべての行で、スコープが決めた言葉のどれかになっている"],
+          "pit": ["変更に再起動が要るかどうかを書き落とすと、運用手順が組めない"],
+          "ref": ["postgresql-spec-sheets\\02_parameter_sheet.html（表紙の凡例）"]
+        },
+        {
+          "title": "22 区分に 587 行を埋める",
+          "aim": "公式に記載のある既定値・範囲だけを 1 行ずつ埋め、18 の変更点と SQL Server との差分を区分として独立させる。",
+          "screen": { "type": "editor", "title": "02_parameter_sheet.html" },
+          "ops": [
+            { "text": "行数の多い区分から埋める", "columns": ["区分", "内容", "行数"], "rows": [["PLN", "プランナ・コスト・JIT", "60"], ["LOG", "ログ出力", "43"], ["CLI", "クライアント接続既定値", "42"], ["MSC", "SQL Server との差分", "41"], ["VAC", "VACUUM・凍結", "40"]] },
+            { "text": "運用で危ない行に要注意を付ける", "columns": ["ID", "要点"], "rows": [["CON-024", "!pg_hba.conf はフォールスルーしない"], ["REP-005", "!max_slot_wal_keep_size は既定 -1"], ["INI-005", "?チェックサムが 18 で既定有効"]] },
+            { "text": "件数を数えて表紙と合わせる", "lines": ["+22 区分・587 行"], "stamp": "587 行" }
+          ],
+          "ok": ["22 区分の行数の合計が 587 になる"],
+          "pit": ["work_mem は接続ごとではなく演算ごと。注記を省くとメモリ見積りを誤る"],
+          "ref": ["postgresql-spec-sheets\\02_parameter_sheet.html"]
+        },
+        {
+          "title": "検索と区分フィルタを付ける",
+          "aim": "587 行を画面で探せるよう、キーワードと区分で行を絞り、表示中の件数を出す。",
+          "screen": { "type": "viewer", "title": "第II編 パラメータシート — PostgreSQL 18" },
+          "ops": [
+            { "text": "区分を選ぶ", "menu": { "items": ["すべての区分", "VER｜バージョン", "VAC｜VACUUM・autovacuum・凍結", "PLN｜プランナ・コスト・JIT"], "selected": 2 } },
+            { "text": "表示中の件数を確かめる", "lines": ["+40 / 587 件を表示"] },
+            { "text": "キーワードを重ねて絞る", "fields": [{ "label": "キーワード", "value": "freeze" }], "lines": ["区分とキーワードの両方に合う行だけ残る"], "stamp": "絞り込み" }
+          ],
+          "ok": ["区分とキーワードを組み合わせて絞れる"],
+          "pit": ["該当 0 件の区分の見出し行は隠す"],
+          "ref": ["postgresql-spec-sheets\\02_parameter_sheet.html（末尾の script）"]
+        },
+        {
+          "title": "別冊に更新手順と対象外の領域を書く",
+          "aim": "あとで最新化するときの確認順と、扱わなかった 12 領域を別冊に残す。",
+          "screen": { "type": "editor", "title": "03_source_list.html" },
+          "ops": [
+            { "text": "文書情報を書く", "columns": ["項目", "値"], "rows": [["文書番号", "PG-SRC-2026-01（v1.0）"], ["収録出典数", "65 件（公式 59／Microsoft 6）"], ["参照日", "すべて 2026-09-19"]] },
+            { "text": "更新時の確認順を書く", "style": "plain", "lines": ["① S-02 で最新マイナーと EOL", "② S-59 で 18 系の新マイナー", "③ S-08・S-06 で 19 の GA", "④ S-11〜S-22 で既定値の変更", "⑤ S-23 で上限値／⑥ S-60・S-63"] },
+            { "text": "扱わなかった 12 領域を書く", "lines": ["第三者拡張（PostGIS・pgvector ほか）", "HA 管理ソフト・接続プーラ・クラウド固有の制約"], "stamp": "6 章" }
+          ],
+          "ok": ["別冊が 1〜6 章の構成で、更新手順に出典 ID が付いている"],
+          "pit": ["PostgreSQL 14 は 2026-11-12 に EOL。最初の更新で必ず見直す"],
+          "ref": ["postgresql-spec-sheets\\03_source_list.html（5. 更新時の確認手順／6. 扱わなかった領域）"]
+        }
+      ]
+    },
+    {
+      "title": "表紙を作って仕上げる",
+      "steps": [
+        {
+          "title": "表紙（index.html）に要点をまとめる",
+          "aim": "4 編への入口に、最初に押さえる 4 点・注意すべき 15 点・18 の強化点・19 の予告を並べる。",
+          "screen": { "type": "editor", "title": "index.html" },
+          "ops": [
+            { "text": "文書構成と 4 編へのリンクを置く", "lines": ["第0編 16 章／第I編 27 章", "第II編 22 区分・587 行／別冊 65 件"] },
+            { "text": "注意すべき 15 点に ID を添える", "columns": ["要点", "ID"], "rows": [["18.5 は欠番", "VER-004"], ["14 は 2026-11-12 に EOL", "VER-008"], ["XID 周回で書き込み停止", "VAC-034"], ["random_page_cost 4.0", "PLN-026"]] },
+            { "text": "19 Beta 3 の予告を分けて書く", "lines": ["RADIUS 認証の削除", "JIT が既定で無効に"], "mark": "GA までに変わりうる", "stamp": "表紙" }
+          ],
+          "ok": ["表紙の件数・ID がパラメータシートと一致している"],
+          "pit": ["19 の情報を 18 の事実と同じ段に並べない"],
+          "ref": ["postgresql-spec-sheets\\index.html"]
+        },
+        {
+          "title": "共通 CSS をあてて README を添える",
+          "aim": "4 編の見た目をそろえ、フォルダーの中身と件数を README に書いて一式を仕上げる。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\postgresql-spec-sheets" },
+          "ops": [
+            { "text": "共通 CSS を 1 つにまとめる", "files": ["assets/", "00_beginner_guide.html", "01_technical_spec.html", "02_parameter_sheet.html", "03_source_list.html", "index.html", "README.md"] },
+            { "text": "全ページの上部メニューをそろえる", "lines": ["表紙・構成｜第0編｜第I編｜第II編｜別冊"] },
+            { "text": "README に件数を書く", "screen": { "type": "doc", "title": "README.md" }, "lines": ["解説 16 章／技術仕様 27 章", "パラメータ 587 行（22 区分）／出典 65 件"], "stamp": "完成" }
+          ],
+          "ok": ["どのページからも 5 ページすべてに移動できる"],
+          "pit": ["README の件数は表紙と同じ値にする"],
+          "ref": ["postgresql-spec-sheets\\assets\\style.css", "postgresql-spec-sheets\\README.md"]
+        }
+      ]
+    }
+  ]
+}

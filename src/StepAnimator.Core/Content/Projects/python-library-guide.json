@@ -1,0 +1,218 @@
+{
+  "id": "python-library-guide",
+  "title": "Python 最新ライブラリ調査報告書と調査ビューア",
+  "category": "ビューアー・開発支援ツール",
+  "kind": "mixed",
+  "summary": "Python 最新ライブラリ調査報告書（20 章・472 件）とパラメータシート（15 シート）をまとめ、それを SQL Server に取り込んで 9 タブで探す・引く・確かめる WinForms ビューアーを作り、PyPI などの公開元から仕様を取り直す機能まで足した流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "SQL Server 2022 Express", "xUnit", "HTML", "Word", "Excel"],
+  "chapters": [
+    {
+      "title": "調査結果をまとめる",
+      "steps": [
+        {
+          "title": "調査報告書を 20 章で書く",
+          "aim": "Windows 11 で使う Python の現況とライブラリ 472 件を、確度の区分と出典つきの報告書（PY-SRV-2026-001）にまとめる。",
+          "screen": { "type": "browser", "title": "python-library-guide/index.html" },
+          "ops": [
+            { "text": "調査方法と確度の区分を最初の章に置く", "heading": "Python 最新ライブラリ調査報告書", "lines": ["1. 調査方法と確度の区分", "2. Python 本体の現況（3.13 / 3.14 / 3.15）", "3. Windows 11 での環境構築", "4. パッケージ管理ツールの現況と選び方", "5. 押さえるべき 2026 年の破壊的変更 7 件"] },
+            { "text": "カテゴリ別の解説を 10 章に分ける", "lines": ["6〜15. カテゴリ別（1）基盤・データ 〜（10）日本語処理"] },
+            { "text": "一覧・落とし穴・スターターセット・限界・出典で締める", "lines": ["16. ライブラリ一覧表（全 472 件・実測版数）", "17. Windows 11 固有の落とし穴集", "18. 用途別の推奨スターターセット", "19. 未確認事項・本書の限界", "20. 出典一覧"] },
+            { "text": "Word 版に仕上げる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\python-library-guide" }, "files": ["index.html", "Python最新ライブラリ調査報告書_v1.0.docx"], "stamp": "第 1.0 版" }
+          ],
+          "ok": ["調査基準日 2026-09-19 が本文にある", "一覧表の 472 件に実測の版数がある"],
+          "pit": ["版数は日々変わる。基準日を明記しないと後で突き合わせられない"],
+          "ref": ["python-library-guide\\index.html", "python-library-guide\\Python最新ライブラリ調査報告書_v1.0.docx"]
+        },
+        {
+          "title": "別紙パラメータシートを 15 シートで作る",
+          "aim": "ランタイム・環境変数・pip / uv の設定・ライブラリ一覧・出典などの設定値を、Excel の 15 シートにまとめる。",
+          "screen": { "type": "doc", "title": "Python最新ライブラリ_パラメータシート_v1.0.xlsx" },
+          "ops": [
+            { "text": "表紙と凡例を置く", "files": ["00_表紙", "01_凡例"] },
+            { "text": "設定値のシートを並べる", "files": ["02_Pythonランタイム", "03_環境変数", "04_起動オプション", "05_InstallManager設定", "06_pip設定", "07_uv設定", "08_プロジェクト設定", "09_Windows設定"] },
+            { "text": "ライブラリと依存・出典のシートを並べる", "files": ["10_ライブラリ一覧", "11_主要ライブラリ設定", "12_外部依存ソフトウェア", "13_GPU", "14_出典一覧"] },
+            { "text": "件数を確かめる", "columns": ["項目", "件数"], "rows": [["シート / 行", "15 / 855"], ["ライブラリ（分類）", "472（29）"], ["ランタイム", "7"], ["出典", "74"]], "stamp": "別紙完成" }
+          ],
+          "ok": ["シートごとに列の並びが違っても、見出し行がそろっている"],
+          "pit": ["No は並び順にすぎない。行を見分ける ID には使えない"],
+          "ref": ["python-library-guide\\Python最新ライブラリ_パラメータシート_v1.0.xlsx"]
+        }
+      ]
+    },
+    {
+      "title": "ビューアーを設計する",
+      "steps": [
+        {
+          "title": "目的と構成を決める",
+          "aim": "報告書と別紙を「探す・引く・確かめる」で扱えるようにし、データ源はパラメータシートだけにすると決める。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md" },
+          "ops": [
+            { "text": "3 つの操作を目的にする", "heading": "■ 1.1 目的", "boxes": [ { "title": "探す", "text": "472 件を絞り込む", "tone": "blue" }, { "title": "引く", "text": "14 枚の設定値", "tone": "green" }, { "title": "確かめる", "text": "PyPI と突き合わせ", "tone": "orange" } ] },
+            { "text": "4 つのプロジェクトに分ける", "heading": "■ 2.1 プロジェクト構成", "columns": ["プロジェクト", "役割"], "rows": [["PyLibGuide.Core", "モデル・DB・取込・照会"], ["PyLibGuide.App", "Windows フォーム"], ["PyLibGuide.Tests", "xUnit"], ["PyLibGuide.UiSmoke", "画面なしの確認用"]] },
+            { "text": "外部パッケージは SqlClient だけにする", "heading": "■ 2.2 外部依存", "lines": ["Microsoft.Data.SqlClient 7.1.0", "xlsx は System.IO.Compression＋System.Xml で自前"], "mark": "ClosedXML・EPPlus を入れない", "stamp": "設計" }
+          ],
+          "ok": ["範囲外（報告書本文の取込・実インストール）が書いてある"],
+          "pit": ["読む xlsx が自前の 1 種類なので自前実装で足りる。汎用にしない"],
+          "ref": ["python-library-guide\\docs\\設計書.md", "python-library-guide\\PyLibGuide.slnx"]
+        },
+        {
+          "title": "データベースを作る",
+          "aim": "検索・集計に使う表は型付きに、参照だけのシートは汎用の表に入れ、冪等な SQL で作れるようにする。",
+          "screen": { "type": "editor", "title": "db\\01_schema.sql" },
+          "ops": [
+            { "text": "型付きのマスタを作る", "lines": ["CREATE TABLE dbo.m_survey", "CREATE TABLE dbo.m_category", "CREATE TABLE dbo.m_library", "CREATE TABLE dbo.m_runtime", "CREATE TABLE dbo.m_source"] },
+            { "text": "列構成の違う 14 枚は汎用の 3 表に入れる", "lines": ["CREATE TABLE dbo.m_sheet", "CREATE TABLE dbo.m_sheet_column", "CREATE TABLE dbo.t_sheet_cell"], "mark": "シートが増えてもスキーマ変更なし" },
+            { "text": "スターターセット・版数チェック・取込履歴の表を作る", "lines": ["CREATE TABLE dbo.m_starter_set", "CREATE TABLE dbo.t_version_check", "CREATE TABLE dbo.t_import_log"] },
+            { "text": "ビューで差異と集計を出す", "columns": ["ビュー", "用途"], "rows": [["v_library", "version_diff を算出"], ["v_category_summary", "分類別の件数"]] },
+            { "text": "sqlcmd で流す", "screen": { "type": "terminal", "title": "ターミナル - コマンド プロンプト" }, "lines": ["> sqlcmd -S .\\SQLEXPRESS -E -f 65001 -b -l 60 -i db\\01_schema.sql"], "stamp": "PyLibGuideDb" }
+          ],
+          "ok": ["2 回流してもエラーにならない（冪等）"],
+          "pit": ["-f 65001 を付けないと日本語の列名やデータが化ける"],
+          "ref": ["python-library-guide\\db\\01_schema.sql", "python-library-guide\\docs\\設計書.md"]
+        }
+      ]
+    },
+    {
+      "title": "パラメータシートを取り込む（Core）",
+      "steps": [
+        {
+          "title": "xlsx を自前で読む",
+          "aim": "ZIP と OOXML を直接読み、共有文字列・インライン文字列・数値の 3 形式のセルを取り出す。",
+          "screen": { "type": "editor", "title": "src\\PyLibGuide.Core\\Import\\XlsxReader.cs" },
+          "ops": [
+            { "text": "xlsx を ZIP として開く", "lines": ["using System.IO.Compression;", "using System.Xml;"], "note": { "title": "開いたままでも読む", "text": "Excel で開いていても FileShare.ReadWrite で読める", "tone": "blue" } },
+            { "text": "3 形式のセルを読む", "boxes": [ { "title": "共有文字列", "tone": "blue" }, { "title": "インライン文字列", "tone": "green" }, { "title": "数値", "tone": "orange" } ] },
+            { "text": "列参照（A1 形式）を番号に変える", "lines": ["\"AB12\" → 列 28・行 12"], "style": "plain", "stamp": "自前で読む" }
+          ],
+          "ok": ["XlsxReaderTests で全シートの行数が合う"],
+          "pit": ["日付は数値で入っている。シリアル値から日付に直す"],
+          "ref": ["python-library-guide\\src\\PyLibGuide.Core\\Import\\XlsxReader.cs", "python-library-guide\\tests\\PyLibGuide.Tests\\XlsxReaderTests.cs"]
+        },
+        {
+          "title": "全件入れ替えで取り込む",
+          "aim": "1 つのトランザクションの中で子から順に消して入れ直し、版が上がったときの増減も取り違えないようにする。",
+          "screen": { "type": "editor", "title": "src\\PyLibGuide.Core\\Import\\ParameterSheetImporter.cs" },
+          "ops": [
+            { "text": "差分更新にしない理由を書いておく", "lines": ["行の同一性を保証する ID が無い", "消えた行と増えた行を区別したい", "472 件・6,736 セルなので数秒で終わる"], "style": "bullets" },
+            { "text": "子の表から順に削除して投入する", "lines": ["BEGIN TRAN → 子から DELETE → 投入 → COMMIT"], "style": "plain" },
+            { "text": "大きい表は SqlBulkCopy で入れる", "lines": ["t_sheet_cell・m_library → SqlBulkCopy"], "style": "plain" },
+            { "text": "画面なしで取り込む", "screen": { "type": "terminal", "title": "ターミナル - コマンド プロンプト" }, "lines": ["> PyLibGuide.UiSmoke.exe import \"Python最新ライブラリ_パラメータシート_v1.0.xlsx\""], "stamp": "472 件取込" }
+          ],
+          "ok": ["ライブラリ 472・ランタイム 7・出典 74 件が入る"],
+          "pit": ["取り込みは全件入れ替え。PyPI 再取得の結果も消える"],
+          "ref": ["python-library-guide\\src\\PyLibGuide.Core\\Import\\ParameterSheetImporter.cs", "python-library-guide\\src\\PyLibGuide.Core\\Data\\SurveyRepository.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "8 つのタブとダッシュボードを作る",
+          "aim": "共通の見た目を UiTheme にまとめ、件数サマリと棒グラフのダッシュボードを最初のタブに置く。",
+          "screen": { "type": "viewer", "title": "Python 最新ライブラリ調査ビューア" },
+          "ops": [
+            { "text": "タブを並べる", "boxes": [ { "title": "① ダッシュボード", "tone": "blue" }, { "title": "② ライブラリ一覧", "tone": "green" }, { "title": "③ パラメータ参照", "tone": "green" }, { "title": "④ ランタイム／EOL", "tone": "orange" }, { "title": "⑤ 最新版チェック", "tone": "purple" }, { "title": "⑥ スターターセット", "tone": "gray" }, { "title": "⑦ 出典一覧", "tone": "gray" }, { "title": "⑧ データ取込", "tone": "red" } ] },
+            { "text": "分類別・最終リリース年・対応 Python を棒グラフにする", "screen": { "type": "editor", "title": "src\\PyLibGuide.App\\Controls\\BarChart.cs" }, "lines": ["internal ＋ DesignerSerializationVisibility.Hidden"], "style": "plain", "mark": "public だと WFO1000" },
+            { "text": "接続先と基準日を appsettings.json に置く", "screen": { "type": "editor", "title": "src\\PyLibGuide.App\\appsettings.json" }, "lines": ["\"ConnectionString\": \"Server=.\\\\SQLEXPRESS;…Connect Timeout=60;\",", "\"PyPiBaseUrl\": \"https://pypi.org/pypi\",", "\"HttpTimeoutSeconds\": 120,", "\"SurveyBaseDate\": \"2026-09-19\""], "stamp": "ダッシュボード" }
+          ],
+          "ok": ["要対応事項 7 件がダッシュボードに出る"],
+          "pit": ["SQL Express はログイン応答が 15 秒を超えることがある。Connect Timeout=60 にする"],
+          "ref": ["python-library-guide\\src\\PyLibGuide.App\\MainForm.cs", "python-library-guide\\src\\PyLibGuide.App\\Tabs\\DashboardTab.cs", "python-library-guide\\src\\PyLibGuide.App\\Controls\\UiTheme.cs"]
+        },
+        {
+          "title": "対応 Python で絞り込めるようにする",
+          "aim": "PEP 440 の requires_python を自前で解釈し、② ライブラリ一覧を対応 Python バージョンで絞り込む。",
+          "screen": { "type": "editor", "title": "src\\PyLibGuide.Core\\Services\\PythonSpec.cs" },
+          "ops": [
+            { "text": "指定子をカンマで割り、各節を AND で評価する", "lines": ["\"<3.14,>=3.10\"", "\"!=3.0.*,!=3.1.*,>=2.7\""], "style": "plain" },
+            { "text": "演算子と末尾ワイルドカードに対応する", "lines": [">= <= > < == != ~=", "3.0.* は指定桁までの一致で判定"], "style": "bullets" },
+            { "text": "実データで件数を確かめる", "columns": ["条件", "件数", "外れるもの"], "rows": [["Python 3.11", "458 / 472", ">=3.12（numpy 等）"], ["Python 3.14", "465 / 472", "<3.14（crewai 等）"]] },
+            { "text": "② で分類・Windows 留意区分と組み合わせて絞る", "screen": { "type": "viewer", "title": "② ライブラリ一覧" }, "fields": [ { "label": "対応 Python", "value": "3.14" } ], "button": "CSV 出力", "stamp": "絞り込み" }
+          ],
+          "ok": ["Python 3.14 で 465 件になる"],
+          "pit": ["解釈できない節は無視する（判定を落とすより緩いほうが害が小さい）", "LIKE の % _ [ は EscapeLike で退避する"],
+          "ref": ["python-library-guide\\src\\PyLibGuide.Core\\Services\\PythonSpec.cs", "python-library-guide\\src\\PyLibGuide.App\\Tabs\\LibraryTab.cs"]
+        },
+        {
+          "title": "ランタイム・スターターセット・出典のタブを作る",
+          "aim": "Python 各版の EOL を帯で見せ、用途別 8 種のスターターセットから uv / pip のコマンドを生成する。",
+          "screen": { "type": "viewer", "title": "④ ランタイム／EOL" },
+          "ops": [
+            { "text": "サポート期限を帯で描き、基準日からの残り日数を出す", "lines": ["調査基準日 2026-09-19 からの残り日数"], "style": "plain" },
+            { "text": "スターターセットを 8 種用意する", "screen": { "type": "editor", "title": "src\\PyLibGuide.Core\\Import\\StarterSetSeed.cs" }, "columns": ["記号", "用途"], "rows": [["A", "データ分析・レポート作成"], ["B", "業務自動化（Windows 特化）"], ["E", "生成 AI・RAG（クラウド API）"], ["F", "生成 AI（社外に出さない構成）"], ["H", "スクレイピング・ブラウザ自動化"]] },
+            { "text": "選んだセットからコマンドを作る", "screen": { "type": "editor", "title": "src\\PyLibGuide.Core\\Services\\CommandBuilder.cs" }, "lines": ["sb.AppendLine(\"uv add \" + Join(runtime));", "sb.AppendLine(\"uv add --dev \" + Join(dev));", "sb.AppendLine(\"pip install \" + Join(runtime));"] },
+            { "text": "⑦ 出典 74 件の疎通をやり直せるようにする", "screen": { "type": "viewer", "title": "⑦ 出典一覧" }, "button": "疎通確認", "stamp": "8 タブ" }
+          ],
+          "ok": ["requirements.txt を保存して pip で読める"],
+          "pit": ["requirements.txt に BOM が入ると pip が読めない。そこだけ BOM なしにする"],
+          "ref": ["python-library-guide\\src\\PyLibGuide.App\\Tabs\\RuntimeTab.cs", "python-library-guide\\src\\PyLibGuide.App\\Tabs\\StarterSetTab.cs", "python-library-guide\\src\\PyLibGuide.Core\\Services\\CommandBuilder.cs"]
+        }
+      ]
+    },
+    {
+      "title": "最新の内容と突き合わせる",
+      "steps": [
+        {
+          "title": "⑤ 最新版チェックで PyPI に照会する",
+          "aim": "調査時の版数といま PyPI が返す版数を突き合わせ、5 区分で判定して ② の一覧に反映する。",
+          "screen": { "type": "editor", "title": "src\\PyLibGuide.Core\\PyPi\\PyPiClient.cs" },
+          "ops": [
+            { "text": "PyPI の JSON API に照会する", "lines": ["GET https://pypi.org/pypi/<パッケージ>/json"], "style": "plain" },
+            { "text": "SemaphoreSlim で同時実行数を絞る（既定 8・最大 16）", "lines": ["UI の更新は BeginInvoke で UI スレッドへ戻す"], "style": "bullets" },
+            { "text": "判定を 5 区分にする", "columns": ["区分", "条件"], "rows": [["+一致", "現在 = 調査時"], ["?新しい版あり", "現在 > 調査時"], ["!調査時より古い", "版の取り下げ等"], ["取得できず", "HTTP 404"], ["!エラー", "通信失敗・タイムアウト"]], "stamp": "照会" }
+          ],
+          "ok": ["保存すると ② の「再取得」列と「差異ありのみ」に出る"],
+          "pit": ["社内プロキシでは HTTPS_PROXY の設定が要る", "20250625 のような日付版も数値列として比べる"],
+          "ref": ["python-library-guide\\src\\PyLibGuide.Core\\PyPi\\PyPiClient.cs", "python-library-guide\\src\\PyLibGuide.App\\Tabs\\VersionCheckTab.cs"]
+        },
+        {
+          "title": "⑨ 仕様更新で 4 つの公開元から取り直す",
+          "aim": "機械可読の公開元 4 つから取得し、差分を見てから DB に反映する。取得と反映を分け、取りこぼしを「差分なし」と取り違えない。",
+          "screen": { "type": "viewer", "title": "⑨ 仕様更新" },
+          "ops": [
+            { "text": "公開元を 4 つに決める", "columns": ["コード", "公開元"], "rows": [["pypi", "PyPI JSON API"], ["eol", "endoflife.date API"], ["pyorg", "python.org Downloads API"], ["peps", "PEPs API"]] },
+            { "text": "仕様更新の表を足す", "screen": { "type": "editor", "title": "db\\02_spec_update.sql" }, "lines": ["CREATE TABLE dbo.m_spec_source", "CREATE TABLE dbo.t_spec_fetch", "CREATE TABLE dbo.t_spec_change", "CREATE TABLE dbo.m_pep"] },
+            { "text": "［すべて取得］で生データを残し、差分だけを記録する", "screen": { "type": "viewer", "title": "⑨ 仕様更新" }, "button": "すべて取得", "files": ["20261017_090429_pypi.json", "20261017_090429_eol.json", "20261017_090431_peps.json", "20261017_090431_pyorg.json"] },
+            { "text": "差分を確かめてから反映する", "columns": ["公開元", "取得", "差分"], "rows": [["eol", "17 系列", "+0"], ["pyorg", "487 リリース", "+0"], ["peps", "16 件", "?16（新規）"], ["pypi", "472 件", "?217"]], "button": "差分を反映", "stamp": "反映済" }
+          ],
+          "ok": ["反映後に再取得すると 4 公開元とも差分 0 件（冪等）", "ステータスバーに「仕様更新 ◯◯ 反映済」と出る"],
+          "pit": ["PyPI の JSON は regex で 7.2 MB・35 秒。タイムアウト 30 秒では取りこぼす", "失敗分は 2 並列で 1 度だけ取り直し、残れば「一部失敗」と出す"],
+          "ref": ["python-library-guide\\src\\PyLibGuide.Core\\SpecUpdate\\SpecUpdateService.cs", "python-library-guide\\src\\PyLibGuide.Core\\SpecUpdate\\SpecClients.cs", "python-library-guide\\db\\02_spec_update.sql", "python-library-guide\\src\\PyLibGuide.App\\Tabs\\SpecUpdateTab.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配る",
+      "steps": [
+        {
+          "title": "テストと画面なしの確認を流す",
+          "aim": "xUnit で版数指定子・取込・DB・仕様更新を確かめ、UiSmoke で画面を出さずにデータ層を動かす。",
+          "screen": { "type": "terminal", "title": "ターミナル - コマンド プロンプト（python-library-guide）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet test tests\\PyLibGuide.Tests\\PyLibGuide.Tests.csproj"], "progress": "テスト" },
+            { "text": "テストの内訳を確かめる", "columns": ["クラス", "件数"], "rows": [["PythonSpecTests", "29"], ["SpecUpdateTests", "28"], ["ImporterTests", "22"], ["RepositoryTests", "22"], ["XlsxReaderTests", "14"]] },
+            { "text": "画面なしで照会と仕様更新を試す", "lines": ["> PyLibGuide.UiSmoke.exe verify", "> PyLibGuide.UiSmoke.exe check pip numpy anthropic", "> PyLibGuide.UiSmoke.exe spec probe"] },
+            { "text": "全タブを PNG に保存する", "lines": ["> PyLibGuide.App.exe --shots docs\\screenshots"], "stamp": "確認" }
+          ],
+          "ok": ["失敗 0 件", "docs\\screenshots に 9 枚がそろう"],
+          "pit": ["SQL Server が無い環境では RepositoryTests は検証せずに終わる", "パラメータシートが無いと取込のテストは失敗させる"],
+          "ref": ["python-library-guide\\tests\\PyLibGuide.Tests\\PythonSpecTests.cs", "python-library-guide\\tests\\PyLibGuide.Tests\\SpecUpdateTests.cs", "python-library-guide\\tools\\PyLibGuide.UiSmoke\\Program.cs"]
+        },
+        {
+          "title": "install.cmd と start.cmd を用意する",
+          "aim": "install.cmd 1 本で DB 作成・ビルド・取込・ショートカット作成まで行い、以降は start.cmd で起動できるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - install.cmd" },
+          "ops": [
+            { "text": "5 段階で進め、どこで止まったかを表示する", "lines": ["> install.cmd", "[1/5] SQL Server への接続を確認しています...", "[2/5] データベースを作成しています...", "[3/5] ビルドしています（数分かかります）...", "[4/5] パラメータシートを取り込んでいます...", "[5/5] ショートカットを作成しています..."] },
+            { "text": "db\\*.sql を番号順にすべて流す", "screen": { "type": "editor", "title": "install.cmd" }, "lines": ["for %%F in (db\\*.sql) do (", "  sqlcmd -S .\\SQLEXPRESS -E -f 65001 -b -l 60 -i \"%%F\"", ")"], "mark": "01 だけだと仕様更新の表が無い" },
+            { "text": "start.cmd は初回だけビルドして起動する", "screen": { "type": "editor", "title": "start.cmd" }, "lines": ["chcp 65001 >nul", "if exist \"%APP%\" goto :run", "dotnet build PyLibGuide.slnx -c Release -v q --nologo"], "stamp": "配布" }
+          ],
+          "ok": ["新しい PC で install.cmd → start.cmd の順に動く"],
+          "pit": ["cmd は UTF-8（BOM なし）で保存し、先頭に chcp 65001 を置く"],
+          "ref": ["python-library-guide\\install.cmd", "python-library-guide\\start.cmd", "python-library-guide\\README.md"]
+        }
+      ]
+    }
+  ]
+}

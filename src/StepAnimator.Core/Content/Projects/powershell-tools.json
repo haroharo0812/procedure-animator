@@ -1,0 +1,191 @@
+{
+  "id": "powershell-tools",
+  "title": "納品用 PowerShell ツール 3 本",
+  "category": "ツール・ポートフォリオ",
+  "kind": "dev",
+  "summary": "PC 診断レポート・Entra ID 情報収集・タスクメモ管理の 3 本を、1 ファイルで動く GUI 付きの PowerShell ツールとして作り、Windows PowerShell 5.1 と 7 の両方で動かし、操作説明書・出力見本・目次ページを添えた流れ",
+  "tech": ["PowerShell 5.1 / 7", "Windows フォーム", "Microsoft Graph PowerShell SDK", "Word COM", "HTML"],
+  "chapters": [
+    {
+      "title": "3 本の範囲と共通の作りを決める",
+      "steps": [
+        {
+          "title": "ツールごとの利用者と環境を決める",
+          "aim": "誰が・どの権限で・何を入れて使うかをツールごとに決め、配布の仕方をそろえる。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "3 本の目的を決める", "columns": ["ツール", "目的", "利用者"], "rows": [["PC診断ツール", "19 項目を診断し HTML", "一般利用者"], ["Entra ID情報収集", "13 カテゴリを txt と Word", "管理者"], ["タスクメモ管理", "タスクを登録し CSV", "どなたでも"]] },
+            { "text": "動作環境をそろえる", "columns": ["項目", "内容"], "rows": [["OS", "Windows 10 / 11"], ["PowerShell", "5.1（標準）または 7"], ["追加モジュール", "Entra だけ Graph SDK"]] },
+            { "text": "配布は 1 ファイルを渡すだけにする", "lines": ["powershell -ExecutionPolicy Bypass -File .\\PcDiagnosticTool.ps1"], "style": "terminal", "stamp": "範囲決定" }
+          ],
+          "ok": ["3 本とも引数なしで GUI が開く"],
+          "pit": ["Entra は Global Reader 以上が要る。一般配布用と分けて書く"],
+          "ref": ["powershell-tools\\index.html", "powershell-tools\\README.md"]
+        },
+        {
+          "title": "画面と処理を分ける作りにする",
+          "aim": "重い処理で画面が固まらないよう、同じスクリプトを別プロセスのエンジンとして起動する形を決める。",
+          "screen": { "type": "stage", "title": "GUI とエンジン" },
+          "ops": [
+            { "text": "GUI は自分自身をエンジンモードで起動する", "boxes": [{ "title": "GUI", "text": "設定・ボタン・進捗", "tone": "blue" }, { "title": "エンジン（別プロセス）", "text": "-RunPcDiagnosis", "tone": "green" }, { "title": "一時ログ", "text": "-LogFile で進捗", "tone": "orange" }], "flow": true },
+            { "text": "引数の組み立てを決める", "screen": { "type": "editor", "title": "pc-diagnostic-tool\\PcDiagnosticTool.ps1" }, "lines": ["$argumentText = ('-NoProfile -ExecutionPolicy Bypass", "  -File \"{0}\" {1} -LogFile \"{2}\"' -f …)", "$script:EngineProcess = Start-Process @startParams"] },
+            { "text": "ファイルは BOM 付き UTF-8 で保存する", "note": { "title": "5.1 の文字化け", "text": "BOM が無いと日本語の文字列を誤って解釈する", "tone": "orange" }, "stamp": "共通の作り" }
+          ],
+          "ok": ["実行中も画面が応答し、進捗ログが流れる"],
+          "pit": ["GUI のスレッドで重い処理を回すと「応答なし」になる"],
+          "ref": ["powershell-tools\\pc-diagnostic-tool\\PcDiagnosticTool.ps1（Start-EngineProcess）"]
+        }
+      ]
+    },
+    {
+      "title": "PC 診断ツールを作る",
+      "steps": [
+        {
+          "title": "診断結果の形をそろえる",
+          "aim": "全部の診断が同じ形の結果を返すようにし、レポートを 1 つの処理で作れるようにする。",
+          "screen": { "type": "editor", "title": "pc-diagnostic-tool\\PcDiagnosticTool.ps1" },
+          "ops": [
+            { "text": "判定の種類を決める", "lines": ["[ValidateSet('OK', '注意', '警告',", "  'スキップ', '取得不可', '対象外')]", "[string]$Judgment,"] },
+            { "text": "結果の項目をそろえる", "lines": ["return [PSCustomObject]@{", "  項目名 = $Name; 判定 = $Judgment", "  測定値 = $Value; 判定理由 = $Reason", "  改善のヒント = $Hint; 詳細 = $Detail }"] },
+            { "text": "診断は読み取りだけにする", "lines": ["システム設定の変更は行わない", "管理者権限がなくても大半が動く"], "style": "bullets", "stamp": "統一形式" }
+          ],
+          "ok": ["どの診断関数も New-DiagnosisResult を返す"],
+          "pit": ["1 項目の失敗で止めない。「取得不可」として記録して続ける"],
+          "ref": ["powershell-tools\\pc-diagnostic-tool\\PcDiagnosticTool.ps1（New-DiagnosisResult）"]
+        },
+        {
+          "title": "19 項目を実行計画表で回す",
+          "aim": "診断の関数を表に登録して順に回し、項目数・進捗・集計が表だけで決まるようにする。",
+          "screen": { "type": "editor", "title": "pc-diagnostic-tool\\PcDiagnosticTool.ps1" },
+          "ops": [
+            { "text": "診断を表に登録する", "lines": ["$diagnosisSteps = @(", "  @{ Name = 'OS基本情報と起動経過時間'; Script = { Get-OsInfoDiagnosis } }", "  @{ Name = 'CPU負荷'; Script = { Get-CpuLoadDiagnosis … } }", "  @{ Name = 'バッテリー状態'; Script = { Get-BatteryDiagnosis } }", "  …", ")"], "mark": "項目数を数字で書かない" },
+            { "text": "19 項目を並べる", "columns": ["#", "項目"], "rows": [["3", "CPU 負荷と上位プロセス"], ["6", "物理ディスク健全性"], ["9", "システムイベントログ"], ["15", "バッテリー状態"], ["16", "BIOS/UEFI 情報と設定"], ["19", "ページファイル設定"]] },
+            { "text": "日数と件数を引数で変えられるようにする", "lines": ["[ValidateRange(1, 30)] [int]$EventLogDays = 7", "[ValidateRange(1, 20)] [int]$TopProcessCount = 5"], "stamp": "19 項目" }
+          ],
+          "ok": ["表に 1 行足すだけで項目が増え、進捗とレポートも追従する"],
+          "pit": ["デスクトップ PC ではバッテリーを「対象外」にする"],
+          "ref": ["powershell-tools\\pc-diagnostic-tool\\PcDiagnosticTool.ps1（Invoke-PcDiagnosisEngine）"]
+        },
+        {
+          "title": "画面から診断してレポートを開く",
+          "aim": "設定を選んで実行し、OK・注意・警告で色分けした HTML レポートを出す。",
+          "screen": { "type": "viewer", "title": "PC診断ツール" },
+          "ops": [
+            { "text": "設定を入れる", "fields": [{ "label": "イベントログ調査日数(日)", "value": "7" }, { "label": "上位プロセス表示数(件)", "value": "5" }] },
+            { "text": "実行する", "button": "診断を実行", "click": "クリック" },
+            { "text": "レポートを開いて判定を見る", "screen": { "type": "browser", "title": "PC診断レポート_20260830_181556.html" }, "columns": ["項目", "判定"], "rows": [["ディスク空き容量", "+OK"], ["自動開始サービスの停止", "?注意"], ["システムイベントログ", "?注意"], ["TEMPフォルダサイズ", "?注意"]], "mark": "見本は 13 OK・3 注意", "stamp": "レポート出力" }
+          ],
+          "ok": ["PC診断レポート_yyyyMMdd_HHmmss.html がツールと同じフォルダーにできる"],
+          "pit": ["HTML に出す値はエスケープする（ConvertTo-SafeHtml）"],
+          "ref": ["powershell-tools\\pc-diagnostic-tool\\PC診断レポート_20260830_181556.html", "powershell-tools\\pc-diagnostic-tool\\PcDiagnosticTool.ps1（New-HtmlReport）"]
+        }
+      ]
+    },
+    {
+      "title": "Entra ID 情報収集ツールを作る",
+      "steps": [
+        {
+          "title": "Graph のモジュールと権限を決める",
+          "aim": "メタモジュール全体ではなく必要なサブモジュールだけを使い、読み取りのスコープで接続する。",
+          "screen": { "type": "editor", "title": "entra-report-tool\\EntraReportTool.ps1" },
+          "ops": [
+            { "text": "使うサブモジュールを並べる", "lines": ["'Microsoft.Graph.Authentication'", "'Microsoft.Graph.Users'", "'Microsoft.Graph.Groups'", "'Microsoft.Graph.Applications'", "'Microsoft.Graph.Identity.DirectoryManagement'", "'Microsoft.Graph.Identity.SignIns'", "'Microsoft.Graph.Reports'"] },
+            { "text": "スコープを読み取りだけにする", "lines": ["'Directory.Read.All'", "'Policy.Read.All'", "'AuditLog.Read.All'", "'Organization.Read.All'"] },
+            { "text": "足りないモジュールは自動で入れられるようにする", "lines": ["Install-Module -Scope CurrentUser"], "style": "code", "mark": "-InstallModules", "stamp": "接続準備" }
+          ],
+          "ok": ["サブモジュール 7 本がそろうと Connect-MgGraph でサインインできる"],
+          "pit": ["スコープは上限。実際に取れる範囲はサインインした人のロールで決まる"],
+          "ref": ["powershell-tools\\entra-report-tool\\EntraReportTool.ps1", "powershell-tools\\entra-report-tool\\manual.html"]
+        },
+        {
+          "title": "13 カテゴリを集め、デモモードも用意する",
+          "aim": "カテゴリごとの収集関数を独立させ、テナントにつながなくても出力を確かめられるようにする。",
+          "screen": { "type": "editor", "title": "entra-report-tool\\EntraReportTool.ps1" },
+          "ops": [
+            { "text": "カテゴリごとに関数を作る", "columns": ["#", "カテゴリ"], "rows": [["1", "組織情報"], ["5", "ライセンス状況"], ["6", "ディレクトリロール"], ["9", "条件付きアクセス"], ["12", "ディレクトリ監査ログ"], ["13", "サインインログ"]] },
+            { "text": "失敗したカテゴリは理由を残して続ける", "lines": ["状態: 取得不可(理由)"], "style": "plain" },
+            { "text": "デモ用の関数を同じ数だけ用意する", "lines": ["Get-DemoOrganizationSection", "Get-DemoUserSection", "Get-DemoSignInLogSection …"], "style": "code", "mark": "-DemoMode", "stamp": "13 カテゴリ" }
+          ],
+          "ok": ["-DemoMode で Graph に接続せずにレポートができる"],
+          "pit": ["一覧系は上限件数（既定 200）を設ける"],
+          "ref": ["powershell-tools\\entra-report-tool\\EntraReportTool.ps1"]
+        },
+        {
+          "title": "テキストと Word に書き出す",
+          "aim": "全角と半角の幅をそろえたテキストの表と、Word の見出し付きの文書を同時に作る。",
+          "screen": { "type": "terminal", "title": "Windows PowerShell" },
+          "ops": [
+            { "text": "デモモードで実行する", "lines": ["> .\\EntraReportTool.ps1 -RunEntraReport -DemoMode", "デモモード: Microsoft Graph には接続せず、サンプルデータで実行します"] },
+            { "text": "テキストの表を確かめる", "screen": { "type": "doc", "title": "sample-entra-report.txt" }, "lines": [" ■ 1. 組織情報", " 状態: 取得成功", " テナント表示名   | Contoso Demo Corporation", " 国/地域コード    | JP"], "style": "plain" },
+            { "text": "Word は言語に依らないスタイル番号で作る", "screen": { "type": "editor", "title": "entra-report-tool\\EntraReportTool.ps1" }, "lines": ["$script:WdStyleHeading1 = -2   # 見出し 1", "$script:WdFormatDocx    = 16   # .docx"], "files": ["sample-entra-report.txt", "sample-entra-report.docx"], "stamp": "2 形式" }
+          ],
+          "ok": ["テキストの表の縦線が全角混じりでもずれない"],
+          "pit": ["Word が入っていない PC では .docx は作らず、テキストだけにする"],
+          "ref": ["powershell-tools\\entra-report-tool\\sample-entra-report.txt", "powershell-tools\\entra-report-tool\\EntraReportTool.ps1（Export-WordReport）"]
+        }
+      ]
+    },
+    {
+      "title": "タスクメモ管理ツールを作る",
+      "steps": [
+        {
+          "title": "CSV を作るロジックを先に作る",
+          "aim": "画面と切り離して、タスクの検証と Excel で文字化けしない CSV の生成を作る。",
+          "screen": { "type": "editor", "title": "task-memo-tool\\TaskMemoTool.ps1" },
+          "ops": [
+            { "text": "ロジックの関数を分ける", "lines": ["function New-TaskItem { … }", "function ConvertTo-CsvField { … }", "function New-TaskMemoCsvContent { … }", "function Export-TaskMemoCsv { … }"] },
+            { "text": "出力の形を決める", "screen": { "type": "doc", "title": "sample-taskmemo.csv" }, "lines": ["本日のタスクメモ,2026/08/30(日)", "No,開始,終了,所要(分),タスク名,優先度,分類,メモ", "1,09:00,09:30,30,朝会(チーム定例),高,会議,…", "合計,,,180,件数: 3件,,,"], "style": "code" },
+            { "text": "空き時間の行を挟めるようにする", "lines": ["-IncludeGaps → 「(空き時間)」の行を挿入"], "style": "bullets", "stamp": "ロジック" }
+          ],
+          "ok": ["カンマや二重引用符を含むメモが正しく囲まれる"],
+          "pit": ["CSV は BOM 付き UTF-8。BOM が無いと Excel のダブルクリックで化ける"],
+          "ref": ["powershell-tools\\task-memo-tool\\TaskMemoTool.ps1", "powershell-tools\\task-memo-tool\\sample-taskmemo.csv"]
+        },
+        {
+          "title": "入力画面を作って自己テストする",
+          "aim": "入力欄と一覧の画面を作り、GUI を出さずに CSV 出力の経路を確かめる自己テストを用意する。",
+          "screen": { "type": "viewer", "title": "タスクメモ管理 — 2026/08/30(日)" },
+          "ops": [
+            { "text": "入力欄を並べる", "fields": [{ "label": "タスク名 (必須)", "value": "操作手順書ドラフト作成" }, { "label": "開始", "value": "10:00" }, { "label": "終了", "value": "12:00" }, { "label": "優先度", "value": "中" }] },
+            { "text": "入力をチェックする", "lines": ["必須・時刻の前後・時間帯の重複を警告", "件数と合計所要時間を常に表示"], "style": "bullets" },
+            { "text": "自己テストを流す", "screen": { "type": "terminal", "title": "Windows PowerShell" }, "lines": ["> .\\TaskMemoTool.ps1 -SelfTest -Verbose", "詳細: SelfTest: サンプルタスク3件を生成します。", "+BOM・行構造・内容の往復一致を確認"], "stamp": "自己テスト合格" }
+          ],
+          "ok": ["sample-taskmemo.csv が生成され、読み戻した内容が一致する"],
+          "pit": ["画面とロジックを分けておかないと、自己テストで GUI が開いてしまう"],
+          "ref": ["powershell-tools\\task-memo-tool\\TaskMemoTool.ps1（Show-TaskMemoForm・Invoke-SelfTest）"]
+        }
+      ]
+    },
+    {
+      "title": "説明書と目次を添える",
+      "steps": [
+        {
+          "title": "操作説明書を同じ章立てで書く",
+          "aim": "3 本の説明書を同じ 7 章の構成にし、読み手が迷わないようにする。",
+          "screen": { "type": "browser", "title": "pc-diagnostic-tool\\manual.html" },
+          "ops": [
+            { "text": "章立てをそろえる", "lines": ["1. 概要", "2. 動作環境", "3. セットアップ", "4. 操作手順", "5. 出力仕様", "6. よくあるエラーと対処", "7. 付録"], "style": "plain" },
+            { "text": "読み手に合わせて書き分ける", "columns": ["説明書", "重点"], "rows": [["PC 診断", "一般利用者向けの平易な記述"], ["Entra", "ロール要件・同意・モジュール導入"], ["タスクメモ", "入力チェックと CSV の見方"]] },
+            { "text": "出力見本を説明書の横に置く", "files": ["PC診断レポート_20260830_181556.html", "sample-entra-report.docx", "sample-taskmemo.csv"], "stamp": "説明書 3 本" }
+          ],
+          "ok": ["どの説明書にもエラーと対処の章がある"],
+          "pit": ["見本はデモモードやサンプルで作り、実データを入れない"],
+          "ref": ["powershell-tools\\pc-diagnostic-tool\\manual.html", "powershell-tools\\entra-report-tool\\manual.html", "powershell-tools\\task-memo-tool\\manual.html"]
+        },
+        {
+          "title": "目次ページを作る",
+          "aim": "3 本の概要・起動の仕方・動作環境を 1 ページにまとめ、説明書と本体へのリンクを置く。",
+          "screen": { "type": "browser", "title": "index.html - PowerShellツール集" },
+          "ops": [
+            { "text": "ツールごとのカードを並べる", "boxes": [{ "title": "PC診断ツール", "text": "一般利用者に配布可", "tone": "green" }, { "title": "Entra ID情報収集", "text": "管理者用", "tone": "orange" }, { "title": "タスクメモ管理", "text": "どなたでも", "tone": "blue" }] },
+            { "text": "動作環境を 1 つの表で比べる", "columns": ["項目", "PC診断", "Entra", "タスクメモ"], "rows": [["権限", "一般", "Global Reader 以上", "一般"], ["追加モジュール", "不要", "Graph SDK", "不要"]] },
+            { "text": "README に収録ファイルを書く", "screen": { "type": "doc", "title": "README.md" }, "files": ["index.html", "pc-diagnostic-tool/", "entra-report-tool/", "task-memo-tool/"], "stamp": "完成" }
+          ],
+          "ok": ["index.html から 3 本の説明書と本体に移動できる"],
+          "pit": ["デモモードは Graph SDK が要らないことを動作環境の表に書く"],
+          "ref": ["powershell-tools\\index.html", "powershell-tools\\README.md"]
+        }
+      ]
+    }
+  ]
+}

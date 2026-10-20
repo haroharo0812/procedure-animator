@@ -1,0 +1,248 @@
+{
+  "id": "copilot-studio-kikan-agent",
+  "title": "基幹システム登録基準回答エージェント 設計・構築資料",
+  "category": "Copilot Studio・エージェント構築",
+  "kind": "research",
+  "summary": "失注時の登録基準を 7 パターンに分岐して回答するエージェントを、Dataverse だけを格納先に、画像は Base64 data URI でカードに埋め込む方式で設計し、反証検証・PoC 計画・承認依頼書まで付けて現行の直書き方式からの移行提案にまとめた流れ",
+  "tech": ["Copilot Studio", "Dataverse", "Power Automate", "Adaptive Cards", "Power Fx", "PowerShell"],
+  "chapters": [
+    {
+      "title": "要件と現行方式を整理する",
+      "steps": [
+        {
+          "title": "目的・前提・絶対制約を書く",
+          "aim": "失注などの業務イベントに即して登録基準を答える仕組みの、前提と動かせない制約を最初に固める。",
+          "screen": { "type": "doc", "title": "最終完成版情報.md - 1. プロジェクト概要" },
+          "ops": [
+            { "text": "目的を書く", "heading": "■ 目的", "lines": ["工事原価管理システムの登録基準を答える", "管理部門の事例を一次ソースにする", "事例が無ければ定型文を明記してベンダー手順"] },
+            { "text": "前提を表にする", "columns": ["項目", "内容"], "rows": [["利用者", "全社員（M365 Copilot 保有）"], ["チャネル", "Teams / M365 Copilot"], ["登録者", "管理部門（追加ライセンスなし）"], ["構成範囲", "Premium に当たらない範囲"]] },
+            { "text": "絶対制約を 4 つ書く", "columns": ["ID", "絶対制約"], "rows": [["C1", "!ストレージ不可・Dataverse のみ"], ["C2", "受注登録の有無を明示で分岐"], ["C3", "工事・物件・案件の呼称ゆらぎ"], ["C4", "四半期跨ぎ × 工事分類の分岐"]], "mark": "設計の最優先", "stamp": "前提確定" }
+          ],
+          "ok": ["要望 R1〜R3 と制約 C1〜C4 が番号付きで書いてある"],
+          "pit": ["アーキテクチャの複雑さより、要望と制約を正確に満たすことを優先する"],
+          "ref": ["copilot-studio-kikan-agent\\②.md（1. プロジェクト概要）"]
+        },
+        {
+          "title": "現行の直書き方式と比べる",
+          "aim": "PowerShell で Base64 化してカードに貼る現行方式と比べ、Dataverse 管理へ移す理由を示す。",
+          "screen": { "type": "doc", "title": "現行方式と本提案の位置づけ（v1.1）" },
+          "ops": [
+            { "text": "現行方式を正確に書く", "lines": ["スクリーンショット → PowerShell で Base64 化", "→ Adaptive Card の JSON にコピー＆ペースト", "当初要件は「画像で回答」のみ"], "mark": "開発済み" },
+            { "text": "観点ごとに現行と提案を比べる", "columns": ["観点", "現行（直書き）", "提案（Dataverse）"], "rows": [["事例の追加", "!JSON 編集＋再公開", "+登録エージェントで即時"], ["画像の管理", "!定義内に散在", "+テーブルで一覧"], ["原本の保管", "!残らない", "+ファイル列に原本"], ["変換・品質", "!手動・検証なし", "+フローが自動検証"]] },
+            { "text": "新たに実機で確かめる点を 3 つに絞る", "boxes": [{ "title": "(a)", "text": "変数での動的埋め込み", "tone": "orange" }, { "title": "(b)", "text": "実効サイズ上限", "tone": "orange" }, { "title": "(c)", "text": "未検証のチャネル", "tone": "orange" }], "stamp": "移行提案" }
+          ],
+          "ok": ["直書きでの data URI 表示は実績あり、と明記してある"],
+          "pit": ["新規構築として書くと、実績のある範囲まで PoC し直すことになる"],
+          "ref": ["copilot-studio-kikan-agent\\②.md（現行方式と本提案の位置づけ）"]
+        }
+      ]
+    },
+    {
+      "title": "アーキテクチャを検証して設計する",
+      "steps": [
+        {
+          "title": "5 領域を並列に調べ反証で裏を取る",
+          "aim": "画像回答・Dataverse・ライセンス・トピック設計・登録側を並列に調べ、別のエージェントが出典を開いて反証する。",
+          "screen": { "type": "stage", "title": "検証体制" },
+          "ops": [
+            { "text": "調査と反証の 2 段で進める", "boxes": [{ "title": "5 領域の調査", "text": "Web で一次情報", "tone": "blue" }, { "title": "独立の反証", "text": "出典 URL を逐語確認", "tone": "orange" }, { "title": "F1〜F18", "text": "すべて CONFIRMED", "tone": "green" }], "flow": true, "lines": ["10 エージェント / 255 ツール呼び出し"] },
+            { "text": "設計を決めた事実を拾う", "screen": { "type": "doc", "title": "確認できた事実（F1〜F18）" }, "columns": ["#", "事実"], "rows": [["F1", "Image は v1.2+ で data URI 対応"], ["F4", "!画像列は常に 144px サムネイル"], ["F6", "数式モードで動的カードを作れる"], ["F7", "複数行テキストは 1,048,576 文字"], ["F9", "+M365 Copilot 利用者は No charge"], ["F11", "クラシックは決定論的分岐"]] },
+            { "text": "画像列でなくファイル列＋Base64 列にする", "note": { "title": "画像列の落とし穴", "text": "144px サムネイル・JPG 強制変換・設定は API のみ", "tone": "red" }, "stamp": "方式決定" }
+          ],
+          "ok": ["F1〜F18 がすべて出典つきで CONFIRMED"],
+          "pit": ["F9 は当初「不明」だった。反証検証で覆して確定した"],
+          "ref": ["copilot-studio-kikan-agent\\②.md（6. 検証プロセスと結果）"]
+        },
+        {
+          "title": "全体構成・データ・会話を設計する",
+          "aim": "回答と登録の 2 エージェント、フロー 4 本、テーブル 1 つ、分岐 7 パターンの形を決める。",
+          "screen": { "type": "stage", "title": "確定アーキテクチャ" },
+          "ops": [
+            { "text": "回答側の流れを描く", "boxes": [{ "title": "利用者", "text": "Teams・M365 Copilot", "tone": "gray" }, { "title": "回答エージェント", "text": "クラシック・質問 3 段", "tone": "blue" }, { "title": "FL-01 事例検索", "text": "事例 > ベンダー標準", "tone": "green" }, { "title": "Dataverse", "text": "回答コンテンツ", "tone": "purple" }], "flow": true },
+            { "text": "登録側のフローを並べる", "boxes": [{ "title": "FL-02", "text": "事例登録（下書き）", "tone": "blue" }, { "title": "FL-02b", "text": "画像追加・サイズ検証", "tone": "orange" }, { "title": "FL-03", "text": "公開切替", "tone": "green" }] },
+            { "text": "分岐を 7 パターンにする", "screen": { "type": "doc", "title": "分岐パターン全量（7）" }, "columns": ["パターンコード", "受注登録", "四半期"], "rows": [["LOST-00", "なし（親番号含め）", "―"], ["LOST-Q0-SML/NRM/OTH", "あり", "同一四半期内"], ["LOST-Q1-SML/NRM/OTH", "あり", "四半期を跨ぐ"]] },
+            { "text": "テーブル kk_answercontent の列を決める", "columns": ["列", "設定"], "rows": [["回答本文", "最大 100,000 文字"], ["画像1〜3 Base64", "最大 1,048,576 文字"], ["画像1〜3 原本", "ファイル列（32MB）"], ["状態", "既定 = 下書き"]], "stamp": "設計完了" }
+          ],
+          "ok": ["7 パターン × 2 種（事例/ベンダー標準）＝最大 14 行になる"],
+          "pit": ["Power Fx は Choice 型リテラル非対応。コードは分岐内で決め打ち代入する"],
+          "ref": ["copilot-studio-kikan-agent\\②.md（3. 確定アーキテクチャ）"]
+        },
+        {
+          "title": "要件への適合と追加費用ゼロを示す",
+          "aim": "要望・制約ごとの充足と、M365 Copilot 利用者は課金されない根拠を表にする。",
+          "screen": { "type": "doc", "title": "4. 適合結果 / 5. ライセンス・費用" },
+          "ops": [
+            { "text": "要望と制約の結論を書く", "columns": ["ID", "結論"], "rows": [["R1〜R3", "+充足"], ["C1 Dataverse のみ", "?条件付き可"], ["C2〜C4", "+充足"]] },
+            { "text": "C1 の条件を書く", "lines": ["ファイル列＋事前 Base64 テキスト列を採る", "画像は登録時に 15〜18KB/枚へ圧縮", "動的埋め込みと実効上限を PoC で確かめる"], "mark": "条件付き可の中身" },
+            { "text": "課金レート表で No charge を示す", "screen": { "type": "browser", "title": "https://learn.microsoft.com/.../requirements-messages-management" }, "columns": ["課金項目", "通常", "M365 Copilot 利用者"], "rows": [["クラシック回答", "1", "+No charge"], ["フローアクション", "13/100", "+No charge"], ["エージェントアクション", "5", "+No charge"]] },
+            { "text": "No charge から外れないための約束を書く", "lines": ["Web 公開しない", "トリガーは When an agent calls the flow だけ", "自律型・CUA・音声は使わない"], "stamp": "追加費用ゼロ" }
+          ],
+          "ok": ["R1〜R3・C1〜C4 すべてに結論がある"],
+          "pit": ["Dataverse 既定容量が付与されない可能性がある（L1）。PPAC で実測する"],
+          "ref": ["copilot-studio-kikan-agent\\②.md（4・5 章）"]
+        }
+      ]
+    },
+    {
+      "title": "回答側の構築手順を書く",
+      "steps": [
+        {
+          "title": "Step 0・1 Dataverse を作る",
+          "aim": "環境・容量・権限を確かめ、専用発行者のソリューションに回答コンテンツのテーブルと列を作る。",
+          "screen": { "type": "browser", "title": "https://make.powerapps.com - ソリューション" },
+          "ops": [
+            { "text": "命名規則を先に決める", "columns": ["対象", "命名例"], "rows": [["ソリューション", "KikanAgent"], ["接頭辞", "kk"], ["テーブル", "kk_answercontent"], ["フロー", "FL-01 事例検索 ほか"]], "mark": "保存後は変えられない" },
+            { "text": "［新しいソリューション］で専用発行者を作る", "screen": { "type": "dialog", "title": "新しいソリューション" }, "fields": [{ "label": "表示名", "value": "基幹システム回答エージェント" }, { "label": "接頭辞", "value": "kk" }], "checks": ["優先するソリューションとして設定"], "button": "保存" },
+            { "text": "テーブル（詳細プロパティ）で組織所有にする", "screen": { "type": "dialog", "title": "テーブル（詳細プロパティ）" }, "fields": [{ "label": "表示名", "value": "回答コンテンツ" }, { "label": "プライマリ列", "value": "タイトル" }, { "label": "レコードの所有権", "value": "組織" }], "button": "保存" },
+            { "text": "選択肢列の Value 番号を控える", "screen": { "type": "browser", "title": "回答コンテンツ - 列" }, "lines": ["kk_status eq 100000001 のように使う", "→ すべてのカスタマイズの公開"], "stamp": "テーブル完成" }
+          ],
+          "ok": ["列がそろい、Base64 列の最大文字数が 1,048,576"],
+          "pit": ["トピック名にピリオドを入れるとソリューションのエクスポートが失敗する"],
+          "ref": ["copilot-studio-kikan-agent\\基幹システム登録基準回答エージェント_構築手順書.html（Step 0・1）"]
+        },
+        {
+          "title": "Step 2 回答エージェントをクラシックで作る",
+          "aim": "日本語の主言語で作り、生成オーケストレーションを必ずオフにして、ナレッジ系を止める。",
+          "screen": { "type": "browser", "title": "https://copilotstudio.microsoft.com - エージェント" },
+          "ops": [
+            { "text": "［空白のエージェントを作成］▼ →［高度な作成］", "menu": { "items": ["空白のエージェントを作成", "高度な作成"], "selected": 1 } },
+            { "text": "主言語・ソリューションを指定して作る", "fields": [{ "label": "主言語", "value": "日本語" }, { "label": "ソリューション", "value": "KikanAgent" }], "button": "確認して作成", "mark": "主言語は後で変えられない" },
+            { "text": "［設定］→［生成 AI］→ オーケストレーションを No", "checks": ["-Use generative AI orchestration"], "note": { "title": "最重要", "text": "新規の既定は生成。決定論的分岐のため No にする", "tone": "red" } },
+            { "text": "会話ブーストをオフにし、Fallback の文言を整える", "lines": ["Conversational boosting のトグルをオフ", "『失注の登録方法』のように質問してください。"], "stamp": "基本設定" }
+          ],
+          "ok": ["トリガーノードが最初から「フレーズ」で表示される"],
+          "pit": ["ナレッジソースは追加しない（回答はトピックとフローだけ）"],
+          "ref": ["copilot-studio-kikan-agent\\基幹システム登録基準回答エージェント_構築手順書.html（Step 2）"]
+        },
+        {
+          "title": "Step 3 FL-01 事例検索を作る",
+          "aim": "パターンコードから公開済みの行を、管理部門事例 → ベンダー標準の順に探し、文字列だけで返す。",
+          "screen": { "type": "browser", "title": "Copilot Studio - フロー > エージェント フロー" },
+          "ops": [
+            { "text": "トリガーに Text 入力 PatternCode を足す", "fields": [{ "label": "入力名", "value": "PatternCode" }] },
+            { "text": "List case rows で 1 行だけ引く", "style": "code", "lines": ["kk_patterncode eq '@{triggerBody()?['text']}'", "  and kk_status eq <公開>", "  and kk_contenttype eq <管理部門事例>"] },
+            { "text": "無ければベンダー標準で引き直す", "boxes": [{ "title": "事例あり", "text": "FoundType = 事例", "tone": "green" }, { "title": "ベンダー標準", "text": "FoundType = ベンダー標準", "tone": "blue" }, { "title": "どちらも無し", "text": "FoundType = なし", "tone": "gray" }] },
+            { "text": "必須の設定を 3 か所確かめる", "checks": ["-Asynchronous response", "全分岐で出力の名前と型を同じに", "-Express mode"], "mark": "Base64 受け渡しの前提" }
+          ],
+          "ok": ["テスト実行で FoundType = なし が返る（データ投入前）"],
+          "pit": ["Express mode は変数 1,024 文字の制限があり Base64 と両立しない"],
+          "ref": ["copilot-studio-kikan-agent\\基幹システム登録基準回答エージェント_構築手順書.html（Step 3）"]
+        },
+        {
+          "title": "Step 4 T-02 回答表示と画像カードを作る",
+          "aim": "子トピックで FL-01 を呼び、本文と最大 3 枚の画像カードを数式モードで動的に表示する。",
+          "screen": { "type": "browser", "title": "Copilot Studio - トピック > T-02 回答表示" },
+          "ops": [
+            { "text": "入力変数 PatternCode を作り FL-01 を呼ぶ", "lines": ["トリガーフレーズは登録しない（リダイレクト専用）"] },
+            { "text": "ベンダー標準のときは定型文を先に出す", "lines": ["管理部門作成の事例が無い為、", "ベンダーの操作手順を説明します。"], "mark": "要望 R2" },
+            { "text": "Img1DataUri が空でなければ画像カードを出す", "style": "code", "lines": ["body: [", "  { type: \"TextBlock\", text: Topic.Img1Caption },", "  { type: \"Image\", url: Topic.Img1DataUri } ],", "actions: [ { type: \"Action.Submit\", title: \"次へ\",", "  data: { actionSubmitId: \"lost_img1_next\" } } ]"] },
+            { "text": "画像 2・3 は入れ子で同じ形にする", "lines": ["lost_img2_next / lost_img3_next", "version は必ず \"1.5\""], "stamp": "画像カード" }
+          ],
+          "ok": ["T-02 を FoundType の 3 分岐で作り、画像カードを 3 段入れ子にした"],
+          "pit": ["メッセージノードのカードは変数を埋め込めない。Ask with Adaptive Card を使う"],
+          "ref": ["copilot-studio-kikan-agent\\基幹システム登録基準回答エージェント_構築手順書.html（4-1・4-2）"]
+        },
+        {
+          "title": "Step 4 T-01 失注の分岐を作る",
+          "aim": "呼称ゆらぎを 15 個のフレーズで受け、質問 3 段で 7 パターンのどれかを決めて T-02 へ渡す。",
+          "screen": { "type": "browser", "title": "Copilot Studio - トピック > T-01 失注（分岐特定）" },
+          "ops": [
+            { "text": "トリガーフレーズ 15 個を一括で貼る", "lines": ["失注 / 失注登録 / 失注処理", "工事 失注 / 物件 失注 / 案件 失注", "工事が失注になった / …", "受注できなかった場合の登録"] },
+            { "text": "Q1 受注登録の有無を 3 択で聞く", "checks": ["受注登録あり", "受注登録なし（親番号含め一切なし）", "確認方法がわからない"], "mark": "わからない → 案内＋再質問" },
+            { "text": "Q2 四半期・Q3 工事分類を聞く", "boxes": [{ "title": "Q2", "text": "同一四半期内 / 跨ぐ", "tone": "blue" }, { "title": "Q3", "text": "小工事 / 通常工事 / その他", "tone": "blue" }], "flow": true },
+            { "text": "末端でコードを代入して T-02 へ移る", "columns": ["分岐", "代入値"], "rows": [["受注登録なし", "LOST-00"], ["同一四半期 × 小工事", "LOST-Q0-SML"], ["跨ぐ × その他", "LOST-Q1-OTH"]] },
+            { "text": "全質問で別トピックへの切り替えをオフ", "checks": ["-Allow switching to another topic"], "stamp": "7 パターン" }
+          ],
+          "ok": ["テストパネルで 7 パターンすべての分岐を通せる"],
+          "pit": ["選択肢の分岐パスが自動生成されないときは条件ノードで 3 分岐を作る（U3）"],
+          "ref": ["copilot-studio-kikan-agent\\基幹システム登録基準回答エージェント_構築手順書.html（4-3）"]
+        }
+      ]
+    },
+    {
+      "title": "PoC と登録側の手順を書く",
+      "steps": [
+        {
+          "title": "Step 5 PoC で画像表示を実機で確かめる",
+          "aim": "5 段階のサイズの画像を Teams 3 クライアントと M365 Copilot で表示し、登録上限を決める。",
+          "screen": { "type": "terminal", "title": "Windows PowerShell" },
+          "ops": [
+            { "text": "画像を 10/18/30/55/80KB の 5 段階で作る", "files": ["test10kb.jpg", "test18kb.jpg", "test30kb.jpg", "test55kb.jpg", "test80kb.jpg"] },
+            { "text": "data URI 文字列にしてクリップボードへ", "lines": ["> $f = \"C:\\poc\\test18kb.jpg\"", "> \"data:image/jpeg;base64,\" +", "  [Convert]::ToBase64String(", "  [IO.File]::ReadAllBytes($f)) | Set-Clipboard"] },
+            { "text": "T-99 画像テストで 5 枚を並べて実機で見る", "screen": { "type": "browser", "title": "Copilot Studio - T-99 画像テスト" }, "columns": ["クライアント", "記録"], "rows": [["Teams Desktop", "表示できた最大"], ["Teams Web", "表示できた最大"], ["Teams モバイル", "表示できた最大"], ["M365 Copilot", "一括表示の順序"]] },
+            { "text": "結果で進むか縮退するかを決める", "columns": ["結果", "対応"], "rows": [["+18KB 以下が全部表示", "合格・上限を確定"], ["?Teams のみ表示", "Teams 限定で開始"], ["!どちらも不可", "Plan B へ縮退"]], "stamp": "継続ゲート" }
+          ],
+          "ok": ["P1〜P4 を最初の 1 日で判定し、登録上限の文字数が決まる"],
+          "pit": ["テストパネルは 1.6 まで描けるので、映っても実機で崩れることがある", "検証後は T-99 を消す（Base64 で重くなる）"],
+          "ref": ["copilot-studio-kikan-agent\\基幹システム登録基準回答エージェント_構築手順書.html（Step 5）"]
+        },
+        {
+          "title": "Step 6 登録エージェントとフローを作る",
+          "aim": "管理部門が会話で事例と画像を登録でき、形式とサイズを自動で検証して保存する。",
+          "screen": { "type": "browser", "title": "Copilot Studio - 事例登録エージェント（管理部門用）" },
+          "ops": [
+            { "text": "［File uploads］をオンにする", "checks": ["File uploads"], "lines": ["JPEG/PNG のみ受理・1 ファイル 15MB まで"] },
+            { "text": "FL-02 は件数を見てから更新か追加かを決める", "lines": ["存在しない Row ID の更新は新規作成になる"], "mark": "upsert 暴発の防止" },
+            { "text": "FL-02b で Base64 化して長さを検証する", "style": "code", "lines": ["base64(triggerBody()?['file']?['contentBytes'])", "length(outputs('Compose')) <= 24000", "concat('data:image/jpeg;base64,',", "  outputs('Compose'))"] },
+            { "text": "T-11 でファイルを受けて FL-02b に渡す", "fields": [{ "label": "Image", "value": "{ contentBytes: Topic.Img1.Content, name: Topic.Img1.Name }" }] },
+            { "text": "管理部門のグループにだけ共有する", "screen": { "type": "dialog", "title": "共有" }, "fields": [{ "label": "共有先", "value": "管理部門のセキュリティグループ" }], "button": "共有", "stamp": "登録側完成" }
+          ],
+          "ok": ["18KB を超える画像は自動で拒否され、メッセージが返る"],
+          "pit": ["File 型は「Custom value」の Power Fx でしか渡せない（AI 入力不可）"],
+          "ref": ["copilot-studio-kikan-agent\\基幹システム登録基準回答エージェント_構築手順書.html（Step 6）"]
+        }
+      ]
+    },
+    {
+      "title": "投入・移行・展開の手順を書く",
+      "steps": [
+        {
+          "title": "Step 7 初期データと既存事例を移す",
+          "aim": "ベンダー標準 7 パターンを登録・公開し、直書きだった事例を Base64 から戻して移す。",
+          "screen": { "type": "browser", "title": "事例登録エージェント - T-11 事例登録" },
+          "ops": [
+            { "text": "T-11 でベンダー標準を 7 件登録し T-12 で公開", "progress": "7 パターン登録" },
+            { "text": "原本が無い事例は Base64 から画像に戻す", "screen": { "type": "terminal", "title": "Windows PowerShell" }, "lines": ["> $b64 = Get-Content \"C:\\poc\\img1_base64.txt\" -Raw", "> [IO.File]::WriteAllBytes(\"C:\\poc\\img1_restored.jpg\",", "  [Convert]::FromBase64String($b64))"], "mark": "v1.1 で追加" },
+            { "text": "管理部門事例として再登録し、旧トピックを止める", "boxes": [{ "title": "原本の回収", "tone": "gray" }, { "title": "T-11 で再登録", "tone": "blue" }, { "title": "T-12 で公開", "tone": "green" }, { "title": "旧トピック退役", "tone": "orange" }], "flow": true },
+            { "text": "事例作成のルールを書く", "screen": { "type": "doc", "title": "7-3. 事例作成ガイドライン" }, "columns": ["項目", "ルール"], "rows": [["サイズ", "1 枚 18KB 以下"], ["形式", "JPEG/PNG（WebP 不可）"], ["枚数", "1 事例最大 3 枚"], ["秘匿", "金額・取引先は範囲外"]], "stamp": "移行完了" }
+          ],
+          "ok": ["回答エージェントで 7 パターンが定型文＋本文で返る"],
+          "pit": ["旧エージェントを残すと利用者が新旧に分かれる。共有解除かチャネル削除まで行う"],
+          "ref": ["copilot-studio-kikan-agent\\基幹システム登録基準回答エージェント_構築手順書.html（Step 7）"]
+        },
+        {
+          "title": "Step 8・9 展開と未確認事項を書く",
+          "aim": "パイロットから全社展開、運用の点検表、実機で確かめる U1〜U12 をまとめる。",
+          "screen": { "type": "doc", "title": "Step 8 公開・全社展開・運用" },
+          "ops": [
+            { "text": "展開の段階を描く", "boxes": [{ "title": "パイロット", "text": "2〜4 週間・限定共有", "tone": "blue" }, { "title": "承認申請", "text": "Show to everyone", "tone": "orange" }, { "title": "M365 管理センター", "text": "Requests → Publish", "tone": "green" }], "flow": true },
+            { "text": "運用の点検表を作る", "columns": ["タイミング", "作業"], "rows": [["事例作成の都度", "T-11 → 確認 → T-12"], ["週次〜月次", "分析で解決率を見る"], ["月次", "「なし」応答を把握"], ["変更時", "必ず公開する"]] },
+            { "text": "未確認事項を影響箇所つきで並べる", "screen": { "type": "doc", "title": "Step 9 未確認事項" }, "columns": ["#", "事項", "影響"], "rows": [["U1", "!Teams の data URI 描画", "Step 5"], ["U2", "!M365 Copilot での描画", "Step 5"], ["U5", "File 入力の参照名", "Step 6-3"], ["U9", "日本語 NLU の起動率", "Step 4"]], "stamp": "U1〜U12" }
+          ],
+          "ok": ["U1〜U12 に影響する Step が書いてある"],
+          "pit": ["日本語のエージェントは M365 Copilot でサジェストが出ない。聞き方の例を周知する"],
+          "ref": ["copilot-studio-kikan-agent\\基幹システム登録基準回答エージェント_構築手順書.html（Step 8・9）"]
+        }
+      ]
+    },
+    {
+      "title": "形式を整えて承認を取る",
+      "steps": [
+        {
+          "title": "設計書・手順書・承認依頼書に仕上げる",
+          "aim": "正式版は pptx と docx、参照版は HTML にし、承認事項 3 点と承認欄を付けた依頼書を別に作る。",
+          "screen": { "type": "explorer", "title": "Desktop\\Calude\\copilot-studio-kikan-agent" },
+          "ops": [
+            { "text": "成果物の位置づけを決める", "columns": ["ファイル", "位置づけ"], "rows": [["設計書.pptx（29 枚）", "+正式版"], ["構築手順書.docx（433 段落）", "+正式版"], ["承認依頼書.pptx（15 枚）", "承認用"], ["設計書・手順書.html", "参照版（出典リンク）"]] },
+            { "text": "承認事項を 3 点にする", "screen": { "type": "doc", "title": "承認依頼書.pptx" }, "columns": ["承認事項", "内容"], "rows": [["①", "アーキテクチャの採用"], ["②", "PoC の実施（通過が本構築の条件）"], ["③", "不成立時の Plan B 移行方針"]], "mark": "承認/条件付き/差し戻し" },
+            { "text": "未経験の技術者向けに付記と用語解説を付ける", "lines": ["各スライド下部に【付記】枠", "用語解説スライド"] },
+            { "text": "OOXML の検証を通して収める", "screen": { "type": "explorer", "title": "copilot-studio-kikan-agent" }, "lines": ["validate.py で OOXML スキーマ・構造を検証"], "files": ["基幹システム登録基準回答エージェント_アーキテクチャ設計書.pptx", "基幹システム登録基準回答エージェント_構築手順書.docx", "基幹システム登録基準回答エージェント_アーキテクチャ設計_承認依頼書.pptx", "②.md", "README.md"], "stamp": "v1.1 完成" }
+          ],
+          "ok": ["3 つの正式版・承認用ファイルと HTML 参照版の内容がそろっている"],
+          "pit": ["docx の目次は Word で開いてフィールド更新するとページ番号が入る"],
+          "ref": ["copilot-studio-kikan-agent\\②.md（2. 成果物一覧・8. 承認プロセス・12. 作成記録）", "copilot-studio-kikan-agent\\基幹システム登録基準回答エージェント_アーキテクチャ設計書.html"]
+        }
+      ]
+    }
+  ]
+}

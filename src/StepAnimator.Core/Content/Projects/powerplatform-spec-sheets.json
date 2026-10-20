@@ -1,0 +1,261 @@
+{
+  "id": "powerplatform-spec-sheets",
+  "title": "Microsoft Power Platform 技術仕様書・パラメータシート",
+  "category": "技術仕様書・パラメータシート",
+  "kind": "mixed",
+  "summary": "Microsoft Learn の 39 出典だけを根拠に Power Platform の技術仕様書 16 章・パラメータ 13 区分 337 件・出典一覧表を HTML で書き、Python で Word・Excel を生成し、Learn の最新版と照合できる WinForms の閲覧アプリまで作った流れ",
+  "tech": ["HTML", "Python", "Word", "Excel", "PowerShell", "C#", ".NET 10", "Windows フォーム", "WebView2", "xUnit"],
+  "chapters": [
+    {
+      "title": "範囲を決めて出典を集める",
+      "steps": [
+        {
+          "title": "対象製品と 3 編の構成を決める",
+          "aim": "Power Platform のどの製品を扱い、どの文書番号の 3 編で納めるかを決める。",
+          "screen": { "type": "doc", "title": "調査計画.md - メモ帳" },
+          "ops": [
+            { "text": "対象製品を並べる", "heading": "■ 対象", "lines": ["Power Apps／Power Automate（クラウド・デスクトップ）", "Power Pages／Copilot Studio／Dataverse", "コネクタ／AI Builder"] },
+            { "text": "3 編と文書番号を割り当てる", "columns": ["編", "文書番号"], "rows": [["第I編 技術仕様書", "PP-SPEC-2026-01"], ["第II編 パラメータシート", "PP-PARAM-2026-01"], ["別冊 出典一覧表", "PP-SRC-2026-01"]] },
+            { "text": "根拠は一次情報だけにすると決める", "lines": ["Microsoft 公式ドキュメントのみ（参照日 2026-09-19）"], "mark": "SIer 納品を想定", "stamp": "範囲決定" }
+          ],
+          "ok": ["対象製品・3 編の文書番号・参照日が決まっている"],
+          "pit": ["製品ごとに上限の単位（テナント・環境・ユーザー・フロー）が違う。範囲を広げるほど単位の書き分けが要る"],
+          "ref": ["powerplatform-spec-sheets\\index.html（文書体系・調査対象）"]
+        },
+        {
+          "title": "Microsoft Learn から 39 件を集める",
+          "aim": "上限・既定値の根拠になる Learn の記事を集め、記事の更新日（ms.date）まで記録する。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/en-us/power-platform/admin/api-request-limits-allocations" },
+          "ops": [
+            { "text": "記事の更新日を 2 つ読み取る", "lines": ["ms.date … 記事の内容更新日", "updated_at … 公開反映日（括弧書きで併記）"], "mark": "文書更新日の欄" },
+            { "text": "出典を ID で登録する", "screen": { "type": "doc", "title": "03_source_list.html（下書き）" }, "columns": ["ID", "記事", "更新日"], "rows": [["S-01", "Requests limits and allocations", "2026-09-08"], ["S-02", "Limits of automated flows", "2026-07-17"], ["S-03", "Service protection API limits", "2026-01-09"], ["S-06", "Delegation in a canvas app", "2026-01-13"]] },
+            { "text": "主な参照箇所の列に章と ID を書く", "lines": ["S-01 → 第I編 14.1〜14.2、LIC-001〜011"], "stamp": "39 件" }
+          ],
+          "ok": ["39 件すべてに文書更新日と主な参照箇所がある"],
+          "pit": ["ms.date と updated_at を取り違えると、更新の有無を誤って判定する"],
+          "ref": ["powerplatform-spec-sheets\\03_source_list.html"]
+        }
+      ]
+    },
+    {
+      "title": "HTML の 3 編を書く",
+      "steps": [
+        {
+          "title": "第I編 技術仕様書を 16 章で書く",
+          "aim": "各製品の構造と制限の意味を叙述で整理し、章末に対応するパラメータ区分を示す。",
+          "screen": { "type": "editor", "title": "01_technical_spec.html" },
+          "ops": [
+            { "text": "章を製品ごとに並べる", "style": "plain", "lines": ["2. プラットフォーム全体構成／3. テナントと環境", "4. Dataverse／5. Power Apps", "6-7. Power Automate（クラウド／RPA）", "8. Power Pages／9. Copilot Studio", "11. コネクタ／12. ガバナンス／13. ALM", "16. 制約事項・未確認事項"] },
+            { "text": "制限の数値に設計上の意味を添える", "lines": ["Dataverse の行サイズ 8,060 バイトは拡張不可", "→ 列を増やし続ける設計はインポート失敗に直結"], "mark": "数値＋含意" },
+            { "text": "章末に対応するパラメータ区分を書く", "lines": ["→ 対応区分: DV／ALM"], "stamp": "16 章・67 節" }
+          ],
+          "ok": ["16 章・67 節がそろい、章末に区分が示されている"],
+          "pit": ["Power Automate の PPR は移行期間値で緩和中。公式値との違いを書き分ける"],
+          "ref": ["powerplatform-spec-sheets\\01_technical_spec.html"]
+        },
+        {
+          "title": "第II編 パラメータシートを 13 区分で作る",
+          "aim": "既定値・範囲・単位・適用スコープ・出典の 7 列で、337 件を区分記号付きの ID で並べる。",
+          "screen": { "type": "editor", "title": "02_parameter_sheet.html" },
+          "ops": [
+            { "text": "7 列で 1 行ずつ書く", "columns": ["ID", "パラメータ", "既定値", "範囲・上限", "単位", "スコープ", "出典"], "rows": [["ENV-007", "試用環境の有効期限", "30", "30（自動削除）", "日", "環境", "S-10"], ["ENV-002", "既定環境数", "1", "変更不可", "個", "テナント", "S-10"]] },
+            { "text": "区分ごとの件数をそろえる", "columns": ["区分", "対象", "件数"], "rows": [["ENV", "環境・テナント", "30"], ["DV", "Dataverse", "50"], ["FLW", "Power Automate（クラウド）", "53"], ["CPS", "Copilot Studio", "45"], ["LIC", "ライセンス・容量", "32"]] },
+            { "text": "固定値と非サポートに目印を付ける", "boxes": [{ "title": "変更不可", "text": "製品仕様として固定", "tone": "orange" }, { "title": "非サポート", "text": "機能として提供されない", "tone": "red" }], "stamp": "337 件" }
+          ],
+          "ok": ["13 区分の件数の合計が 337 になる"],
+          "pit": ["同時実行制御は一度 ON にすると OFF に戻せない（FLW-020）。こうした不可逆な項目は注記する"],
+          "ref": ["powerplatform-spec-sheets\\02_parameter_sheet.html"]
+        },
+        {
+          "title": "別冊と表紙を書く",
+          "aim": "出典一覧に採用方針と更新手順を添え、表紙に文書構成・区分一覧・注意すべき 6 点をまとめる。",
+          "screen": { "type": "editor", "title": "03_source_list.html" },
+          "ops": [
+            { "text": "別冊の 2 章を書く", "style": "plain", "lines": ["1. 出典一覧（39 件）", "2.1 採用方針", "2.2 更新時の確認手順（四半期ごと）", "2.3 本書で扱わなかった領域"] },
+            { "text": "表紙に注意すべき 6 点を置く", "screen": { "type": "editor", "title": "index.html" }, "columns": ["要点", "ID"], "rows": [["同時実行制御は戻せない", "FLW-020"], ["行サイズ 8,060 バイト", "DV-001"], ["File 列の最大は変更不可", "DV-007"], ["125 % でエージェント無効", "CPS-042"]] },
+            { "text": "設計・レビュー・運用での使い方を書く", "lines": ["レビュー: パラメータ ID を設計書の根拠欄に書く"], "stamp": "HTML 3 編" }
+          ],
+          "ok": ["表紙の件数（16 章・337 件・39 件）が各編と一致している"],
+          "pit": ["AI Builder の同梱クレジットは 2026-11-01 に削除。日付のある事項は表紙でも目立たせる"],
+          "ref": ["powerplatform-spec-sheets\\03_source_list.html", "powerplatform-spec-sheets\\index.html"]
+        }
+      ]
+    },
+    {
+      "title": "Word と Excel を生成する",
+      "steps": [
+        {
+          "title": "HTML から Word を組み立てる（build_docx.py）",
+          "aim": "HTML を解析して流し込み、表紙・改訂履歴・目次・ヘッダー付きの SIer 様式の Word を作る。",
+          "screen": { "type": "editor", "title": "build\\build_docx.py" },
+          "ops": [
+            { "text": "HTML を読み、python-docx で書き出す", "style": "code", "lines": ["from bs4 import BeautifulSoup", "from docx import Document", "F_MINCHO = \"游明朝\"   # 本文", "F_GOTHIC = \"游ゴシック\" # 見出し・表"] },
+            { "text": "表紙の文書情報を渡す", "columns": ["項目", "値"], "rows": [["文書番号", "PP-SPEC-2026-01"], ["版数", "1.0"], ["機密区分", "社外秘"]] },
+            { "text": "生成を実行する", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（powerplatform-spec-sheets）" }, "lines": ["> python build\\build_docx.py", "written: 01_Power_Platform技術仕様書.docx", "written: 03_Power_Platform出典一覧表.docx"], "stamp": "Word 2 本" }
+          ],
+          "ok": ["技術仕様書と出典一覧表の .docx が 2 本できる"],
+          "pit": ["OOXML の子要素の順序を守らないと、Word の再計算や PDF 書き出しで落ちる"],
+          "ref": ["powerplatform-spec-sheets\\build\\build_docx.py"]
+        },
+        {
+          "title": "Word の目次を更新して確かめる",
+          "aim": "Word を COM で開き、目次・ページ番号のフィールドを更新し、レイアウトと PDF 書き出しが通るかを確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（powerplatform-spec-sheets）" },
+          "ops": [
+            { "text": "目次とヘッダー・フッターを更新する", "lines": ["> powershell -File build\\update_docx.ps1 -Files 01_Power_Platform技術仕様書.docx", "open : …\\01_Power_Platform技術仕様書.docx", "pages: …"] },
+            { "text": "ページ数と PDF 出力を確かめる", "lines": ["> powershell -File build\\wordcheck.ps1 -File 03_Power_Platform出典一覧表.docx -Pdf", "+OK pages=…", "+PDF OK"] },
+            { "text": "Word で開いて目次を見る", "screen": { "type": "doc", "title": "01_Power_Platform技術仕様書.docx - Word" }, "lines": ["表紙／改訂履歴／目次／本文 16 章", "ヘッダー: 文書名・文書番号／フッター: 社外秘"], "stamp": "目次更新" }
+          ],
+          "ok": ["目次にページ番号が入り、PDF に書き出せる"],
+          "pit": ["Word の目次はフィールド。開いたときに更新されないなら Ctrl+A → F9"],
+          "ref": ["powerplatform-spec-sheets\\build\\update_docx.ps1", "powerplatform-spec-sheets\\build\\wordcheck.ps1"]
+        },
+        {
+          "title": "Excel のパラメータシートを作る（build_xlsx.py）",
+          "aim": "337 件を A〜J 列の調査結果と K〜O 列の記入欄に分け、絞り込み・枠固定・入力規則付きのブックにする。",
+          "screen": { "type": "editor", "title": "build\\build_xlsx.py" },
+          "ops": [
+            { "text": "シートの並びを決める", "files": ["00_表紙", "01_改訂履歴", "02_凡例・記入要領", "10_パラメータ一覧", "20_出典一覧"] },
+            { "text": "K〜O 列を記入欄にする", "columns": ["列", "見出し"], "rows": [["K", "設計値（本案件）"], ["L", "採否"], ["M", "確認者"], ["N", "確認日"], ["O", "設計根拠・備考"]], "mark": "薄黄の記入欄" },
+            { "text": "採否に入力規則を付ける", "style": "code", "lines": ["DataValidation(type=\"list\",", "  formula1='\"採用,不採用,対象外,保留\"')", "ws.auto_filter.ref = f\"A{hrow}:...\"", "ws.freeze_panes = f\"E{hrow + 1}\""], "stamp": "Excel" }
+          ],
+          "ok": ["10_パラメータ一覧が 337 行で、L 列が 4 つの値から選べる"],
+          "pit": ["A〜J 列は公式文書に基づく調査結果。案件ごとの値は K〜O 列にだけ書く"],
+          "ref": ["powerplatform-spec-sheets\\build\\build_xlsx.py", "powerplatform-spec-sheets\\02_Power_Platformパラメータシート.xlsx"]
+        },
+        {
+          "title": "Excel を再計算して数式を確かめる",
+          "aim": "Excel を COM で開いて再計算し、数式のエラー値と区分別件数を確かめてから保存する。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（powerplatform-spec-sheets）" },
+          "ops": [
+            { "text": "再計算とエラー検査を流す", "lines": ["> powershell -File build\\recalc_xlsx.ps1 -File 02_Power_Platformパラメータシート.xlsx", "+formula_errors=0", "sheets=5"] },
+            { "text": "凡例シートの区分別件数を確かめる", "lines": ["counts: ENV=30, DV=50, APP=22, FLW=53, …"], "mark": "件数が HTML と一致" },
+            { "text": "保存して閉じる", "lines": ["done"], "stamp": "エラー 0" }
+          ],
+          "ok": ["formula_errors=0 で、区分別件数が HTML の件数と一致する"],
+          "pit": ["openpyxl は数式の結果を持たない。Excel で再計算して保存しないと件数が空で開く"],
+          "ref": ["powerplatform-spec-sheets\\build\\recalc_xlsx.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "閲覧アプリを作る",
+      "steps": [
+        {
+          "title": "ソリューションを 3 プロジェクトで作る",
+          "aim": "画面に依存しない Core、WebView2 を使う WinForms の App、xUnit の Tests に分ける。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\powerplatform-spec-sheets\\viewer" },
+          "ops": [
+            { "text": "フォルダーの形を決める", "lines": ["viewer/", "  PpSpecViewer.slnx", "  src/PpSpecViewer.Core/   データ・検索・CSV", "  src/PpSpecViewer.App/    画面（WinForms）", "  tests/PpSpecViewer.Tests/ xUnit"] },
+            { "text": "対象フレームワークと参照を決める", "columns": ["プロジェクト", "TargetFramework"], "rows": [["Core", "net10.0"], ["App", "net10.0-windows"], ["Tests", "net10.0-windows"]] },
+            { "text": "App に WebView2 を入れる", "lines": ["Microsoft.Web.WebView2 1.0.4258.31"], "mark": "技術仕様書タブの表示に使う", "stamp": "3 プロジェクト" }
+          ],
+          "ok": ["Core が画面に依存せず、Tests から直接動かせる"],
+          "pit": ["WebView2 ランタイムが無い PC では書式なしのテキスト表示に切り替える"],
+          "ref": ["powerplatform-spec-sheets\\viewer\\PpSpecViewer.slnx", "powerplatform-spec-sheets\\viewer\\src\\PpSpecViewer.App\\PpSpecViewer.App.csproj"]
+        },
+        {
+          "title": "HTML からアプリ用データを作る（export_data.py）",
+          "aim": "HTML 版を唯一の正として解析し、spec-data.json を作って実行ファイルに埋め込む。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（powerplatform-spec-sheets）" },
+          "ops": [
+            { "text": "4 つの HTML を解析して JSON を書く", "lines": ["> python build\\export_data.py", "入力: 01／02／03_….html と index.html", "出力: viewer\\src\\PpSpecViewer.App\\Resources\\spec-data.json"] },
+            { "text": "JSON を埋め込みリソースにする", "screen": { "type": "editor", "title": "PpSpecViewer.App.csproj" }, "style": "code", "lines": ["<EmbeddedResource Include=\"Resources\\spec-data.json\" />", "<EmbeddedResource Include=\"Resources\\app.ico\" />"] },
+            { "text": "アイコンも生成する", "screen": { "type": "terminal" }, "lines": ["> python build\\make_icon.py", "16〜256 px の 9 サイズ → app.ico"], "stamp": "内容が一致" }
+          ],
+          "ok": ["アプリ・HTML・Word・Excel の件数が同じになる"],
+          "pit": ["HTML を直したら export_data.py を流し直さないとアプリが古いまま"],
+          "ref": ["powerplatform-spec-sheets\\build\\export_data.py", "powerplatform-spec-sheets\\build\\make_icon.py"]
+        },
+        {
+          "title": "6 つのタブを組み立てる",
+          "aim": "ダッシュボードから最新情報の取得まで 6 タブで見られるようにし、Ctrl+1〜6 で切り替える。",
+          "screen": { "type": "viewer", "title": "Power Platform 調査結果ビューア" },
+          "ops": [
+            { "text": "タブを並べる", "boxes": [{ "title": "① ダッシュボード", "text": "件数・棒グラフ", "tone": "blue" }, { "title": "② 技術仕様書", "text": "16 章・67 節", "tone": "blue" }, { "title": "③ パラメータ一覧", "text": "337 件・CSV 出力", "tone": "green" }, { "title": "④ 出典一覧", "text": "39 件・逆引き", "tone": "green" }, { "title": "⑤ 横断検索", "text": "Ctrl+F", "tone": "orange" }, { "title": "⑥ 最新情報の取得", "text": "Learn と照合", "tone": "purple" }] },
+            { "text": "パラメータを絞り込む", "fields": [{ "label": "キーワード（空白で AND）", "value": "Dataverse 容量" }], "checks": ["-非サポート／変更不可のみ"] },
+            { "text": "出典からパラメータを逆引きする", "lines": ["S-10 → ENV-001〜…（ダブルクリックで移動）"], "click": "ダブルクリック", "stamp": "6 タブ" }
+          ],
+          "ok": ["横断検索の結果から該当タブへ移り、語句が強調される"],
+          "pit": ["棒グラフを押したときは、その区分で一覧を絞り込んでから切り替える"],
+          "ref": ["powerplatform-spec-sheets\\viewer\\src\\PpSpecViewer.App\\MainForm.cs", "powerplatform-spec-sheets\\viewer\\src\\PpSpecViewer.App\\Views\\ParameterView.cs"]
+        }
+      ]
+    },
+    {
+      "title": "Learn の最新版と照合する",
+      "steps": [
+        {
+          "title": "最新ページを取得して突き合わせる",
+          "aim": "出典 39 件の最新ページを取得し、記録した日付・前回の本文・記録値と突き合わせる。値は自動で書き換えない。",
+          "screen": { "type": "editor", "title": "viewer\\src\\PpSpecViewer.Core\\Learn\\UpdateService.cs" },
+          "ops": [
+            { "text": "取得から照合までを部品に分ける", "boxes": [{ "title": "LearnFetcher", "text": "HTTPS で取得", "tone": "gray" }, { "title": "LearnPageParser", "text": "ms.date・本文", "tone": "blue" }, { "title": "TextDiff", "text": "本文の行差分", "tone": "blue" }, { "title": "ValueVerifier", "text": "記録値の照合", "tone": "green" }], "flow": true },
+            { "text": "同時に取得する本数を決める", "style": "code", "lines": ["/// <summary>同時に取得する本数。</summary>", "public int MaxConcurrency { get; init; } = 3;"] },
+            { "text": "判定を画面に出す", "screen": { "type": "viewer", "title": "Power Platform 調査結果ビューア - ⑥ 最新情報の取得" }, "columns": ["出典", "状態"], "rows": [["S-11", "!更新あり"], ["S-29", "!更新あり"], ["S-30", "!更新あり"], ["S-33", "!更新あり"]], "button": "最新情報を取得", "stamp": "照合" }
+          ],
+          "ok": ["更新ありの出典と、記録値が本文に見当たらない件数が分かる"],
+          "pit": ["「4 million」と「400 万」のような表記ゆれでも要確認が付く。目印として扱い、確定は人が行う"],
+          "ref": ["powerplatform-spec-sheets\\viewer\\src\\PpSpecViewer.Core\\Learn\\UpdateService.cs", "powerplatform-spec-sheets\\viewer\\src\\PpSpecViewer.App\\Views\\UpdateView.cs"]
+        },
+        {
+          "title": "取得結果を JSON に残し、コマンドでも回せるようにする",
+          "aim": "単体の実行ファイルのまま動くよう結果を JSON で保存し、画面なしの確認コマンドを用意する。",
+          "screen": { "type": "explorer", "title": "%LOCALAPPDATA%\\PpSpecViewer\\learn" },
+          "ops": [
+            { "text": "保存先の形を決める", "lines": ["index.json             最後に確認した結果", "articles\\S-01.json      記事（本文＋ハッシュ）", "articles\\S-01.prev.json ひとつ前の取得分", "articles\\S-01.txt       本文テキスト"] },
+            { "text": "画面を開かずに確認する", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> PpSpecViewer.exe --check-updates --limit 5"] },
+            { "text": "終了コードの意味を決める", "columns": ["終了コード", "意味"], "rows": [["+0", "正常"], ["?2", "取得失敗あり"], ["!1", "エラー"]], "stamp": "定期実行可" }
+          ],
+          "ok": ["--check-updates が終了コードで結果を返す"],
+          "pit": ["SQL Server などの DB は使わない。JSON ならフォルダーごと持ち運べる"],
+          "ref": ["powerplatform-spec-sheets\\viewer\\src\\PpSpecViewer.App\\Program.cs", "powerplatform-spec-sheets\\viewer\\src\\PpSpecViewer.Core\\Learn\\UpdateStore.cs"]
+        },
+        {
+          "title": "xUnit で件数と照合の動きを確かめる",
+          "aim": "収録件数・ID の一意性・出典の存在・画面の切り替え・Learn 解析を、ネットワークにつながずに確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（viewer）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet test", "  DataIntegrityTests（章 16／337／39／区分 13）", "  LearnUpdateTests（取得役を差し替えて確認）", "  UiSmokeTests（全タブの切り替え）"] },
+            { "text": "結果を確かめる", "lines": ["+106 件すべて合格（失敗 0）"], "mark": "xUnit 106 件" },
+            { "text": "画面を撮って確かめる", "lines": ["> powershell -File viewer\\build\\capture_ui.ps1 -Exe … -Out viewer\\build\\shots", "tab1___ダッシュボード.png … tab6___最新情報の取得.png"], "stamp": "テスト合格" }
+          ],
+          "ok": ["失敗 0 件で、6 タブの画像が shots にそろう"],
+          "pit": ["Learn の取得テストは実通信しない。取得役を差し替えて結果を固定する"],
+          "ref": ["powerplatform-spec-sheets\\viewer\\tests\\PpSpecViewer.Tests\\DataIntegrityTests.cs", "powerplatform-spec-sheets\\viewer\\build\\capture_ui.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "配布して最新化する",
+      "steps": [
+        {
+          "title": "単一ファイルで発行してショートカットを作る",
+          "aim": ".NET ランタイム同梱の単一 EXE に発行し、デスクトップのショートカットから起動できるようにする。",
+          "screen": { "type": "editor", "title": "viewer\\publish.cmd" },
+          "ops": [
+            { "text": "発行の前にデータを作り直す", "style": "code", "lines": ["python \"..\\build\\export_data.py\"", "dotnet publish \"src\\PpSpecViewer.App\\PpSpecViewer.App.csproj\" ^", "  -c Release -r win-x64 --self-contained true ^", "  -p:PublishSingleFile=true -o publish"] },
+            { "text": "発行を実行する", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（viewer）" }, "lines": ["> publish.cmd", "完了しました: …\\publish\\PpSpecViewer.exe"], "progress": "発行" },
+            { "text": "ショートカットを作る", "lines": ["> create_shortcut.cmd", "（削除は create_shortcut.cmd /remove）"], "stamp": "配布" }
+          ],
+          "ok": ["デスクトップの「Power Platform 調査結果ビューア」から起動できる"],
+          "pit": ["start.cmd は publish に EXE が無いときだけビルドする。直したら publish.cmd を流し直す"],
+          "ref": ["powerplatform-spec-sheets\\viewer\\publish.cmd", "powerplatform-spec-sheets\\viewer\\start.cmd", "powerplatform-spec-sheets\\viewer\\create_shortcut.cmd"]
+        },
+        {
+          "title": "更新のあった出典 4 件を反映する",
+          "aim": "取得結果で更新ありになった出典の文書更新日を直し、パラメータの値は本文と突き合わせて判断する。",
+          "screen": { "type": "editor", "title": "03_source_list.html" },
+          "ops": [
+            { "text": "更新ありの出典を確かめる", "columns": ["ID", "記事", "新しい更新日"], "rows": [["S-11", "Back up and restore", "2026-09-25"], ["S-29", "Security concepts", "2026-09-24"], ["S-30", "Copilot Credits", "2026-09-18"], ["S-33", "Power Automate licenses", "2026-09-22"]] },
+            { "text": "本文と突き合わせて値を判断する", "lines": ["+パラメータの値は変更不要"], "mark": "日付だけ直す" },
+            { "text": "書き戻し前のバックアップを除外する", "screen": { "type": "editor", "title": ".gitignore" }, "style": "code", "lines": ["# 書き戻し前のバックアップ (更新確認ツールが作る)", "*.bak_*"], "stamp": "最新化" }
+          ],
+          "ok": ["4 件の文書更新日が新しくなり、*.bak_* が管理対象に出ない"],
+          "pit": ["更新ありでも値が変わったとは限らない。本文を読んでから判断する"],
+          "ref": ["powerplatform-spec-sheets\\03_source_list.html", "powerplatform-spec-sheets\\.gitignore"]
+        }
+      ]
+    }
+  ]
+}

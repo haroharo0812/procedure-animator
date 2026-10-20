@@ -1,0 +1,159 @@
+{
+  "id": "copilot-agent-sharing-restriction",
+  "title": "Copilot エージェント共有先の棚卸し 調査報告書・手順書",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "M365 管理センターの「共有」制限が期待どおり効かない事象を仕様と突き止め、世の中の運用・管理構造・コマンド手段を順に調べて、共有先を日次で棚卸しする手順書（通常版と追加ライセンスなし版）まで 5 本の HTML にした流れ",
+  "tech": ["HTML", "CSS", "PowerShell", "Microsoft Graph", "Dataverse Web API", "pac CLI"],
+  "chapters": [
+    {
+      "title": "事象を仕様と突き止める",
+      "steps": [
+        {
+          "title": "実施した設定とテスト結果を整理する",
+          "aim": "何を設定し、どのアカウントで何を試し、どうなったかを表にして事象をはっきりさせる。",
+          "screen": { "type": "doc", "title": "copilot-agent-sharing-restriction-investigation.html - 1. 事象の整理" },
+          "ops": [
+            { "text": "実施した設定を書く", "lines": ["M365 管理センター → エージェント → 設定 → 共有", "「全てのユーザー」→「特定のユーザー」", "情シス管理者数名を指定して保存"] },
+            { "text": "テストの条件と結果を表にする", "columns": ["操作", "結果"], "rows": [["対象外アカウントで「共有」", "共有画面が出た"], ["「全員に共有」", "グレーアウト"], ["共有先を指定したリンク", "!誰でも生成できた"]] },
+            { "text": "テスト条件を添える", "lines": ["24 時間以上経過・サインアウト/イン後に実施"], "style": "plain", "stamp": "事象整理" }
+          ],
+          "ok": ["設定・テスト・結果が 1 つの表で読める"],
+          "pit": ["反映待ちを疑う前に、テスト条件（24 時間・再サインイン）を記録する"],
+          "ref": ["copilot-agent-sharing-restriction\\copilot-agent-sharing-restriction-investigation.html（1章）"]
+        },
+        {
+          "title": "一次情報で「仕様どおり」と結論づける",
+          "aim": "英語版 Learn・Message Center・第三者記事の 4 つの根拠で、設定の対象が組織全体共有だけだと示す。",
+          "screen": { "type": "browser", "title": "https://learn.microsoft.com/en-us/microsoft-365/admin/manage/agent-settings" },
+          "ops": [
+            { "text": "英語版 Learn（2026-07-08 更新）の原文を引く", "lines": ["No users - Sharing is disabled at the org level,", "but users can still share directly", "with specific individuals."], "mark": "決定的な一次ソース" },
+            { "text": "根拠を 4 つ並べる", "lines": ["① 英語版 Learn（agent-settings）", "② Message Center MC1138797", "③ agent-builder-share-manage-agents", "④ 第三者の解説記事（複数・独立）"] },
+            { "text": "結論を冒頭のサマリーに書く", "screen": { "type": "doc", "title": "0. エグゼクティブサマリー" }, "lines": ["*不具合・設定ミス・反映遅延ではなく仕様", "個別共有はこの設定の制御対象外"], "stamp": "仕様と確定" }
+          ],
+          "ok": ["「グレーアウト＝設定が効いている証拠」と説明できている"],
+          "pit": ["日本語版 Learn だけを読むと、制御範囲を広く誤解しやすい"],
+          "ref": ["copilot-agent-sharing-restriction\\copilot-agent-sharing-restriction-investigation.html（0章・2章）"]
+        },
+        {
+          "title": "代替策とサポートへの質問を用意する",
+          "aim": "要件（情シス以外は共有不可）に近づける代替策を A〜E で示し、サポートに聞く論点を添える。",
+          "screen": { "type": "doc", "title": "5. 代替策 / 6. サポートへの論点" },
+          "ops": [
+            { "text": "代替策を 5 つ並べる", "lines": ["A 作成の入口を情シス以外に閉じる", "B サービスプラン無効化", "*C 事後統制：棚卸し・ブロック・削除", "D Copilot Studio 製は別系統", "E 機能要望・サポートケース"] },
+            { "text": "考えられる可能性を評価付きで表にする", "columns": ["可能性", "評価"], "rows": [["仕様である", "+最有力・ほぼ確定"], ["日本語版が機械翻訳", "?高（誤解の主因）"], ["反映遅延・キャッシュ", "!否定（消去済み）"], ["製品側の不具合", "低"]] },
+            { "text": "そのまま使える質問リストを付ける", "lines": ["6. Microsoft サポートへ確認する場合の論点"], "style": "plain", "stamp": "第1弾" }
+          ],
+          "ok": ["ソース URL 一覧が公式・海外・国内に分かれている"],
+          "pit": ["A・B は全社展開の方針と衝突しうる（第2弾で訂正）"],
+          "ref": ["copilot-agent-sharing-restriction\\copilot-agent-sharing-restriction-investigation.html（3章〜7章）"]
+        }
+      ]
+    },
+    {
+      "title": "世の中の運用と管理構造を調べる",
+      "steps": [
+        {
+          "title": "検知→ブロックの実務運用を調べる",
+          "aim": "事前禁止は世界中どのテナントでも不可能と確認し、検知して即無効化する運用を手順にする。",
+          "screen": { "type": "doc", "title": "copilot-agent-sharing-real-world-practices.html" },
+          "ops": [
+            { "text": "前回の代替策 A・B を方針に合わせて訂正する", "note": { "title": "訂正", "text": "全員に有償 Copilot を付与する方針と両立しない", "tone": "orange" } },
+            { "text": "運用フローを頻度別に表にする", "columns": ["頻度", "作業"], "rows": [["初回のみ", "承認済みベースラインを確定"], ["週次〜日次", "Registry CSV の差分比較"], ["検知時", "承認外なら Block"], ["月次", "所有者なしを点検"]] },
+            { "text": "世の中の実運用を 4 パターンにまとめる", "lines": ["① Microsoft 自社: 作成は全開放＋仕組みで統制", "② 段階ゾーンモデル（個人→チーム→全社）", "③ 検知→ブロックの自動化", "④ 国内: 入口規制より自動統制・可視化"], "stamp": "第2弾" }
+          ],
+          "ok": ["推奨する当面の運用が 6 段の順序で並んでいる"],
+          "pit": ["Graph の /block は beta。本番の自動化は半自動にとどめる"],
+          "ref": ["copilot-agent-sharing-restriction\\copilot-agent-sharing-real-world-practices.html"]
+        },
+        {
+          "title": "コマンド手段と管理構造を整理する",
+          "aim": "共有制限をコマンドで補う手段を公式・非公式で比べ、AB 製と CS 製が 2 つの管理センターでどう扱われるかを図にする。",
+          "screen": { "type": "doc", "title": "agent-management-structure-and-command-controls.html" },
+          "ops": [
+            { "text": "コマンド手段を 5 つ比べる", "columns": ["手段", "状態"], "rows": [["① Package Management API", "?一覧は GA・block は beta"], ["② 共有設定をコマンドで", "!公式 API なし"], ["③ Teams アプリ集中管理", "参考"], ["④ サービスプラン無効化", "!方針で NG"], ["⑤ 検疫 API（CS 製のみ）", "+GA"]] },
+            { "text": "AB 製の「ねじれ」を書く", "boxes": [ { "title": "実体", "text": "Power Platform 側", "tone": "purple" }, { "title": "統制", "text": "M365 管理センター側", "tone": "blue" } ], "mark": "事前統制が効かない空白" },
+            { "text": "管理構造の全体マップと統制タイムラインを SVG で描く", "lines": ["5. 図解1 ─ 管理構造の全体マップ", "6. 図解2 ─ 個別共有の統制タイムライン", "7. 統制マトリクス表（統合版）"], "stamp": "第3弾" }
+          ],
+          "ok": ["結論サマリー 6 点がそれぞれ本文の節につながる"],
+          "pit": ["Package Management API は Agent 365 ライセンス必須との記載があり、MC と矛盾する"],
+          "ref": ["copilot-agent-sharing-restriction\\agent-management-structure-and-command-controls.html"]
+        }
+      ]
+    },
+    {
+      "title": "日次棚卸しの手順書を作る",
+      "steps": [
+        {
+          "title": "手順の存否と前提環境を決める",
+          "aim": "1 本のコマンドで両方は賄えないため、作成元ごとに手順を分け、PowerShell の版とモジュールをそろえる。",
+          "screen": { "type": "doc", "title": "copilot-agent-sharing-audit-cli.html - 結論" },
+          "ops": [
+            { "text": "作成元ごとに取れる手段を表にする", "columns": ["対象", "共有先の取得", "手順"], "rows": [["Copilot Studio 製", "+Dataverse Web API", "A"], ["Agent Builder 製", "?Graph（Agent 365 必須）", "B"]] },
+            { "text": "手順ごとの PowerShell の版を決める", "columns": ["手順", "PowerShell"], "rows": [["A Dataverse", "7.4 以上＋Az 11.1.0 以上"], ["B Graph", "7 推奨（5.1 可）"], ["管理モジュール", "!5.1 専用"]] },
+            { "text": "モジュールとツールを入れる", "screen": { "type": "terminal", "title": "pwsh - 手順0 事前環境設定" }, "lines": ["> Install-Module Az.Accounts -Scope CurrentUser", "> dotnet tool install --global Microsoft.PowerApps.CLI.Tool", "> Install-Module Microsoft.Graph.Authentication", "> Install-Module Az.ResourceGraph", "> New-Item -ItemType Directory C:\\CopilotAgentAudit"], "stamp": "手順0" }
+          ],
+          "ok": ["pwsh で $PSVersionTable.PSVersion が 7.4 以上"],
+          "pit": ["Microsoft.PowerApps.Administration.PowerShell は PowerShell 6 以降で動かない"],
+          "ref": ["copilot-agent-sharing-restriction\\copilot-agent-sharing-audit-cli.html（結論・手順0）"]
+        },
+        {
+          "title": "手順 A〜E のスクリプトと CSV を定める",
+          "aim": "手順ごとのスクリプト名・出力 CSV・ログの名前をそろえ、日次で同じ形の証跡が残るようにする。",
+          "screen": { "type": "explorer", "title": "C:\\CopilotAgentAudit" },
+          "ops": [
+            { "text": "手順ごとのスクリプトを置く", "files": ["Get-CopilotStudioAgentShares.ps1", "Get-AgentPackageShares.ps1", "Get-AgentShareCounts.ps1", "Get-AgentShareAuditLog.ps1"] },
+            { "text": "手順の役割を並べる", "columns": ["手順", "中身", "確度"], "rows": [["A", "CS 製の共有先 CSV", "+確実"], ["B", "AB 製を含む共有先 CSV", "+確実（条件付き）"], ["C", "共有件数の日次検知", "+確実"], ["D", "監査ログの証跡", "?可能性"]] },
+            { "text": "出力の名前に日時を付ける", "lines": ["CopilotStudio_AgentShares_yyyyMMdd_HHmmss.csv", "RunLog_CopilotStudio_yyyyMMdd_HHmmss.log"], "style": "plain", "stamp": "CSV 仕様" }
+          ],
+          "ok": ["CSV 仕様・ログの共通仕様が 1 つの表にまとまっている"],
+          "pit": ["「存在しない」と断定した手段（pac の共有先取得など）は解説 2 章に分ける"],
+          "ref": ["copilot-agent-sharing-restriction\\copilot-agent-sharing-audit-cli.html（手順A〜E・CSV仕様）"]
+        },
+        {
+          "title": "追加ライセンスなし版を作る",
+          "aim": "Agent 365 などを買わない条件で、使える手順だけを組み直し、可否を判定する手順を足す。",
+          "screen": { "type": "doc", "title": "copilot-agent-sharing-audit-cli-nolicense.html" },
+          "ops": [
+            { "text": "手順 B に利用可否の判定（B-0）を足す", "lines": ["B-0 を 1 回だけ実行", "200 のときだけ B-1 で共有先を取得"] },
+            { "text": "手順 D を「追加済みユーザーの近似列挙」に替える", "files": ["Get-AgentInstalledUsers.ps1"], "note": { "title": "D-1 事前設定", "text": "Entra アプリ登録が要る", "tone": "orange" } },
+            { "text": "E3 標準監査と GUI での補完を添える", "lines": ["E-3 監査ログで共有操作を検知", "参考: GUI による補完（無償）"], "style": "plain", "stamp": "ライセンス不要" }
+          ],
+          "ok": ["全手順の「必要ロール」の表で追加ライセンスが不要と分かる"],
+          "pit": ["installedApps の走査は近似。共有した相手そのものではない"],
+          "ref": ["copilot-agent-sharing-restriction\\copilot-agent-sharing-audit-cli-nolicense.html"]
+        }
+      ]
+    },
+    {
+      "title": "まとめて取り込む",
+      "steps": [
+        {
+          "title": "未確認事項と実機検証の項目を書く",
+          "aim": "手順書の後半に、断定できないことを手順ごとに分けて書き、導入時に実機で確かめる項目にする。",
+          "screen": { "type": "doc", "title": "8. 未確認事項（明示）" },
+          "ops": [
+            { "text": "手順ごとに未確認事項を分ける", "lines": ["手順A関連（Dataverse Web API / pac CLI）", "手順B関連（Package Management API）", "手順C関連（インベントリ）", "手順D・E関連（監査・Teams）"] },
+            { "text": "ライセンス要件の矛盾を検証項目にする", "lines": ["Learn: Agent 365 ライセンス必須", "MC1173195: 追加ライセンス不要", "→ 未保持テナントで 403 になるか確かめる"], "style": "plain", "mark": "実機で確認", "stamp": "未確認を明示" }
+          ],
+          "ok": ["未確認事項が手順書と解説の両方から引ける"],
+          "pit": ["Agent Builder 製の保存先は変わりつつある。手順A を「正」にしない"],
+          "ref": ["copilot-agent-sharing-restriction\\copilot-agent-sharing-audit-cli.html（8章）", "copilot-agent-sharing-restriction\\copilot-agent-sharing-audit-cli-nolicense.html（9章）"]
+        },
+        {
+          "title": "ZIP を同梱して取り込む",
+          "aim": "第1弾・第2弾を ZIP で配れるようにし、README に 5 本の順番を書いて取り込む。",
+          "screen": { "type": "terminal", "title": "ターミナル - copilot-agent-sharing-restriction" },
+          "ops": [
+            { "text": "ZIP の中身を確かめる", "lines": ["> unzip -l copilot-agent-sharing-real-world-practices.zip", "  copilot-agent-sharing-real-world-practices.html", "  copilot-agent-sharing-restriction-investigation.html"] },
+            { "text": "README に収録 5 本と ZIP を書く", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\copilot-agent-sharing-restriction" }, "files": ["…-restriction-investigation.html", "…-real-world-practices.html", "…-real-world-practices.zip", "agent-management-structure-….html", "…-audit-cli.html", "…-audit-cli-nolicense.html", "README.md"] },
+            { "text": "初期取り込みと README の 2 回でコミットする", "screen": { "type": "terminal", "title": "ターミナル - copilot-agent-sharing-restriction" }, "lines": ["> git log --oneline", "7a4228f README を追加（概要・収録ファイル・補足）", "465420b 初期取り込み"], "stamp": "取り込み" }
+          ],
+          "ok": ["README の補足にライセンスなし版を分けた理由がある"],
+          "pit": ["ZIP の中身は第1弾・第2弾だけ。後の 3 本は入っていない"],
+          "ref": ["copilot-agent-sharing-restriction\\README.md", "copilot-agent-sharing-restriction\\copilot-agent-sharing-real-world-practices.zip"]
+        }
+      ]
+    }
+  ]
+}

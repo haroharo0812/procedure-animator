@@ -1,0 +1,256 @@
+{
+  "id": "housing-kikan-web",
+  "title": "住宅総合販売企業 基幹システム（ブラウザ版）",
+  "category": "Web・モバイル アプリ（JavaScript / TypeScript）",
+  "kind": "dev",
+  "summary": "Windows 版（C# WinForms）と同じ仕様・同じ SQL Server の DB を使うブラウザ版を、Express と ODBC のサーバー、React 19 の 43 画面で作り、69 件のテストと設計書までそろえた流れ",
+  "tech": ["Node.js 22+", "Express 5", "odbc", "React 19", "Vite 7", "SQL Server 2022 Express", "node --test"],
+  "chapters": [
+    {
+      "title": "位置づけと構成を決める",
+      "steps": [
+        {
+          "title": "Windows 版と同じ仕様・同じ DB と決める",
+          "aim": "Windows 版の 5 事業と共通・会計・マスタをそのままブラウザーで扱えるようにし、DB も共有すると決める。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md（1. この版の位置づけ）" },
+          "ops": [
+            { "text": "対象の 5 事業を並べる", "columns": ["", "事業", "主な画面"], "rows": [["①", "戸建住宅販売", "用地・区画・契約・工事"], ["②", "大型モール開発", "開発・資金・テナント"], ["③", "賃貸", "物件・申込・契約・請求"], ["④", "高齢者施設管理", "施設・入居者・介護"], ["⑤", "アフター定期メンテ", "保証・点検・補修"]] },
+            { "text": "共通・会計・マスタを足して 43 画面にする", "boxes": [ { "title": "共通", "text": "ダッシュボード・承認", "tone": "gray" }, { "title": "会計", "text": "請求・入金・支払・仕訳", "tone": "green" }, { "title": "マスタ・管理", "text": "取引先・利用者・監査ログ", "tone": "purple" } ], "stamp": "全 43 画面" },
+            { "text": "DB は HousingErpDb を直接読み書きすると決める", "heading": "■ 同じデータベース", "lines": ["Windows 版で入れた契約をブラウザ版で承認できる", "db\\*.sql は Windows 版と同じ中身"], "mark": "作り直さない" }
+          ],
+          "ok": ["Windows 版を動かしている PC ならそのまま使える"],
+          "pit": ["SQL や判定を Web 版で書き換えると、同じ操作で結果が食い違う"],
+          "ref": ["housing-kikan-web\\README.md", "housing-kikan-web\\docs\\設計書.md（1. この版の位置づけ）"]
+        },
+        {
+          "title": "全体の構成を決める",
+          "aim": "サーバーが API と画面を同じポートで配る形にし、Windows 版の部品とブラウザ版のファイルを 1 対 1 に対応させる。",
+          "screen": { "type": "stage", "title": "全体構成" },
+          "ops": [
+            { "text": "3 つをつなぐ", "boxes": [ { "title": "React 19 + Vite", "text": "web/（43 画面）", "tone": "blue" }, { "title": "Express 5 + odbc", "text": "server/（7111）", "tone": "green" }, { "title": "SQL Server", "text": "HousingErpDb", "tone": "orange" } ], "flow": true },
+            { "text": "Windows 版との対応を決める", "screen": { "type": "doc", "title": "Windows 版との対応" }, "columns": ["Windows 版", "ブラウザ版"], "rows": [["Core/Services/*.cs", "server/src/services/*.js"], ["App/Forms/*.cs", "web/src/views/*.jsx"], ["ListFormBase / EditDialog", "ui.jsx の DataGrid / EditDialog"], ["TaxCalculator.cs", "server/src/lib/tax.js"], ["PasswordHasher.cs", "server/src/lib/password.js"]] },
+            { "text": "開発中は Vite を前に置く", "lines": ["本番: 7111 で API と web/dist を配る", "開発: Vite（7112）が /api を 7111 へ中継"], "stamp": "構成決定" }
+          ],
+          "ok": ["Windows 版の 1 ファイルに対応するブラウザ版のファイルが決まっている"],
+          "pit": ["パスワードの形式（pbkdf2$100000$…）まで合わせないと、片方でしかログインできない"],
+          "ref": ["housing-kikan-web\\README.md（3. 作りの概要）", "housing-kikan-web\\docs\\設計書.md（2. 全体構成）"]
+        }
+      ]
+    },
+    {
+      "title": "環境とデータベースを用意する",
+      "steps": [
+        {
+          "title": "server と web を作り、install.cmd を書く",
+          "aim": "サーバーと画面の 2 つの npm プロジェクトを作り、依存の取り込みと画面のビルドを 1 回で済ませる。",
+          "screen": { "type": "editor", "title": "package.json" },
+          "ops": [
+            { "text": "ルートにまとめのスクリプトを書く", "lines": ["\"install:all\": \"npm --prefix server install", "  && npm --prefix web install\",", "\"build\": \"npm --prefix web run build\",", "\"start\": \"node server/src/index.js\",", "\"test\": \"node --test \\\"tests/*.test.mjs\\\"\""] },
+            { "text": "依存を決める", "columns": ["側", "依存"], "rows": [["server", "express ^5.1.0 / odbc ^2.5.0"], ["server", "cookie-parser ^1.4.7"], ["web", "react ^19.1.1 / react-router-dom ^7.9.1"], ["web", "vite ^7.1.5"]] },
+            { "text": "install.cmd で 3 段を順に流す", "screen": { "type": "terminal", "title": "コマンド プロンプト - housing-kikan-web" }, "lines": ["> install.cmd", "[1/3] サーバーの依存関係を入れます...", "[2/3] 画面の依存関係を入れます...", "[3/3] 画面をビルドします...", "+準備ができました。start.cmd で起動できます。"], "stamp": "準備完了" }
+          ],
+          "ok": ["web\\dist\\index.html ができている"],
+          "pit": ["Node.js が無いと最初の where node で止まる。LTS 版を入れてから流す"],
+          "ref": ["housing-kikan-web\\package.json", "housing-kikan-web\\install.cmd", "housing-kikan-web\\server\\package.json", "housing-kikan-web\\web\\package.json"]
+        },
+        {
+          "title": "データベースを用意する（無いときだけ）",
+          "aim": "Windows 版と同じ 3 本の SQL を sqlcmd で順に流し、テーブル・マスタ・デモデータを入れる。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\housing-kikan-web\\db" },
+          "ops": [
+            { "text": "SQL を 3 本に分ける", "files": ["01_schema.sql", "02_master_seed.sql", "03_demo_seed.sql"] },
+            { "text": "setup-db.cmd で消す前に確かめる", "screen": { "type": "terminal", "title": "コマンド プロンプト - housing-kikan-web" }, "lines": ["> setup-db.cmd", "接続先: .\\SQLEXPRESS", "** いまの HousingErpDb の中身は失われます **", "続けますか [Y,N]?Y"] },
+            { "text": "UTF-8 として読ませて流す", "lines": ["sqlcmd -S \"%SERVER%\" -E -b -f 65001", "  -i \"db\\01_schema.sql\"", "[2/3] マスタを入れます...", "[3/3] デモデータを入れます..."], "mark": "-f 65001", "stamp": "DB 作成" }
+          ],
+          "ok": ["admin・buchou・tanto1 などの利用者が入っている"],
+          "pit": ["-f 65001 を付けないと BOM 無し UTF-8 が cp932 で読まれ、日本語が壊れる", "すでに Windows 版で使っている DB には流さない（入力済みが消える）"],
+          "ref": ["housing-kikan-web\\setup-db.cmd", "housing-kikan-web\\db\\01_schema.sql"]
+        }
+      ]
+    },
+    {
+      "title": "サーバーの土台を作る",
+      "steps": [
+        {
+          "title": "ODBC を包む database.js を作る",
+          "aim": "名前付きパラメーター・型ヒント・NULL・BIT・名前付きインスタンスなど、ODBC の扱いにくさを 1 か所で吸収する。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md（3.1 データベースへの接続）" },
+          "ops": [
+            { "text": "ドライバーの事情と対処を表にする", "columns": ["事情", "対処"], "rows": [["? の位置指定しか使えない", "@Name を ? に置き換える"], ["型が曖昧だと落ちる", "CAST(? AS INT) を付ける"], ["NULL の型が決まらない", "NULL は SQL に直接書く"], ["BIT が \"1\"/\"0\" で返る", "values.js の bool()"], ["名前付きインスタンスへ届かない", "レジストリから TcpPort"]] },
+            { "text": "すべての SQL の先頭に NOCOUNT を付ける", "screen": { "type": "editor", "title": "server\\src\\db\\database.js" }, "lines": ["const NOCOUNT = 'SET NOCOUNT ON;\\n';", "// INSERT …; SELECT SCOPE_IDENTITY() の ID を", "// 最初の結果として受け取るため"], "mark": "ID が 0 になるのを防ぐ" },
+            { "text": "名前付きインスタンスのポートを引く", "screen": { "type": "editor", "title": "server\\src\\db\\server-address.js" }, "lines": ["const fixed = value(out, 'TcpPort');", "export function toOdbcServer(server) …"], "stamp": "接続" }
+          ],
+          "ok": ["登録すると採番された ID が 0 でなく返る"],
+          "pit": ["NOCOUNT を立てると影響行数が取れない。更新系の末尾に SELECT @@ROWCOUNT を足す"],
+          "ref": ["housing-kikan-web\\server\\src\\db\\database.js", "housing-kikan-web\\server\\src\\db\\server-address.js", "housing-kikan-web\\server\\src\\db\\values.js"]
+        },
+        {
+          "title": "トランザクションと共通ライブラリを作る",
+          "aim": "金額が動く操作を 1 つのトランザクションにまとめ、税計算・パスワード・日付・コード表を Windows 版と同じ判定で書く。",
+          "screen": { "type": "editor", "title": "server\\src\\db\\database.js" },
+          "ops": [
+            { "text": "請求と売上仕訳を同じ接続でまとめて書く", "lines": ["await db.transaction(async (tx) => {", "  const invoiceId = await tx.scalar(", "    'INSERT …; SELECT SCOPE_IDENTITY() AS Id;', params);", "  await journals.create(tx, journal);", "  return invoiceId;", "});"], "mark": "片方だけ残らない" },
+            { "text": "消費税は税率ごとに 1 回だけ切り捨てる", "screen": { "type": "editor", "title": "server\\src\\lib\\tax.js" }, "lines": ["export function calculate(lines, roundDown = true)", "export function taxOf(amount, taxRate)", "export function reverse(grossAmount, taxRate)", "// 丸めた税額を明細へ按分し、合計を一致させる"] },
+            { "text": "共通ライブラリをそろえる", "screen": { "type": "explorer", "title": "server\\src\\lib" }, "files": ["codes.js", "dates.js", "errors.js", "http.js", "password.js", "sessions.js", "tax.js"], "stamp": "土台" }
+          ],
+          "ok": ["BusinessError を投げると書きかけのものが残らない"],
+          "pit": ["明細ごとに丸めて積み上げると、税額が数円ずれる"],
+          "ref": ["housing-kikan-web\\server\\src\\lib\\tax.js", "housing-kikan-web\\server\\src\\lib\\password.js", "housing-kikan-web\\server\\src\\lib\\codes.js"]
+        },
+        {
+          "title": "ログイン状態と権限を作る",
+          "aim": "推測できない ID だけを Cookie で渡し、権限はサーバーのメモリーに置いて API ごとに毎回判定する。",
+          "screen": { "type": "editor", "title": "server\\src\\lib\\sessions.js" },
+          "ops": [
+            { "text": "Cookie には ID だけを入れる", "lines": ["Cookie: housing_sid（httpOnly）", "利用者と権限はサーバーのメモリーに置く"] },
+            { "text": "ロール × 機能で参照・編集を決める", "columns": ["ロール", "例"], "rows": [["ADMIN", "すべて"], ["MANAGER", "決裁限度額 1 億円"], ["STAFF", "決裁限度額 0 円"], ["VIEWER", "参照のみ"]] },
+            { "text": "API ごとに毎回判定する", "screen": { "type": "editor", "title": "server\\src\\routes\\housing.js" }, "lines": ["requireView('LOT')", "requireEdit('LOT')"], "mark": "画面の可否は表示用だけ", "stamp": "権限" }
+          ],
+          "ok": ["VIEWER で保存の API を呼ぶと拒否される"],
+          "pit": ["サーバーを再起動するとログインし直しになる（業務データは SQL Server 側なので無事）"],
+          "ref": ["housing-kikan-web\\server\\src\\lib\\sessions.js", "housing-kikan-web\\server\\src\\services\\auth.js", "housing-kikan-web\\docs\\設計書.md（3.5）"]
+        }
+      ]
+    },
+    {
+      "title": "業務ロジックと API を作る",
+      "steps": [
+        {
+          "title": "services を Windows 版と 1 対 1 で移す",
+          "aim": "Windows 版の Services と同じ SQL・同じ判定で、事業・会計・承認の業務ロジックを JavaScript に移す。",
+          "screen": { "type": "doc", "title": "services の対応表" },
+          "ops": [
+            { "text": "共通と会計の services を対応させる", "columns": ["ファイル", "Windows 版"], "rows": [["approval.js", "ApprovalService.cs"], ["journals.js", "JournalService.cs"], ["invoices.js", "InvoiceService.cs"], ["receipts.js", "ReceiptService.cs"], ["payables.js", "PayableService.cs"]] },
+            { "text": "事業ごとの services を対応させる", "rows": [["housing.js 他", "① 戸建"], ["development.js", "② DevelopmentService.cs"], ["rental.js", "③ RentalService.cs"], ["care.js", "④ CareFacilityService.cs"], ["after.js", "⑤ AfterService.cs"]] },
+            { "text": "採番は重複しないようにロックする", "screen": { "type": "editor", "title": "server\\src\\services\\numbering.js" }, "lines": ["SELECT LastNumber", "  FROM dbo.t_number_sequence", "  WITH (UPDLOCK, HOLDLOCK)"], "style": "code", "stamp": "services" }
+          ],
+          "ok": ["請求を作ると売上仕訳も立ち、借方と貸方が一致する"],
+          "pit": ["監査ログの記録に失敗しても業務は止めない"],
+          "ref": ["housing-kikan-web\\server\\src\\services\\invoices.js", "housing-kikan-web\\server\\src\\services\\journals.js", "housing-kikan-web\\server\\src\\services\\numbering.js"]
+        },
+        {
+          "title": "事業ごとの決めごとを書く",
+          "aim": "税区分・自己負担・保証・承認ルートなど、事業ごとの業務の決めごとをサービスに書き込む。",
+          "screen": { "type": "doc", "title": "README.md（4. 業務上の決めごと）" },
+          "ops": [
+            { "text": "事業ごとの税区分を決める", "columns": ["事業", "非課税", "課税"], "rows": [["① 売買契約", "土地", "建物・オプション 10%"], ["③ 賃料", "家賃・共益費", "駐車場 10%"], ["④ 施設請求", "家賃", "管理費 10%・食費 8%"]] },
+            { "text": "介護の自己負担を計算する", "lines": ["介護保険: 単位数 × 10 円 × 負担割合", "自費サービス: 単価そのまま"] },
+            { "text": "不具合の対応期限を緊急度で決める", "columns": ["緊急度", "期限"], "rows": [["高", "!3 日"], ["中", "14 日"], ["低", "30 日"]] },
+            { "text": "承認は種類 × 事業 × 金額帯でルートを決める", "lines": ["段ごとにタスクを立てる", "決裁限度額を超える申請は承認できない"], "stamp": "決めごと" }
+          ],
+          "ok": ["④ の 1 枚の請求に 4 つの税区分が並ぶ"],
+          "pit": ["構造・雨水の 10 年保証は法定保証。保証が生きていれば不具合は無償対応になる"],
+          "ref": ["housing-kikan-web\\server\\src\\services\\care.js", "housing-kikan-web\\server\\src\\services\\after.js", "housing-kikan-web\\server\\src\\services\\approval.js"]
+        },
+        {
+          "title": "API をまとめて入口を作る",
+          "aim": "/api/<領域>/<資源> の形で API を並べ、例外は入口でまとめて返し、画面と同じポートで配る。",
+          "screen": { "type": "editor", "title": "server\\src\\routes\\index.js" },
+          "ops": [
+            { "text": "領域ごとに API を分ける", "files": ["auth", "master", "dashboard", "approval", "housing", "development", "rental", "care", "after", "accounting"] },
+            { "text": "一覧は GET、登録・更新・操作は POST にする", "lines": ["新規か更新かは本体に ID があるかで決める", "/api 以下の未知のパスは JSON で 404"] },
+            { "text": "例外を入口でまとめる", "screen": { "type": "editor", "title": "server\\src\\index.js" }, "boxes": [ { "title": "BusinessError", "text": "文言をそのまま返す", "tone": "orange" }, { "title": "それ以外", "text": "「想定外のエラー」＋ログ", "tone": "red" } ], "stamp": "API 完成" }
+          ],
+          "ok": ["画面の HTML を /api のパスで返さない"],
+          "pit": ["想定外のエラーの詳細を画面に返さない（サーバーのログにだけ出す）"],
+          "ref": ["housing-kikan-web\\server\\src\\routes\\index.js", "housing-kikan-web\\server\\src\\index.js", "housing-kikan-web\\server\\src\\lib\\errors.js"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る",
+      "steps": [
+        {
+          "title": "43 画面を登録して左メニューを組む",
+          "aim": "機能コード ↔ URL ↔ 画面を 1 つの表に並べ、ログインした人が参照できるものだけでメニューとルートを組む。",
+          "screen": { "type": "editor", "title": "web\\src\\features.js" },
+          "ops": [
+            { "text": "機能コードは Windows 版の m_feature と同じにする", "lines": ["{ code: 'DASHBOARD', path: '/', … },", "{ code: 'APPROVAL', path: '/approval', … },", "{ code: 'LAND', path: '/housing/lands', … },", "{ code: 'LOT', path: '/housing/lots', … },", "{ code: 'SALES_CONTRACT', path: '/housing/contracts' },"] },
+            { "text": "メニューは Windows 版の左ツリーと同じ区分にする", "screen": { "type": "viewer", "title": "基幹システム（ブラウザ版）" }, "menu": { "items": ["共通", "① 戸建", "② モール", "③ 賃貸", "④ 高齢者施設", "⑤ アフター", "会計", "マスタ・管理"], "selected": 1 } },
+            { "text": "参照できない画面は URL を打っても開かない", "screen": { "type": "editor", "title": "web\\src\\App.jsx" }, "lines": ["const visible = FEATURES.filter((f) =>", "  session.canView(f.code));"], "stamp": "43 画面" }
+          ],
+          "ok": ["STAFF でログインすると、参照できる画面だけがメニューに出る"],
+          "pit": ["メニューから隠すだけでは足りない。サーバー側でも必ず弾く"],
+          "ref": ["housing-kikan-web\\web\\src\\features.js", "housing-kikan-web\\web\\src\\App.jsx"]
+        },
+        {
+          "title": "一覧と入力の共通部品を作る",
+          "aim": "Windows 版の ListFormBase と EditDialog にあたる部品を作り、どの一覧画面も同じ形にそろえる。",
+          "screen": { "type": "editor", "title": "web\\src\\components\\ui.jsx" },
+          "ops": [
+            { "text": "一覧画面の形を 5 段に決める", "boxes": [ { "title": "PageHead", "text": "何をする画面か", "tone": "gray" }, { "title": "Filters", "tone": "blue" }, { "title": "Toolbar", "text": "新規・編集・CSV", "tone": "green" }, { "title": "DataGrid", "tone": "blue" }, { "title": "Summary", "text": "件数・金額計", "tone": "gray" } ], "flow": true },
+            { "text": "EditDialog が二重送信と失敗の文言を引き受ける", "lines": ["<EditDialog title=\"区画\" onSave={async () => {", "  await api.post('/api/housing/lots', f);", "  onSaved();", "}}>"] },
+            { "text": "色は状態が分かるところだけに使う", "columns": ["色", "意味"], "rows": [["!赤", "期限超過・予算超過・赤字"], ["?橙", "未入金・空室"], ["+緑", "入金済・保証が有効"]] },
+            { "text": "CSV は画面の列のまま BOM 付きで出す", "screen": { "type": "editor", "title": "web\\src\\lib\\csv.js" }, "lines": ["export function downloadCsv(", "    fileName, columns, rows) {", "  // 先頭に BOM を付けて \\r\\n でつなぐ", "  const blob = new Blob([csv],", "    { type: 'text/csv;charset=utf-8;' });"], "style": "code", "stamp": "共通部品" }
+          ],
+          "ok": ["行をダブルクリックすると編集ダイアログが開く"],
+          "pit": ["BOM が無いと Excel で開いたときに日本語が化ける"],
+          "ref": ["housing-kikan-web\\web\\src\\components\\ui.jsx", "housing-kikan-web\\web\\src\\lib\\csv.js", "housing-kikan-web\\docs\\設計書.md（4.2〜4.6）"]
+        },
+        {
+          "title": "事業の画面とダッシュボードを作る",
+          "aim": "5 事業・会計・マスタの画面を作り、入力中の金額はその場で計算して見せ、ダッシュボードに「今日やること」を並べる。",
+          "screen": { "type": "explorer", "title": "web\\src\\views" },
+          "ops": [
+            { "text": "事業ごとに画面のファイルを分ける", "files": ["HousingViews.jsx", "DevelopmentViews.jsx", "RentalViews.jsx", "CareViews.jsx", "AfterViews.jsx", "AccountingViews.jsx", "MasterViews.jsx", "Dashboard.jsx", "Approval.jsx"] },
+            { "text": "入力中にその場で計算して見せる", "screen": { "type": "viewer", "title": "基幹システム - 入居申込" }, "columns": ["画面", "その場で出す値"], "rows": [["売買契約", "消費税・契約金額・自己資金"], ["資金調達", "元利均等の月次返済額"], ["入居申込", "家賃負担率（33% 超で赤）"], ["介護サービス利用", "自己負担額"]], "mark": "保存はサーバーの再計算値" },
+            { "text": "ダッシュボードに 3 段を置く", "screen": { "type": "viewer", "title": "基幹システム - ダッシュボード" }, "boxes": [ { "title": "上段", "text": "事業ごとの KPI", "tone": "blue" }, { "title": "中段", "text": "事業別損益・月別請求", "tone": "green" }, { "title": "下段", "text": "今日やること（期限超過が先）", "tone": "red" } ] },
+            { "text": "行のダブルクリックかボタンで担当の画面へ移る", "button": "選択した行を開く", "stamp": "画面完成" }
+          ],
+          "ok": ["「今日やること」から承認・点検・滞納の画面へ移れる"],
+          "pit": ["Windows 版では行のダブルクリックが効かない不具合があった。ボタンからも開けるようにする"],
+          "ref": ["housing-kikan-web\\web\\src\\views\\HousingViews.jsx", "housing-kikan-web\\web\\src\\views\\Dashboard.jsx", "housing-kikan-web\\docs\\設計書.md（5. ダッシュボード）"]
+        }
+      ]
+    },
+    {
+      "title": "テストして起動する",
+      "steps": [
+        {
+          "title": "テスト 69 件を流して不具合を直す",
+          "aim": "税計算から請求→入金→取り消しの流れまでを、本物の HousingErpDb に書いて戻す形で確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - housing-kikan-web" },
+          "ops": [
+            { "text": "5 つのファイルに分けて流す", "lines": ["> npm test"], "columns": ["ファイル", "件数"], "rows": [["01-tax.test.mjs", "7"], ["02-lib.test.mjs", "13"], ["03-business.test.mjs", "20"], ["04-api.test.mjs", "24"], ["05-flow.test.mjs", "5"], ["合計", "+69"]] },
+            { "text": "何度流しても結果が変わらないようにする", "lines": ["書いた請求・入金は finally で必ず取り消す", "取引先は決まった 1 件を使い回す", "件数は「実行前との差」で確かめる"] },
+            { "text": "テストで見つけた不具合を直す", "screen": { "type": "doc", "title": "docs\\設計書.md（7.2）" }, "columns": ["見つかったこと", "直し方"], "rows": [["1,100 円の割り戻しが 999 円", "整数の近くは先に寄せる"], ["登録できたのに ID が 0", "SET NOCOUNT ON を付ける"], ["入金を取り消しても入金済のまま", "返す値を ID に直す"]], "stamp": "テスト合格" }
+          ],
+          "ok": ["69 件が通る（SQL Server が無い環境では DB を使うものが skip）"],
+          "pit": ["1100 / 1.1 は二進小数で 999.999… になる。そのまま切り捨てると 1 円減る"],
+          "ref": ["housing-kikan-web\\tests\\01-tax.test.mjs", "housing-kikan-web\\tests\\05-flow.test.mjs", "housing-kikan-web\\tests\\helpers.mjs"]
+        },
+        {
+          "title": "start.cmd で起動して確かめる",
+          "aim": "ビルド済みの画面があるかを確かめてから起動し、ブラウザーでログインと保存を確かめる。",
+          "screen": { "type": "terminal", "title": "コマンド プロンプト - housing-kikan-web" },
+          "ops": [
+            { "text": "start.cmd で起動する", "lines": ["> start.cmd", "  start \"\" http://localhost:7111/", "  node server\\src\\index.js"] },
+            { "text": "ブラウザーでログインする", "screen": { "type": "browser", "title": "http://localhost:7111/" }, "fields": [ { "label": "ログインID", "value": "buchou" } ], "button": "ログイン" },
+            { "text": "接続先は環境変数で変えられるようにする", "screen": { "type": "doc", "title": "README.md（2. 接続先を変える）" }, "columns": ["環境変数", "既定値"], "rows": [["HOUSING_SQL_SERVER", ".\\SQLEXPRESS"], ["HOUSING_DATABASE", "HousingErpDb"], ["PORT", "7111"], ["HOUSING_SESSION_HOURS", "12"]], "stamp": "起動確認" }
+          ],
+          "ok": ["Windows 版で入れた契約がブラウザ版の承認一覧に出る"],
+          "pit": ["web\\dist が無いと「画面がまだビルドされていません」で止まる。先に install.cmd"],
+          "ref": ["housing-kikan-web\\start.cmd", "housing-kikan-web\\server\\src\\config.js"]
+        }
+      ]
+    },
+    {
+      "title": "文書にまとめる",
+      "steps": [
+        {
+          "title": "README と設計書を書いて取り込む",
+          "aim": "動かすまでの手順・作りの概要・業務の決めごと・テスト・困ったときを README に、設計の理由を設計書に残す。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md" },
+          "ops": [
+            { "text": "設計書の章立てを作る", "lines": ["1. この版の位置づけ / 2. 全体構成", "3. サーバー側の設計 / 4. 画面側の設計", "5. ダッシュボード / 6. 非機能", "7. テスト / 8. 運用の前提と、実装していないこと"] },
+            { "text": "README に困ったときの表を書く", "screen": { "type": "doc", "title": "README.md（7. うまく動かないとき）" }, "columns": ["症状", "見るところ"], "rows": [["DB に接続できません", "SQLEXPRESS のサービス"], ["画面がまだビルドされていません", "install.cmd を実行したか"], ["ポート 7111 が使われている", "set PORT=7120"], ["保存できない", "その機能の編集権限"]] },
+            { "text": "git に取り込む", "screen": { "type": "terminal", "title": "ターミナル - housing-kikan-web" }, "lines": ["> git add .", "> git commit -m \"初期取り込み\""], "stamp": "完成" }
+          ],
+          "ok": ["実装していないこと（PDF 帳票・添付・国保連伝送など）が書いてある"],
+          "pit": ["社外に出すなら HTTPS 終端（HOUSING_TRUST_PROXY=1）と接続元の制限が要る"],
+          "ref": ["housing-kikan-web\\docs\\設計書.md", "housing-kikan-web\\README.md"]
+        }
+      ]
+    }
+  ]
+}

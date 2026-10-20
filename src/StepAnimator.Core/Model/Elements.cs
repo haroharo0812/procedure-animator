@@ -70,6 +70,64 @@ public enum FileKind
     Png,
     Bak,
     Ico,
+    Js,
+    Ts,
+    Py,
+    Java,
+    C,
+    Sh,
+    Xml,
+    Txt,
+    Pptx,
+    Pdf,
+    Zip,
+    Vue,
+    Other,
+}
+
+/// <summary>ファイル名から種類を推し量る。</summary>
+public static class FileKinds
+{
+    /// <summary>名前の拡張子から種類を返す。知らない拡張子は null。末尾が「/」ならフォルダー。</summary>
+    public static FileKind? Of(string name)
+    {
+        if (name.EndsWith('/')) return FileKind.Folder;
+        var ext = Path.GetExtension(name.Split(' ', '　', '（', '(')[0]).ToLowerInvariant();
+        return ext switch
+        {
+            ".cs" => FileKind.Cs,
+            ".csproj" => FileKind.Proj,
+            ".slnx" or ".sln" => FileKind.Sln,
+            ".sql" => FileKind.Sql,
+            ".json" => FileKind.Json,
+            ".html" or ".htm" or ".cshtml" => FileKind.Html,
+            ".css" => FileKind.Css,
+            ".md" => FileKind.Md,
+            ".ps1" or ".psm1" => FileKind.Ps1,
+            ".cmd" or ".bat" => FileKind.Cmd,
+            ".dll" => FileKind.Dll,
+            ".exe" => FileKind.Exe,
+            ".csv" => FileKind.Csv,
+            ".xlsx" or ".xlsm" => FileKind.Xlsx,
+            ".docx" => FileKind.Docx,
+            ".png" or ".jpg" or ".jpeg" or ".svg" or ".gif" => FileKind.Png,
+            ".bak" => FileKind.Bak,
+            ".ico" => FileKind.Ico,
+            ".js" or ".mjs" or ".jsx" or ".cjs" => FileKind.Js,
+            ".ts" or ".tsx" => FileKind.Ts,
+            ".py" => FileKind.Py,
+            ".java" or ".jar" or ".class" => FileKind.Java,
+            ".c" or ".h" => FileKind.C,
+            ".sh" => FileKind.Sh,
+            ".xml" or ".yaml" or ".yml" or ".gradle" or ".cfg" or ".conf" => FileKind.Xml,
+            ".txt" or ".log" => FileKind.Txt,
+            ".pptx" => FileKind.Pptx,
+            ".pdf" => FileKind.Pdf,
+            ".zip" => FileKind.Zip,
+            ".vue" => FileKind.Vue,
+            _ => null,
+        };
+    }
 }
 
 /// <summary>
@@ -183,8 +241,12 @@ public sealed class TableEl(RectangleF r, string[] header, string[][] rows, floa
     public float[] Weights { get; } = weights;
     public float Size { get; } = size;
     public float RowHeight => Size * 1.9f;
+
+    /// <summary>見出し行を描くか (前の表の続きの行を足すときは描かない)。</summary>
+    public bool ShowHeader { get; init; } = true;
+
     public override double BaseDuration => 0.3 + 0.28 * Rows.Length;
-    public override RectangleF Bounds => new(R.X, R.Y, R.Width, RowHeight * (Rows.Length + 1));
+    public override RectangleF Bounds => new(R.X, R.Y, R.Width, RowHeight * (Rows.Length + (ShowHeader ? 1 : 0)));
 }
 
 /// <summary>マウスの操作。直前の位置からポインターが動いてきて押す。</summary>

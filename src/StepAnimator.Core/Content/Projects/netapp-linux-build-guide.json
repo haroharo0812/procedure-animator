@@ -1,0 +1,252 @@
+{
+  "id": "netapp-linux-build-guide",
+  "title": "Linux サーバー／NetApp ONTAP 構築・運用ドキュメント一式",
+  "category": "構築手順書（サーバー・基盤・自動化）",
+  "kind": "mixed",
+  "summary": "本番向け手順書（全4部35章）と WSL 学習ガイド（全16章）の 2 つの Word を Python で生成し、この端末の WSL 実測と NetAppLab での演習検証、リセット用スクリプトまで用意した流れ",
+  "tech": ["Python", "python-docx", "Word", "WSL2", "PowerShell", "ONTAP"],
+  "chapters": [
+    {
+      "title": "目的と範囲を決める",
+      "steps": [
+        {
+          "title": "2 つの文書の役割を決める",
+          "aim": "本番向けの構築・運用手順書と、WSL で学ぶための学習ガイドを分けて作ると決める。",
+          "screen": { "type": "doc", "title": "構成メモ.md - メモ帳" },
+          "ops": [
+            { "text": "納品物を 2 つに分ける", "columns": ["文書番号", "文書", "規模"], "rows": [["NA-LNX-2026-001", "本番手順書", "全4部 35 章"], ["NA-WSL-2026-001", "WSL 学習ガイド", "全16 章"]] },
+            { "text": "本番手順書の対象製品を決める", "heading": "■ 対象", "lines": ["NetApp ONTAP 9.16.1 以降", "Red Hat Enterprise Linux 10 系"] },
+            { "text": "本番手順書を 4 部に割る", "columns": ["部", "章", "内容"], "rows": [["第1部", "1〜9", "Linux サーバー構築"], ["第2部", "10〜19", "ONTAP 構築"], ["第3部", "20〜24", "接続（NFS/iSCSI/NVMe）"], ["第4部", "25〜35", "監視・保護・障害対応"]], "stamp": "構成決定" }
+          ],
+          "ok": ["2 文書の文書番号・対象・章の範囲が決まっている"],
+          "pit": ["本番と学習を 1 冊にすると、実機が要る手順と要らない手順が混ざる"],
+          "ref": ["netapp-linux-build-guide\\README.md", "netapp-linux-build-guide\\build\\build_doc1.py"]
+        },
+        {
+          "title": "一次情報を集める",
+          "aim": "NetApp 公式の AsciiDoc ソースを出典にし、本文の根拠をそろえる。",
+          "screen": { "type": "browser", "title": "https://raw.githubusercontent.com/NetAppDocs/" },
+          "ops": [
+            { "text": "docs.netapp.com は取得が 403 で拒否されることを確かめる", "lines": ["!docs.netapp.com → 403 Forbidden"], "style": "plain" },
+            { "text": "NetAppDocs の GitHub から AsciiDoc を読む", "columns": ["リポジトリ", "使った章"], "rows": [["ontap", "構築・運用全般"], ["ontap-sanhost", "iSCSI・NVMe 接続"], ["ontap-select", "Select の要件"], ["ontap-automation", "REST・Ansible"]] },
+            { "text": "出典は最終章の出典一覧にまとめる", "files": ["part5_ops2.py", "wsl_part2.py"], "mark": "出典一覧の章", "stamp": "出典確保" }
+          ],
+          "ok": ["使ったリポジトリが 4 つとも出典一覧にある"],
+          "pit": ["取得できないサイトを推測で補わない。読めた一次情報だけを根拠にする"],
+          "ref": ["netapp-linux-build-guide\\README.md（調査の一次情報）"]
+        }
+      ]
+    },
+    {
+      "title": "この端末を実測する",
+      "steps": [
+        {
+          "title": "WSL とカーネルの構成を採取する",
+          "aim": "学習ガイドの判断の根拠になる値を、この端末で実際にコマンドを打って集める。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell" },
+          "ops": [
+            { "text": "WSL の版とディストリビューションを確かめる", "lines": ["> wsl --version", "WSL バージョン: 2.4.11.0", "カーネル バージョン: 5.15.167.4-1", "> wsl -l -v", "  OracleLinux_9_1 / AlmaLinux-9 / docker-desktop"] },
+            { "text": "カーネルのストレージ関連の構成を読む", "lines": ["> wsl -d OracleLinux_9_1", "$ zcat /proc/config.gz | grep ISCSI_TCP", "# CONFIG_ISCSI_TCP is not set", "CONFIG_NFS_FS=y / CONFIG_NFSD=y"] },
+            { "text": "ハードウェアの値を表にする", "columns": ["項目", "実測値"], "rows": [["CPU", "Intel N95 4 コア"], ["メモリ", "15.8 GB"], ["C の空き", "約 111 GB"], ["/dev/kvm", "+あり"]], "stamp": "1 回目の実測" }
+          ],
+          "ok": ["5.15 系では NFS/SMB は可、iSCSI・NVMe-oF は不可と分かる"],
+          "pit": ["モジュールが 14 個しかなく modprobe も無い。結論を早まらず版を控える"],
+          "ref": ["netapp-linux-build-guide\\build\\content\\wsl_part1.py（第3章）"]
+        },
+        {
+          "title": "WSL 更新後に実測を取り直す",
+          "aim": "同じ日に WSL が 2.7.14.0 に上がったので全項目を測り直し、可否の反転を記録する。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell" },
+          "ops": [
+            { "text": "版が上がったことを確かめる", "lines": ["> wsl --version", "WSL バージョン: 2.7.14.0", "カーネル バージョン: 6.18.33.2-1"] },
+            { "text": "5.15 系と 6.18 系の違いを表にする", "columns": ["項目", "5.15 系", "6.18 系"], "rows": [["モジュール数", "14", "+961"], ["ISCSI_TCP", "!not set", "+=m"], ["NVME_TCP", "!not set", "+=m"], ["DM_MULTIPATH", "!not set", "+=m"], ["NFS_V4_2", "!not set", "+=y"]] },
+            { "text": "学習ガイドを v1.1 として改訂する章を決める", "lines": ["第1・3・8・9 章を改訂", "第12章を iSCSI／NVMe-oF 実習へ全面改稿", "第14章に SAN の週を追加（8 週→9 週）"], "style": "bullets", "stamp": "v1.1 へ" }
+          ],
+          "ok": ["表3-4 の差分がすべて 2 回目の値で書かれている"],
+          "pit": ["v1.0 の docx は残し、改訂履歴に反転した理由を書く"],
+          "ref": ["netapp-linux-build-guide\\build\\build_doc2.py（改訂履歴）", "netapp-linux-build-guide\\WSL学習環境_NetApp学習ガイド_v1.1.docx"]
+        }
+      ]
+    },
+    {
+      "title": "生成の仕組みを作る",
+      "steps": [
+        {
+          "title": "SIer 体裁の docx ビルダーを作る",
+          "aim": "表紙・改訂履歴・目次・見出し・表・コード・注記枠を同じ見た目で出す共通部品を作る。",
+          "screen": { "type": "editor", "title": "build\\docxbuild.py" },
+          "ops": [
+            { "text": "文書の基本情報を受け取るクラスを作る", "lines": ["class DocBuilder:", "    def __init__(self, title, subtitle,", "                 doc_no, version, date,", "                 author, classification='社外秘'):"] },
+            { "text": "部品ごとのメソッドを用意する", "boxes": [{ "title": "cover", "text": "表紙", "tone": "blue" }, { "title": "revision_table", "text": "改訂履歴", "tone": "blue" }, { "title": "toc", "text": "目次フィールド", "tone": "green" }, { "title": "h1/h2/h3", "text": "第n章 の自動採番", "tone": "green" }, { "title": "table / code", "text": "表・リスト", "tone": "orange" }, { "title": "note", "text": "注記・注意の枠", "tone": "orange" }] },
+            { "text": "XML の要素は決まった順で差し込む", "lines": ["# 順序を破ると PDF 出力で異常終了する", "insert_ordered(pPr, el('pageBreakBefore',", "                       val='1'))"], "mark": "insert_ordered" },
+            { "text": "目次は開いたときに更新を促す", "lines": ["it.text = ' TOC \\\\o \"1-3\" \\\\h \\\\z \\\\u '", "self._enable_update_fields()"], "stamp": "ビルダー完成" }
+          ],
+          "ok": ["h1 で「第n章」と改ページが自動で付く"],
+          "pit": ["pPr・tcPr などの子要素の順は厳格。append で足すと Word が壊れる"],
+          "ref": ["netapp-linux-build-guide\\build\\docxbuild.py"]
+        },
+        {
+          "title": "本番手順書の章を書く",
+          "aim": "部ごとにファイルを分け、ONTAP と RHEL のコマンド・表を章ごとに組み立てる。",
+          "screen": { "type": "explorer", "title": "netapp-linux-build-guide\\build\\content" },
+          "ops": [
+            { "text": "部ごとのファイルを作る", "files": ["part1_linux.py", "part2_ontap_build.py", "part3_connect.py", "part4_ops.py", "part5_ops2.py"] },
+            { "text": "章は b.h1 で始め、表とリストを並べる", "screen": { "type": "editor", "title": "build\\content\\part3_connect.py" }, "lines": ["b.h1('NFS 接続')", "b.h2('接続前の確認')", "b.table(['No','確認項目','ONTAP 側',", "         'Linux 側'], [...],", "  caption='表20-1　NFS 接続前チェック')"] },
+            { "text": "コマンドは実行順にリストにする", "lines": ["b.code('''dnf -y install nfs-utils", "systemctl enable --now rpcbind", "showmount -e 192.168.20.28''',", "  caption='リスト20-1 …')"] },
+            { "text": "最後にパラメータシートと出典一覧を置く", "columns": ["区分", "項目", "確認コマンド"], "rows": [["クラスタ", "クラスタ名", "cluster show"], ["SVM", "有効プロトコル", "vserver show"], ["SAN", "igroup", "lun igroup show"]], "stamp": "35 章" }
+          ],
+          "ok": ["5 つのファイルで第1章〜第35章がそろう"],
+          "pit": ["表の幅の合計が本文幅（9639 DXA）を超えないようにする"],
+          "ref": ["netapp-linux-build-guide\\build\\content\\part3_connect.py", "netapp-linux-build-guide\\build\\content\\part5_ops2.py"]
+        },
+        {
+          "title": "学習ガイドの章を書く",
+          "aim": "WSL の基礎と実測、演習 A〜E の可否と手順を 16 章にまとめる。",
+          "screen": { "type": "editor", "title": "build\\build_doc2.py" },
+          "ops": [
+            { "text": "章ごとに ONTAP 実機の要否を示す", "columns": ["章", "内容", "実機"], "rows": [["第8章", "可否判定", "不要"], ["第9章", "演習A NFS クライアント", "!必要"], ["第10章", "演習B NFS サーバー", "+不要"], ["第11章", "演習C 管理・自動化", "!必要"], ["第12章", "演習D iSCSI/NVMe", "+不要"], ["第13章", "演習E Simulator", "―"]] },
+            { "text": "前半と後半でファイルを分ける", "files": ["wsl_part1.py", "wsl_part2.py"] },
+            { "text": "第3章の実測を読む前提を注記に書く", "note": { "title": "注記", "text": "第3章と第8章は以降の判断の根拠。飛ばさないこと", "tone": "orange" }, "stamp": "16 章" }
+          ],
+          "ok": ["第1章〜第16章が wsl_part1.py と wsl_part2.py でそろう"],
+          "pit": ["WSL の版で結論が変わる。演習前に自分の環境を確かめる手順を入れる"],
+          "ref": ["netapp-linux-build-guide\\build\\build_doc2.py", "netapp-linux-build-guide\\build\\content\\wsl_part1.py"]
+        },
+        {
+          "title": "2 つの docx を生成する",
+          "aim": "表紙情報と章のファイルを束ねるスクリプトを走らせ、Word ファイルを書き出す。",
+          "screen": { "type": "terminal", "title": "ターミナル - build" },
+          "ops": [
+            { "text": "本番手順書を生成する", "lines": ["> python build_doc1.py", "saved: ..\\Linuxサーバー_NetApp構築設定運用手順書_v1.0.docx", "headings: {1: 35, ...}"] },
+            { "text": "学習ガイドを生成する", "lines": ["> python build_doc2.py", "saved: ..\\WSL学習環境_NetApp学習ガイド_v1.1.docx"] },
+            { "text": "できたファイルを確かめる", "screen": { "type": "explorer", "title": "Desktop\\Calude\\netapp-linux-build-guide" }, "files": ["build/", "tools/", "Linuxサーバー_NetApp構築設定運用手順書_v1.0.docx", "WSL学習環境_NetApp学習ガイド_v1.1.docx", "README.md"], "stamp": "生成完了" }
+          ],
+          "ok": ["headings の第1階層が 35 と 16 になる"],
+          "pit": ["build フォルダーで実行する（content を import するため）"],
+          "ref": ["netapp-linux-build-guide\\build\\build_doc1.py", "netapp-linux-build-guide\\build\\build_doc2.py"]
+        }
+      ]
+    },
+    {
+      "title": "演習を実機で確かめる",
+      "steps": [
+        {
+          "title": "学習専用環境 NetAppLab を作る",
+          "aim": "普段の環境を壊さないよう、ゴールデンイメージから使い捨てのディストリビューションを作る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell" },
+          "ops": [
+            { "text": "元の環境を止めて書き出す", "lines": ["> wsl --terminate OracleLinux_9_1", "> wsl --export OracleLinux_9_1 C:\\wsl-backup\\netapplab_base.tar"], "progress": "エクスポート（1.93 GB）" },
+            { "text": "別名で取り込む", "lines": ["> wsl --import NetAppLab C:\\wsl\\NetAppLab C:\\wsl-backup\\netapplab_base.tar --version 2"] },
+            { "text": "systemd と既定ユーザーを wsl.conf に書く", "lines": ["[boot]", "systemd=true", "[user]", "default=admin"], "style": "code", "mark": "/etc/wsl.conf" },
+            { "text": "一覧で確かめる", "lines": ["> wsl -l -v", "  NetAppLab    Stopped   2"], "stamp": "NetAppLab" }
+          ],
+          "ok": ["NetAppLab が WSL2 で登録され、admin で入れる"],
+          "pit": ["--import した直後の既定ユーザーは root。wsl.conf の [user] で直す"],
+          "ref": ["netapp-linux-build-guide\\build\\content\\wsl_part1.py（リスト6-3）", "netapp-linux-build-guide\\README.md"]
+        },
+        {
+          "title": "演習D の iSCSI を実機で通す",
+          "aim": "LIO で iSCSI ターゲットを立て、iscsiadm でログインして XFS をマウントするまで実際に行う。",
+          "screen": { "type": "terminal", "title": "NetAppLab - admin@NetAppLab" },
+          "ops": [
+            { "text": "ターゲットとバックストアを作る", "lines": ["$ sudo systemctl start target", "$ sudo targetcli /backstores/fileio create \\", "    disk1 /var/lib/target/disk1.img 1G", "$ sudo targetcli /iscsi create \\", "    iqn.2026-09.local.lab:target1"] },
+            { "text": "イニシエータ名を自分で作る", "lines": ["$ echo \"InitiatorName=$(sudo /sbin/iscsi-iname)\"", "$ sudo targetcli .../tpg1/acls create \"$INIT\""], "mark": "WSL には同梱されない" },
+            { "text": "2 つのポータルで検出してログインする", "lines": ["$ sudo iscsiadm -m discovery -t sendtargets -p 127.0.0.1", "$ sudo iscsiadm -m discovery -t sendtargets -p 127.0.0.2", "$ sudo iscsiadm -m node -T iqn.2026-09.local.lab:target1 -l"] },
+            { "text": "識別子を読み、XFS を作ってマウントする", "lines": ["$ sudo sg_inq -p 0x83 /dev/sdg", "$ sudo mkfs.xfs /dev/sdg", "$ sudo mount /dev/sdg /mnt/lun0"], "stamp": "iSCSI 成功" }
+          ],
+          "ok": ["同じ LUN が sdg / sdh の 2 デバイスで見える"],
+          "pit": ["/etc/iscsi/initiatorname.iscsi が無い。iscsi-iname で生成する"],
+          "ref": ["netapp-linux-build-guide\\build\\content\\wsl_part2.py（第12章）"]
+        },
+        {
+          "title": "成り立たないことも理由ごと記録する",
+          "aim": "dm-multipath の集約が WSL で成立しない理由を確かめ、ガイドと README に残す。",
+          "screen": { "type": "doc", "title": "README.md - メモ帳" },
+          "ops": [
+            { "text": "multipathd が起動しない理由を書く", "lines": ["ConditionVirtualization=!container で", "起動がスキップされる（detect-virt=wsl）"], "style": "bullets" },
+            { "text": "パスが集約されない理由を書く", "lines": ["udev（udevadm / scsi_id）が無く", "ID_SERIAL が付かない → no paths"], "style": "bullets" },
+            { "text": "できる・できないを並べる", "columns": ["検証", "結果"], "rows": [["LIO ターゲット＋ログイン", "+できる"], ["2 ポータル 2 セッション", "+できる"], ["dm-multipath 集約", "!できない"]], "stamp": "記録" }
+          ],
+          "ok": ["できない項目に理由が 2 つ書かれている"],
+          "pit": ["systemd-udev は単体導入でファイル競合する。未検証の回避策は未検証と書く"],
+          "ref": ["netapp-linux-build-guide\\README.md（カーネル 6.18 への更新で変わったこと）"]
+        }
+      ]
+    },
+    {
+      "title": "検査して仕上げる",
+      "steps": [
+        {
+          "title": "docx を機械的に検査する",
+          "aim": "XML の整形式・見出し数・表の幅・目次フィールドを verify.py で一度に確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - netapp-linux-build-guide" },
+          "ops": [
+            { "text": "本番手順書を検査する", "lines": ["> python build/verify.py \"Linuxサーバー_NetApp構築設定運用手順書_v1.0.docx\"", "XML well-formed: OK", "Headings H1/H2/H3 = 35 ..."] },
+            { "text": "目次と表幅の結果を見る", "lines": ["TOC field: True", "updateFields: True", "+Tables exceeding content width: 0"], "mark": "幅超過 0" },
+            { "text": "学習ガイドも同じく検査する", "lines": ["> python build/verify.py \"WSL学習環境_NetApp学習ガイド_v1.1.docx\""], "stamp": "検査合格" }
+          ],
+          "ok": ["表幅の超過が 0 件で、TOC と updateFields が True"],
+          "pit": ["XML が壊れていても Word は開けることがある。必ず検査を通す"],
+          "ref": ["netapp-linux-build-guide\\build\\verify.py"]
+        },
+        {
+          "title": "先頭ページを画像で目視する",
+          "aim": "表紙・改訂履歴・目次の体裁を、Word を開かずに PNG で確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - netapp-linux-build-guide" },
+          "ops": [
+            { "text": "先頭 3 ページを PNG にする", "lines": ["> python build/render.py \"WSL学習環境_NetApp学習ガイド_v1.1.docx\" out 3", "saved out\\page1.png", "saved out\\page2.png", "saved out\\page3.png"] },
+            { "text": "画像を開いて体裁を見る", "screen": { "type": "viewer", "title": "page1.png - フォト" }, "boxes": [{ "title": "表紙", "text": "文書番号・版数・分類", "tone": "blue" }, { "title": "改訂履歴", "text": "1.0 / 1.1", "tone": "green" }, { "title": "目次", "text": "更新を促す文", "tone": "orange" }], "flow": true, "stamp": "目視 OK" }
+          ],
+          "ok": ["表紙に NA-WSL-2026-001・版数 1.1・社内限が出ている"],
+          "pit": ["render.py は spire.doc.free を使う。先頭ページだけの確認にとどめる"],
+          "ref": ["netapp-linux-build-guide\\build\\render.py"]
+        },
+        {
+          "title": "Word で目次を更新する",
+          "aim": "目次フィールドを Word で更新し、章とページ番号を確定させる。",
+          "screen": { "type": "viewer", "title": "Linuxサーバー_NetApp構築設定運用手順書_v1.0.docx - Word" },
+          "ops": [
+            { "text": "開いたときの更新の確認に応じる", "screen": { "type": "dialog", "title": "Microsoft Word" }, "lines": ["この文書には、ほかのファイルを参照する", "フィールドが含まれています。更新しますか?"], "button": "はい" },
+            { "text": "全体を選んでフィールドを更新する", "lines": ["Ctrl+A → F9"], "style": "plain", "mark": "目次の更新" },
+            { "text": "目次に第1章〜第35章が並ぶのを確かめる", "lines": ["第1章　本書の目的・適用範囲・前提", "第2章　Linux ディストリビューションの選定", "…", "第35章　出典一覧"], "style": "plain", "stamp": "目次確定" }
+          ],
+          "ok": ["目次の章番号が本文の見出しと一致する"],
+          "pit": ["更新前は「目次を更新してください」の文だけが出る"],
+          "ref": ["netapp-linux-build-guide\\README.md", "netapp-linux-build-guide\\Linuxサーバー_NetApp構築設定運用手順書_v1.0.docx"]
+        }
+      ]
+    },
+    {
+      "title": "学習環境を使える形にする",
+      "steps": [
+        {
+          "title": "リセット用スクリプトを作る",
+          "aim": "壊した NetAppLab を、ほかのディストリビューションに触れずにゴールデンイメージから作り直す。",
+          "screen": { "type": "editor", "title": "tools\\Reset-NetAppLab.ps1" },
+          "ops": [
+            { "text": "対象とイメージの場所を決める", "lines": ["$DistroName = 'NetAppLab'", "$BaseImage  = 'C:\\wsl-backup\\netapplab_base.tar'", "$InstallDir = 'C:\\wsl\\NetAppLab'"] },
+            { "text": "-Force が無ければ yes の入力を求める", "lines": ["if (-not $Force) {", "  $answer = Read-Host '... (yes と入力)'", "  if ($answer -ne 'yes') { exit 0 }", "}"] },
+            { "text": "登録を外して取り込み直し、wsl.conf を書く", "lines": ["wsl.exe --unregister $DistroName", "wsl.exe --import $DistroName $InstallDir `", "  $BaseImage --version 2"] },
+            { "text": "コマンドラインから実行して確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> pwsh -NoProfile -ExecutionPolicy Bypass -File tools\\Reset-NetAppLab.ps1 -Force", "+完了（… 秒）"], "stamp": "リセット可" }
+          ],
+          "ok": ["実行後に user=admin・init=systemd と表示される"],
+          "pit": ["ゴールデンイメージが無いときは作り方を示して止める"],
+          "ref": ["netapp-linux-build-guide\\tools\\Reset-NetAppLab.ps1"]
+        },
+        {
+          "title": "ショートカットと README を整える",
+          "aim": "文書と学習環境をデスクトップから 1 回で開けるようにし、使い方を README にまとめる。",
+          "screen": { "type": "explorer", "title": "デスクトップ" },
+          "ops": [
+            { "text": "文書と資料フォルダーのショートカットを置く", "files": ["NetApp手順書（本番編）", "NetApp学習ガイド（WSL編）", "NetApp資料フォルダ"] },
+            { "text": "学習環境のショートカットを置く", "files": ["① 起動 NetAppLab", "WSL学習環境 リセット", "WSL演習B（NFSサーバー＋クライアント）"], "mark": "演習B は左右に分割して同時起動" },
+            { "text": "README に成果物・生成方法・実測を書く", "screen": { "type": "doc", "title": "README.md" }, "heading": "■ 章立て", "lines": ["成果物 / 生成方法", "学習環境（WSL）とショートカット", "カーネル 6.18 への更新で変わったこと", "調査の一次情報 / 実測サマリ"], "stamp": "完成" }
+          ],
+          "ok": ["ショートカットからどちらの docx も学習環境も開ける"],
+          "pit": ["Word で開いたら Ctrl+A → F9 で目次を更新する、と README に書いておく"],
+          "ref": ["netapp-linux-build-guide\\README.md"]
+        }
+      ]
+    }
+  ]
+}

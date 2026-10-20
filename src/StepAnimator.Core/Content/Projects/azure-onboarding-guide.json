@@ -1,0 +1,175 @@
+{
+  "id": "azure-onboarding-guide",
+  "title": "Azure 利用開始 調査報告書",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "オンプレミス（ハウジング）完結の企業が Azure を使い始めるときの接続方式・IP 体系・契約経路・MFA 必須化などを、公式情報 88 件と当日の料金 API で整理し、PC 向け本編とチェック付きスマホ版の 2 本の HTML にした流れ",
+  "tech": ["HTML", "CSS", "JavaScript", "Azure", "ExpressRoute", "VPN Gateway"],
+  "chapters": [
+    {
+      "title": "前提と想定パターンを決める",
+      "steps": [
+        {
+          "title": "対象企業と調査基準日を決める",
+          "aim": "誰に向けた報告書か、いつ時点の値かを最初に決めて表紙に書く。",
+          "screen": { "type": "doc", "title": "index.html - 表紙（前提）" },
+          "ops": [
+            { "text": "対象企業の前提を書く", "heading": "■ 対象", "lines": ["Microsoft 365 契約済みの大規模企業", "全システムを DC のハウジングで運用", "規模は未定（パターン別に書く）"] },
+            { "text": "調査基準日と根拠の取り方を決める", "heading": "■ 根拠", "lines": ["調査基準日: 2026年10月1日", "公式ページを当日取得して確認", "料金は Azure Retail Prices API の当日値"] },
+            { "text": "円換算のレートを固定する", "lines": ["1 USD ≒ 157.6 円で換算"], "style": "plain", "mark": "全章で同じレート", "stamp": "前提決定" }
+          ],
+          "ok": ["表紙に基準日・対象・根拠・換算レートがある"],
+          "pit": ["換算レートを章ごとに変えると、金額の比較が崩れる"],
+          "ref": ["azure-onboarding-guide\\index.html（表紙）"]
+        },
+        {
+          "title": "規模未定を 3 パターンで受ける",
+          "aim": "規模が決まっていなくても判断できるよう、接続と契約の組み合わせで 3 パターンを置く。",
+          "screen": { "type": "stage", "title": "2. 想定パターン" },
+          "ops": [
+            { "text": "3 つのパターンを並べる", "boxes": [ { "title": "A 検証から始める", "text": "S2S VPN＋CSP/従量課金", "tone": "green" }, { "title": "B 本番基盤として始める", "text": "ExpressRoute 2 回線", "tone": "blue" }, { "title": "C 段階拡張（A→B）", "text": "VPN で始め後から ER", "tone": "orange" } ] },
+            { "text": "開通までの目安と月額の目安を表にする", "columns": ["", "A", "B"], "rows": [["開通", "数日〜数週間", "数週間〜数か月"], ["接続の月額", "VpnGw1AZ 約2.4万円", "回線×2＋ErGw1AZ"]] },
+            { "text": "C でも B 前提で決めておく 3 点を書く", "lines": ["Azure 側の IP 範囲", "GatewaySubnet のサイズ（/27 以上）", "BGP の AS 番号"], "mark": "後から作り直さない", "stamp": "3 パターン" }
+          ],
+          "ok": ["3 パターンそれぞれに接続・期間・月額・契約・外部依頼がある"],
+          "pit": ["GatewaySubnet が /28 以下だと、共存構成はゲートウェイの作り直しになる"],
+          "ref": ["azure-onboarding-guide\\index.html（2. 想定パターン）"]
+        }
+      ]
+    },
+    {
+      "title": "出典と料金を集める",
+      "steps": [
+        {
+          "title": "公式ページを 3 系統に番号付けして集める",
+          "aim": "ネットワーク・契約・その他の 3 系統に分けて出典番号を振り、本文から番号で引けるようにする。",
+          "screen": { "type": "browser", "title": "https://learn.microsoft.com/en-us/azure/vpn-gateway/about-gateway-skus" },
+          "ops": [
+            { "text": "ネットワーク系の Learn ページを開いて控える", "lines": ["N-1 VPN Gateway SKUs (2026-06-11)", "N-6 ExpressRoute locations (2026-09-16)", "N-12 ExpressRoute gateways (2026-09-05)"] },
+            { "text": "内容の更新日（ms.date）も一緒に控える", "note": { "title": "括弧内の日付", "text": "取得日ではなく Learn の ms.date を書く", "tone": "blue" } },
+            { "text": "3 系統の件数を出典一覧表にまとめる", "columns": ["系統", "番号", "件数"], "rows": [["ネットワーク", "N-1〜N-30", "30"], ["契約", "C-1〜C-28", "28"], ["その他", "O-1〜O-30", "30"]], "stamp": "出典 88 件" }
+          ],
+          "ok": ["N・C・O の番号が抜けなく連番になっている"],
+          "pit": ["日本語版 Learn は更新が遅れることがある。英語版の ms.date も見る"],
+          "ref": ["azure-onboarding-guide\\index.html（9. 出典一覧）"]
+        },
+        {
+          "title": "料金を Retail Prices API の当日値で取る",
+          "aim": "Japan East の時間単価を API から取り、月額（730 時間）と円に直して表に使う。",
+          "screen": { "type": "browser", "title": "https://prices.azure.com/api/retail/prices" },
+          "ops": [
+            { "text": "VPN ゲートウェイの単価を取る", "columns": ["SKU", "総スループット", "月額目安"], "rows": [["VpnGw1AZ", "650 Mbps", "約$153（約24,150円）"], ["VpnGw2AZ", "1.25 Gbps", "約6.2万円"]] },
+            { "text": "ExpressRoute ゲートウェイの単価を取る", "columns": ["SKU", "帯域", "時間単価"], "rows": [["ErGw1Az", "1 Gbps", "$0.361（月 約$264）"], ["ErGw2Az", "2 Gbps", "$0.632"]] },
+            { "text": "回線料金（日本＝ゾーン 2）を帯域別に並べる", "lines": ["50 Mbps Standard 従量 $55 / 無制限 $610", "1 Gbps Standard 従量 約$436 / 転送 $0.05/GB"], "style": "plain", "stamp": "当日値" }
+          ],
+          "ok": ["料金の表すべてが 730 時間・157.6 円で計算されている"],
+          "pit": ["Basic SKU は本番非推奨。新規に作れるのは AZ 付き SKU だけ"],
+          "ref": ["azure-onboarding-guide\\index.html（4.2・4.3）"]
+        }
+      ]
+    },
+    {
+      "title": "2 つの観点で本文を書く",
+      "steps": [
+        {
+          "title": "9 章の骨組みを決める",
+          "aim": "「接続」と「契約」の 2 観点を中心に、手順・外部依頼・未確認までを 9 章で通す。",
+          "screen": { "type": "doc", "title": "index.html - 目次" },
+          "ops": [
+            { "text": "前半の章を並べる", "lines": ["1. 要約", "2. 想定パターン", "3. 開始までの全体手順（ロードマップ）"] },
+            { "text": "中心の 2 観点とその他を並べる", "lines": ["*4. 観点①：Azure と社内 NW の接続", "*5. 観点②：Azure の契約", "6. その他に想定される事項"] },
+            { "text": "判断材料の章を後ろに置く", "lines": ["7. 自社完結／外部依頼と依頼先候補", "8. 未確認事項と確認先", "9. 出典一覧"], "stamp": "9 章" }
+          ],
+          "ok": ["目次から 9 章すべてに飛べる"],
+          "pit": ["未確認事項を本文に混ぜると、断定と推定の区別がつかなくなる"],
+          "ref": ["azure-onboarding-guide\\index.html（目次）"]
+        },
+        {
+          "title": "観点①：接続方式と IP 体系を書く",
+          "aim": "VPN と ExpressRoute を比べ、ハウジング先 DC で難易度が変わる点と IP の切り方を示す。",
+          "screen": { "type": "doc", "title": "4. 観点①：Azure と社内ネットワークの接続" },
+          "ops": [
+            { "text": "接続方式の比較表を作る", "columns": ["方式", "帯域", "向く場面"], "rows": [["S2S VPN", "650M〜10Gbps", "パターンA・ER の予備"], ["ExpressRoute", "50M〜10Gbps", "パターンB"]] },
+            { "text": "日本のピアリングロケーションを書く", "lines": ["Tokyo: Equinix TY4", "Tokyo2: AT TOKYO", "Osaka: Equinix OS1"], "note": { "title": "DC で難易度が変わる", "text": "同じ施設なら構内配線で短距離接続できる", "tone": "orange" } },
+            { "text": "専用サブネットの大きさを表にする", "columns": ["サブネット", "サイズ"], "rows": [["GatewaySubnet", "/27 以上（参照構成 /26）"], ["AzureFirewallSubnet", "/26"]] },
+            { "text": "Hub-Spoke と Virtual WAN の選び方を添える", "boxes": [ { "title": "Hub-Spoke", "text": "S2S 30 本未満・自社で経路制御", "tone": "blue" }, { "title": "Virtual WAN", "text": "多リージョン・拠点 30 超", "tone": "purple" } ], "stamp": "観点①" }
+          ],
+          "ok": ["VPN と ER の両方に帯域・前提・向く場面がある", "社内 NW 側の作業チェックリスト（4.6）がある"],
+          "pit": ["BGP の予約 AS 番号（12076・65515 など）を社内側で使わない"],
+          "ref": ["azure-onboarding-guide\\index.html（4.1〜4.6）"]
+        },
+        {
+          "title": "観点②：契約の 4 経路を書く",
+          "aim": "Web 直販・MCA・EA・CSP の違いと、M365 の契約状況から選ぶ候補を示す。",
+          "screen": { "type": "doc", "title": "5. 観点②：Azure の契約" },
+          "ops": [
+            { "text": "購入経路の比較表を作る", "columns": ["経路", "契約相手", "向く場面"], "rows": [["Web 直販（MOSP）", "Microsoft", "検証の最初期"], ["MCA", "Microsoft", "直接契約の中〜大規模"], ["EA", "販売店経由", "既存 EA 企業"], ["CSP", "パートナー", "M365 を CSP で契約中"]] },
+            { "text": "M365 とは請求の契約が別になることを書く", "lines": ["同じ Entra ID テナントに作れる", "*請求の契約は M365 とは別に結ぶ"], "style": "plain" },
+            { "text": "割引とサポートの数値を表にする", "columns": ["制度", "内容"], "rows": [["Reservations", "1年/3年で最大72%割引"], ["Savings plan", "最大65%・解約不可"], ["Developer サポート", "USD$29/月"]], "stamp": "観点②" }
+          ],
+          "ok": ["M365 の契約形態ごとに候補 1・候補 2 がある"],
+          "pit": ["EA の新規可否は公式文書がなく、販売店への確認が要る"],
+          "ref": ["azure-onboarding-guide\\index.html（5.1〜5.8）"]
+        },
+        {
+          "title": "その他の事項と依頼先を整理する",
+          "aim": "見落としやすい事項（MFA 必須化など）と、自社でできない作業の依頼先・未確認事項を表にする。",
+          "screen": { "type": "doc", "title": "6〜8. その他・外部依頼・未確認" },
+          "ops": [
+            { "text": "6 章に 10 の観点を並べる", "lines": ["ID・アクセス管理 / ガバナンス / セキュリティ", "運用・監視 / バックアップ・DR / 移行評価", "日本リージョン / 社内規程 / 人材 / 支援"] },
+            { "text": "見落としやすい 2 点を強調する", "lines": ["*Azure 管理操作の MFA は必須（緊急用も対象）", "*新規 VNet は既定でインターネットに出られない"], "mark": "要約にも載せる" },
+            { "text": "自社可／外部依頼の判定表を作る", "columns": ["作業", "判定", "依頼先候補"], "rows": [["IP 台帳・アドレス設計", "+自社可", "—"], ["S2S VPN 構築", "+自社可", "機器メーカー"], ["ExpressRoute 回線", "!外部必須", "通信・DC 事業者"]] },
+            { "text": "未確認事項に確認先を付ける", "columns": ["項目", "確認先"], "rows": [["EA の新規・更新可否", "?Microsoft 営業・販売店"]], "stamp": "依頼先" }
+          ],
+          "ok": ["外部依頼の作業すべてに「難しい理由」と依頼先候補がある"],
+          "pit": ["MFA の延期期限は過ぎている。オプトアウトできない前提で書く"],
+          "ref": ["azure-onboarding-guide\\index.html（6〜8 章）"]
+        },
+        {
+          "title": "ロードマップと要約を書く",
+          "aim": "本文がそろってから STEP 0〜6 の手順表と、先頭の要約 5 点を書く。",
+          "screen": { "type": "doc", "title": "1. 要約 / 3. ロードマップ" },
+          "ops": [
+            { "text": "STEP ごとに主担当と自社完結の可否を表にする", "columns": ["STEP", "作業", "自社完結"], "rows": [["0", "契約経路・IP 台帳の棚卸し", "+可"], ["2", "契約する", "?相手方あり"], ["4B", "ExpressRoute で接続", "!外部必須"]] },
+            { "text": "要約を 5 点にまとめる", "lines": ["接続は VPN と ExpressRoute の 2 系統", "DC の場所で ER の難易度が変わる", "IP 体系は後から変えにくい", "契約は 4 経路・M365 とは別", "見落としやすい: MFA 必須・VNet の出口"], "stamp": "要約 5 点" }
+          ],
+          "ok": ["要約の 5 点がそれぞれ本文の節につながる"],
+          "pit": ["要約を先に書くと、本文の数値と食い違いやすい"],
+          "ref": ["azure-onboarding-guide\\index.html（1. 要約・3. ロードマップ）"]
+        }
+      ]
+    },
+    {
+      "title": "スマホ版を作って仕上げる",
+      "steps": [
+        {
+          "title": "スマホ確認用の mobile.html を作る",
+          "aim": "現場で手順を追えるよう、STEP をたたみ込みのカードにし、チェックの状態を端末に残す。",
+          "screen": { "type": "editor", "title": "mobile.html" },
+          "ops": [
+            { "text": "パターン選択と STEP 0〜6 を details のカードにする", "lines": ["<details class=\"card\">", "  <summary>4A VPN で接続する</summary>", "  <label class=\"chk\"><input type=\"checkbox\">…", "</details>"], "style": "code" },
+            { "text": "チェックの状態を localStorage に保存する", "lines": ["var KEY='azure-onboarding-mobile-checks';", "saved[b.id]=b.checked;", "localStorage.setItem(KEY,JSON.stringify(saved));"], "style": "code" },
+            { "text": "チェック済みの件数を表示する", "lines": ["p.textContent='チェック済み '+n+' / '+boxes.length;"], "style": "code", "mark": "80 項目" },
+            { "text": "末尾に「覚えておく数値」をまとめる", "lines": ["GatewaySubnet /27 以上", "VPN MSS 1360（IPv4）", "ER 経路上限 受信 4,000"], "stamp": "スマホ版" }
+          ],
+          "ok": ["チェックを入れて再読み込みしても状態が残る"],
+          "pit": ["プライベートブラウズでは保存できない。try/catch で落ちないようにする"],
+          "ref": ["azure-onboarding-guide\\mobile.html"]
+        },
+        {
+          "title": "数値と出典を照合して取り込む",
+          "aim": "本編とスマホ版の数値をそろえ、README を付けて 1 回のコミットで取り込む。",
+          "screen": { "type": "terminal", "title": "ターミナル - azure-onboarding-guide" },
+          "ops": [
+            { "text": "本編とスマホ版の数値を突き合わせる", "columns": ["数値", "index", "mobile"], "rows": [["VpnGw1AZ", "650 Mbps", "+一致"], ["ErGw1AZ", "約$264/月", "+一致"]] },
+            { "text": "README に 2 ファイルの役割を書く", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\azure-onboarding-guide" }, "files": ["index.html", "mobile.html", "README.md"] },
+            { "text": "3 ファイルをまとめてコミットする", "screen": { "type": "terminal", "title": "ターミナル - azure-onboarding-guide" }, "lines": ["> git log --oneline --stat", "6c210af Azure 利用開始 調査報告書を追加", " 3 files changed, 1021 insertions(+)"], "stamp": "取り込み" }
+          ],
+          "ok": ["本編の出典番号が本文と巻末で一致している"],
+          "pit": ["スマホ版には出典リンクがない。数値の根拠は本編で引く"],
+          "ref": ["azure-onboarding-guide\\README.md", "azure-onboarding-guide\\mobile.html（覚えておく数値）"]
+        }
+      ]
+    }
+  ]
+}

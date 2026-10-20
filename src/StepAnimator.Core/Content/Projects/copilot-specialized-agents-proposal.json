@@ -1,0 +1,163 @@
+{
+  "id": "copilot-specialized-agents-proposal",
+  "title": "業務特化エージェント提案書（スライド）",
+  "category": "提案書・申請書・統制文書",
+  "kind": "mixed",
+  "summary": "Copilot の利用度が伸びない状況の打開策として「業務特化エージェント」を提案する 13 枚のスライドを、公開統計で裏付け、pptxgenjs の生成スクリプト gen.js で作り、PNG に書き出して確かめた流れ",
+  "tech": ["JavaScript", "Node.js", "pptxgenjs", "PowerPoint", "Copilot Studio"],
+  "chapters": [
+    {
+      "title": "提案の筋を決める",
+      "steps": [
+        {
+          "title": "現状と提案の核を決める",
+          "aim": "「教育だけでは届かない」という見立てと、代わりに出す打ち手を 1 文に絞り、スライド全体の筋にする。",
+          "screen": { "type": "doc", "title": "提案メモ.md - メモ帳" },
+          "ops": [
+            { "text": "現状を書く", "heading": "■ 現状", "lines": ["導入は済んだが、個人の日常利用に落ちていない", "Agent Builder のエージェントは作って終わりが多い"] },
+            { "text": "提案の核を 1 文にする", "heading": "■ 提案の核", "lines": ["*教育に加えて「直観的に使える専用アシスタント」"], "mark": "全スライドの軸" },
+            { "text": "3 つの約束を決める", "boxes": [ { "title": "迷わない", "text": "業務の言葉で話しかけられる", "tone": "blue" }, { "title": "確実に答える", "text": "知識源を業務文書に限定", "tone": "green" }, { "title": "業務が進む", "text": "報告登録まで片付く", "tone": "orange" } ] },
+            { "text": "宛先と作成者を決める", "fields": [ { "label": "宛先", "value": "情報システム部門 御中" }, { "label": "作成", "value": "導入推進担当 2026-08-XX（案）" } ], "stamp": "筋が決まる" }
+          ],
+          "ok": ["提案の核と 3 つの約束がメモにある"],
+          "pit": ["万能エージェントを約束しない。「一つの業務を確実に」に絞る"],
+          "ref": ["copilot-specialized-agents-proposal\\gen.js（1. Title・5. 提案骨子）"]
+        },
+        {
+          "title": "公開情報で裏付けを集める",
+          "aim": "「貴社固有ではない」「世界の潮流」を言うための数字を、出典の明らかな公開情報だけから集める。",
+          "screen": { "type": "browser", "title": "出典の候補" },
+          "ops": [
+            { "text": "日本の利用状況の数字を拾う", "columns": ["数字", "中身", "出典"], "rows": [["26.7%", "個人の生成 AI 利用経験", "情報通信白書 R7"], ["86.4%", "業務で使う企業", "情報通信白書 R7"]] },
+            { "text": "潮流の数字を拾う", "rows": [["5%→40%", "特化型エージェント搭載", "Gartner 2025-08"], ["82%", "デジタルレイバー計画", "WTI 2025"], ["4 割超", "2027 年末までに中止", "Gartner 2025-06"]] },
+            { "text": "投資対効果の数字を拾う", "rows": [["$3.70", "投資 $1 あたり（上位 $10.30）", "IDC"]], "mark": "すべて公開情報", "stamp": "出典 6 件" }
+          ],
+          "ok": ["スライドの数字がすべて出典一覧の 6 件のどれかに当たる"],
+          "pit": ["中止率（4 割超）も載せる。都合の良い数字だけ並べると信用を失う"],
+          "ref": ["copilot-specialized-agents-proposal\\gen.js（13. 出典）"]
+        }
+      ]
+    },
+    {
+      "title": "構成を組む",
+      "steps": [
+        {
+          "title": "13 枚の構成を決める",
+          "aim": "現状 → 潮流 → 提案 → 実現手段 → 具体例 → 限界 → 投資対効果 → 進め方の順に、1 枚 1 メッセージで並べる。",
+          "screen": { "type": "doc", "title": "構成案.md - メモ帳" },
+          "ops": [
+            { "text": "前半（問題提起と提案）を並べる", "lines": ["1 表紙「使われる AI」への次の一手", "2 現状認識：貴社固有ではない", "3 潮流：業務特化エージェントへ", "4 汎用チャットが現場に届かない理由", "5 ご提案：業務特化エージェント", "6 社内の手応えと課題（光と影）"], "style": "plain" },
+            { "text": "後半（手段・効果・進め方）を並べる", "lines": ["7 3 層の作り分け", "8 現場業務の具体例", "9 適合力と正直な限界", "10 投資対効果", "11 進め方（案）", "12 まとめ / 13 出典一覧"], "style": "plain" },
+            { "text": "タイトルは結論を言い切る形にする", "note": { "title": "見出しの決まり", "text": "「現状認識：〜」のように主張を 1 行で", "tone": "blue" }, "stamp": "13 枚" }
+          ],
+          "ok": ["13 枚の見出しを読むだけで提案の筋が通る"],
+          "pit": ["限界のスライド（9）を省くと、期待値が崩れたときに戻れない"],
+          "ref": ["copilot-specialized-agents-proposal\\gen.js（// ---- 1〜13 の見出し）"]
+        }
+      ]
+    },
+    {
+      "title": "生成スクリプトを書く",
+      "steps": [
+        {
+          "title": "pptxgenjs で土台と部品を作る",
+          "aim": "ワイド画面・配色・フォントを決め、カード・見出し・大きな数字などの部品関数をそろえて、全スライドの見た目を統一する。",
+          "screen": { "type": "editor", "title": "gen.js" },
+          "ops": [
+            { "text": "pptxgenjs を読み込み、ワイド画面にする", "lines": ["const pptxgen = require(\"pptxgenjs\");", "const pres = new pptxgen();", "pres.layout = \"LAYOUT_WIDE\"; // 13.33 x 7.5"] },
+            { "text": "配色とフォントを決める", "lines": ["const C = {", "  ink: \"17253B\", primary: \"1F4E79\",", "  accent: \"E8833A\", // warm orange", "  ok: \"1E8E5A\", warn: \"C0392B\", … };", "const FONT = \"Meiryo UI\";"] },
+            { "text": "部品関数を用意する", "boxes": [ { "title": "slideBase / title", "tone": "blue" }, { "title": "card / chip", "tone": "green" }, { "title": "bullets / header", "tone": "orange" }, { "title": "bigStat", "text": "大きな数字＋説明", "tone": "purple" }, { "title": "pageNum", "tone": "gray" } ], "stamp": "部品 8 つ" }
+          ],
+          "ok": ["スライドのコードが部品関数の呼び出しだけで書ける"],
+          "pit": ["色やフォントを各スライドに直書きすると、後で一括で直せない"],
+          "ref": ["copilot-specialized-agents-proposal\\gen.js（先頭〜bigStat）"]
+        },
+        {
+          "title": "現状・潮流・提案のスライドを書く",
+          "aim": "公開統計を bigStat で大きく見せ、3 つの約束をカードで並べて、問題提起から提案までを組み立てる。",
+          "screen": { "type": "editor", "title": "gen.js（2〜6 枚目）" },
+          "ops": [
+            { "text": "現状認識に数字を 3 つ並べる", "lines": ["bigStat(s, 0.7, 3.1, 3.65, \"26.7%\", \"…\", C.warn);", "bigStat(s, 4.85, 3.1, 3.65, \"86.4%\", \"…\", C.primary);", "bigStat(s, 9.0, 3.1, 3.6, \"第1位\", \"…\", C.accent);"] },
+            { "text": "潮流を左右 2 枚のカードにする", "boxes": [ { "title": "Gartner", "text": "5% → 40%", "tone": "orange" }, { "title": "Work Trend Index", "text": "82%", "tone": "blue" } ] },
+            { "text": "Agent Builder の光と影を対にする", "boxes": [ { "title": "光", "text": "使われ続けるエージェントがある", "tone": "green" }, { "title": "影", "text": "多くは作って終わり", "tone": "red" } ], "mark": "社内で実証済み" }
+          ],
+          "ok": ["各数字の下に出典名が入っている"],
+          "pit": ["数字の説明が長いと bigStat の下で切れる。改行（\\n）で 3 行に収める"],
+          "ref": ["copilot-specialized-agents-proposal\\gen.js（2. 現状認識〜6. Agent Builder）"]
+        },
+        {
+          "title": "3 層の作り分けと具体例を書く",
+          "aim": "要件に応じた作り方を 3 層の表にし、現場業務に合わせた初期候補 4 件と限界を示す。",
+          "screen": { "type": "editor", "title": "gen.js（7〜9 枚目）" },
+          "ops": [
+            { "text": "3 層の表をカードの組み合わせで描く", "columns": ["層", "手段"], "rows": [["ライト", "Agent Builder"], ["スタンダード", "Copilot Studio"], ["アドバンスト", "M365 Agents Toolkit"]] },
+            { "text": "どの層でも共通の 4 つの構成要素を書く", "lines": ["役割を一つに絞った指示文", "知識源の限定（範囲外は答えない）", "入力の型化（カード・選択肢）", "公開前の検証と公開後の改善"], "style": "bullets" },
+            { "text": "初期候補の具体例を 4 件並べる", "columns": ["具体例", "層"], "rows": [["点検・作業報告アシスタント", "スタンダード〜"], ["エラーコード診断ナビ", "スタンダード"], ["法令・期限の見張り番", "スタンダード"], ["社内規程・手続き FAQ", "ライト〜"]] },
+            { "text": "合わせられることと限界を左右に置く", "boxes": [ { "title": "合わせられること", "text": "言葉・知識・動線・動作", "tone": "green" }, { "title": "限界", "text": "誤答ゼロは不可・画面に上限", "tone": "red" } ], "stamp": "正直な限界" }
+          ],
+          "ok": ["具体例 4 件すべてに対応する層が付いている"],
+          "pit": ["具体例は現場ヒアリング前の候補。確定ではないと注記する"],
+          "ref": ["copilot-specialized-agents-proposal\\gen.js（7. 作り分け 3 層〜9. 限界）"]
+        },
+        {
+          "title": "投資対効果・進め方・まとめを書く",
+          "aim": "追加費用が小さいことと、小さく始める 4 つのフェーズを示し、最後に Phase 1 の検討をお願いして締める。",
+          "screen": { "type": "editor", "title": "gen.js（10〜13 枚目）" },
+          "ops": [
+            { "text": "投資対効果を 3 つの数字で示す", "boxes": [ { "title": "$3.70", "text": "投資 $1 あたり（IDC）", "tone": "orange" }, { "title": "追加費用小", "text": "既存ライセンスが基盤", "tone": "blue" }, { "title": "既払い活用", "text": "眠る座席を戦力に", "tone": "green" } ] },
+            { "text": "進め方を 4 フェーズで並べる", "boxes": [ { "title": "Phase 1", "text": "見立てと選定", "tone": "blue" }, { "title": "Phase 2", "text": "先行構築・検証", "tone": "green" }, { "title": "Phase 3", "text": "展開と定着確認", "tone": "orange" }, { "title": "Phase 4", "text": "横展開・高度化", "tone": "purple" } ], "flow": true },
+            { "text": "まとめを 5 つの見出しで書く", "lines": ["潮流 / 打開策 / 実証済み / 投資対効果 / 誠実さ"], "style": "plain" },
+            { "text": "お願いを 1 行で置き、ファイルに書き出す", "lines": ["// まずは Phase 1 の実施をご検討ください", "pres.writeFile({ fileName: \"…/業務特化エージェント提案書.pptx\" })", "  .then(() => console.log(\"done\"));"], "stamp": "13 枚分" }
+          ],
+          "ok": ["最後のスライドに出典 6 件と URL がある"],
+          "pit": ["writeFile の出力先は絶対パス。フォルダーを動かしたら直す"],
+          "ref": ["copilot-specialized-agents-proposal\\gen.js（10. 投資対効果〜13. 出典）"]
+        }
+      ]
+    },
+    {
+      "title": "生成して確かめる",
+      "steps": [
+        {
+          "title": "スクリプトを実行して PPTX を作る",
+          "aim": "node で gen.js を実行し、13 枚の PowerPoint ファイルを書き出す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（copilot-specialized-agents-proposal）" },
+          "ops": [
+            { "text": "pptxgenjs の置き場所を確かめる", "lines": ["Desktop\\Calude\\node_modules\\pptxgenjs（4.0.1）"], "style": "plain" },
+            { "text": "gen.js を実行する", "lines": ["> node gen.js", "done"], "progress": "生成" },
+            { "text": "できたファイルを確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\copilot-specialized-agents-proposal" }, "files": ["gen.js", "業務特化エージェント提案書.pptx", "qa/"], "stamp": "PPTX 完成" }
+          ],
+          "ok": ["「done」が出て、業務特化エージェント提案書.pptx ができる"],
+          "pit": ["PowerPoint で開いたままだと上書きできない。閉じてから実行する"],
+          "ref": ["copilot-specialized-agents-proposal\\gen.js", "copilot-specialized-agents-proposal\\業務特化エージェント提案書.pptx"]
+        },
+        {
+          "title": "PNG に書き出して見た目を確かめる",
+          "aim": "全スライドを画像にして qa\\slides に並べ、文字のはみ出しや重なりを 1 枚ずつ目で確かめる。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\copilot-specialized-agents-proposal\\qa\\slides" },
+          "ops": [
+            { "text": "PowerPoint で全スライドを PNG に書き出す", "files": ["スライド1.PNG", "スライド2.PNG", "スライド3.PNG", "スライド4.PNG", "スライド5.PNG", "スライド6.PNG", "…", "スライド13.PNG"] },
+            { "text": "1 枚ずつ確かめる", "screen": { "type": "viewer", "title": "スライド7.PNG - フォト" }, "checks": ["文字がカードからはみ出していない", "数字と出典が重なっていない", "ページ番号が 1〜13 で続く"] },
+            { "text": "崩れがあれば gen.js を直して作り直す", "lines": ["gen.js を修正 → node gen.js → 再書き出し"], "style": "plain", "stamp": "13 枚確認" }
+          ],
+          "ok": ["qa\\slides に 13 枚の PNG がそろっている"],
+          "pit": ["Meiryo UI が無い PC では字幅が変わり、はみ出しが出ることがある"],
+          "ref": ["copilot-specialized-agents-proposal\\qa\\slides\\スライド1.PNG", "copilot-specialized-agents-proposal\\qa\\slides\\スライド13.PNG"]
+        },
+        {
+          "title": "README を添えて保管する",
+          "aim": "フォルダーを開いた人が、提案書と生成スクリプト・確認画像の関係をすぐ分かるようにする。",
+          "screen": { "type": "editor", "title": "README.md" },
+          "ops": [
+            { "text": "概要と収録ファイルを書く", "lines": ["# 業務特化エージェント提案書（スライド）", "| `業務特化エージェント提案書.pptx` | PowerPoint |"] },
+            { "text": "同梱物と補足を書く", "lines": ["- JavaScript（1 件）… gen.js", "- 画像（13 件）… qa/slides/スライド1.PNG ほか", "- スライドは gen.js で生成しています。"] },
+            { "text": "記録を確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> git log --oneline", "9b8e76b README を追加（概要・収録ファイル・補足）", "6a2a18a 初期取り込み"], "stamp": "保管" }
+          ],
+          "ok": ["README の画像の件数（13 件）が qa\\slides と一致する"],
+          "pit": ["PPTX だけ直して gen.js を直さないと、次に生成したとき戻ってしまう"],
+          "ref": ["copilot-specialized-agents-proposal\\README.md"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "id": "web-platform-history",
+  "title": "Web 技術 総合調査報告書（仕様・動作原理・歴史）",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "HTML・CSS・JavaScript とブラウザを「仕様・動作原理・歴史」の 3 つの切り口で整理し、DOM を独立章にした 13 章の報告書を、仕様原文と 2026 年 8 月の Web 検索による裏取りで書き、年表と確度の区分を付けて HTML にした流れ",
+  "tech": ["HTML", "CSS", "JavaScript"],
+  "chapters": [
+    {
+      "title": "範囲と章立てを決める",
+      "steps": [
+        {
+          "title": "対象と 3 つの切り口を決める",
+          "aim": "3 言語＋1 実行環境を対象に、仕様・動作原理・歴史の 3 点で整理すると決め、全体の役割分担を最初に示す。",
+          "screen": { "type": "doc", "title": "1-1 本報告書の対象範囲" },
+          "ops": [
+            { "text": "3 つの切り口を書く", "lines": ["(1) 仕様がどう定められているか", "(2) 内部でどう動作するか", "(3) 誕生から 2026 年までの変遷"] },
+            { "text": "3 言語＋1 実行環境の役割を箱で示す", "boxes": [{ "title": "HTML", "text": "構造と意味（WHATWG）", "tone": "orange" }, { "title": "CSS", "text": "見た目（W3C モジュール）", "tone": "blue" }, { "title": "JavaScript", "text": "振る舞い（TC39）", "tone": "green" }, { "title": "ブラウザ", "text": "解釈・通信・描画・安全", "tone": "gray" }] },
+            { "text": "調査方法を決める", "note": { "title": "調査方法", "text": "体系知識の整理＋2026年8月時点の Web 検索で最新動向を裏取り", "tone": "purple" }, "stamp": "範囲決定" }
+          ],
+          "ok": ["表紙に作成日（2026年8月9日）と調査方法がある"],
+          "pit": ["数値に幅がある情報は、幅があることを明示する"],
+          "ref": ["web-platform-history\\web-platform-history-report.html（1-1）"]
+        },
+        {
+          "title": "言語ごとに「歴史」と「動作原理」の章を対にする",
+          "aim": "HTML・CSS・JS・ブラウザそれぞれに歴史の章と動作原理の章を並べ、DOM は独立章にして 13 章に組む。",
+          "screen": { "type": "doc", "title": "目次" },
+          "ops": [
+            { "text": "HTML と DOM の章を並べる", "lines": ["1 Web 誕生の前史と三層構造", "2 HTML ― 仕様の歴史", "3 HTML ― 動作原理（パースと DOM 構築）", "*4 DOM ― 歴史・構造・操作・イベント"] },
+            { "text": "CSS・JS・ブラウザの章を対で並べる", "lines": ["5 CSS 歴史 / 6 CSS 動作原理", "7 JS 歴史 / 8 JS 動作原理", "9 ブラウザ歴史 / 10 ブラウザ動作原理"] },
+            { "text": "横断の章を最後に置く", "lines": ["11 標準化体制", "12 総合年表（1945〜2026）", "13 出典・留意事項"], "mark": "DOM を独立章に", "stamp": "13 章" }
+          ],
+          "ok": ["4 つの対象すべてに歴史と動作原理の章がある"],
+          "pit": ["DOM を HTML の章に埋めると、JS 側からの説明が抜ける"],
+          "ref": ["web-platform-history\\web-platform-history-report.html（目次）", "web-platform-history\\README.md"]
+        }
+      ]
+    },
+    {
+      "title": "仕様原文と最新動向を集める",
+      "steps": [
+        {
+          "title": "一次情報（仕様原文）を集める",
+          "aim": "各標準化団体の公式文書を一次情報として集め、版のない Living Standard と段階制の仕様を区別する。",
+          "screen": { "type": "browser", "title": "html.spec.whatwg.org" },
+          "ops": [
+            { "text": "仕様原文の置き場を控える", "columns": ["仕様", "置き場"], "rows": [["HTML Living Standard", "html.spec.whatwg.org"], ["DOM Living Standard", "dom.spec.whatwg.org"], ["CSS 各モジュール", "www.w3.org"], ["ECMAScript", "tc39.es"]] },
+            { "text": "4 つの団体の分担を表にする", "columns": ["団体", "担当領域", "方式"], "rows": [["WHATWG", "HTML・DOM・Fetch", "Living Standard"], ["W3C", "CSS・WCAG", "勧告の段階制"], ["Ecma TC39", "ECMAScript", "Stage 0〜4"], ["IETF", "HTTP", "RFC"]], "clear": true, "stamp": "一次情報" }
+          ],
+          "ok": ["第 13 章 13-1 に仕様原文の一覧がある"],
+          "pit": ["HTML は W3C 版と WHATWG 版が並んだ時期がある。2021 年以降の一本化を確かめる"],
+          "ref": ["web-platform-history\\web-platform-history-report.html（11-1・13-1）"]
+        },
+        {
+          "title": "2025〜2026 年の動向を Web 検索で裏取りする",
+          "aim": "勢力図・新機能・普及率など直近の数値は検索で裏取りし、計測方法で幅があるものは幅のまま書く。",
+          "screen": { "type": "browser", "title": "検索実施日: 2026年8月9日" },
+          "ops": [
+            { "text": "エンジン別の概況を表にする", "columns": ["エンジン", "主な搭載", "概況"], "rows": [["Blink", "Chrome・Edge ほか", "約 78% とする調査"], ["WebKit", "Safari", "約 19% とする調査"], ["Gecko", "Firefox", "約 2.6〜3%"]] },
+            { "text": "普及率は幅で書く", "lines": ["?HTTP/3 普及率 21〜39%（計測方法で異なる）"], "style": "plain", "mark": "単一の値にしない" },
+            { "text": "裏取りに使った情報源を控える", "files": ["web.dev", "privacysandbox.google.com", "ladybird.org", "technologychecker.io"], "stamp": "裏取り" }
+          ],
+          "ok": ["13-2 に検索実施日と情報源がある"],
+          "pit": ["シェアは調査会社ごとに数ポイント違う。1 社の値を確定値にしない"],
+          "ref": ["web-platform-history\\web-platform-history-report.html（9-4・13-2）"]
+        }
+      ]
+    },
+    {
+      "title": "歴史の章を書く",
+      "steps": [
+        {
+          "title": "HTML と CSS の版の変遷を表にする",
+          "aim": "版・年・策定主体を表にそろえ、XHTML の挫折や Living Standard への一本化などの転換点を節に分ける。",
+          "screen": { "type": "doc", "title": "2. HTML 仕様の歴史 / 5. CSS 仕様の歴史" },
+          "ops": [
+            { "text": "HTML の版を表にする", "columns": ["版", "年", "策定主体"], "rows": [["HTML Tags", "1991", "バーナーズ＝リー"], ["HTML 2.0（RFC 1866）", "1995年11月", "IETF"], ["HTML 3.0", "!廃案", "IETF→W3C"]] },
+            { "text": "転換点を 3 つの節にする", "lines": ["① XHTML 路線の挫折と WHATWG 設立（2004）", "② HTML5 の設計思想", "③ Living Standard への一本化（2011〜2021）"] },
+            { "text": "CSS のレイアウト手法の変遷を表にする", "columns": ["時代", "手法"], "rows": [["〜2003年頃", "テーブル レイアウト"], ["2003〜2012年頃", "float レイアウト"], ["2012〜2017年頃", "Flexbox"], ["2017年〜", "Grid"]], "clear": true, "stamp": "版の表" }
+          ],
+          "ok": ["版の表に年と策定主体がそろっている"],
+          "pit": ["「全主要ブラウザで使えた時期」と「仕様が出た時期」を混ぜない"],
+          "ref": ["web-platform-history\\web-platform-history-report.html（2・5）"]
+        },
+        {
+          "title": "JavaScript とブラウザ戦争の歴史を書く",
+          "aim": "JS の誕生から ES2015 以降の年次版、二度のブラウザ戦争とエンジンの系譜を時代順に書く。",
+          "screen": { "type": "doc", "title": "7. JS の歴史 / 9. ブラウザの歴史" },
+          "ops": [
+            { "text": "JS の時代を 3 つに分ける", "boxes": [{ "title": "誕生", "text": "10 日間で作られた（1995〜1997）", "tone": "gray" }, { "title": "停滞と挫折", "text": "ES3〜ES5（1999〜2009）", "tone": "orange" }, { "title": "大転換", "text": "ES2015 と年次リリース", "tone": "green" }], "flow": true },
+            { "text": "年次版の追加機能を表にする", "columns": ["版", "主な追加機能"], "rows": [["ES2016", "**・Array.includes"], ["ES2017", "async/await"], ["ES2018", "非同期イテレーション"]] },
+            { "text": "ブラウザ戦争を 2 回に分ける", "lines": ["第一次（1995〜2001）Netscape 対 IE", "第二次（2004〜2015頃）多極化と Chrome の制覇"], "stamp": "時代順" }
+          ],
+          "ok": ["ES の各版に代表的な追加機能が 1 つ以上ある"],
+          "pit": ["ES2025 と ES2026 の機能の割り当ては情報源で揺れる。TC39 で確かめる"],
+          "ref": ["web-platform-history\\web-platform-history-report.html（7・9）"]
+        }
+      ]
+    },
+    {
+      "title": "動作原理の章を書く",
+      "steps": [
+        {
+          "title": "パース・DOM・カスケードの仕組みを書く",
+          "aim": "HTML のパースから DOM の木、CSS のカスケードの勝敗まで、ブラウザの中で起きる順に説明する。",
+          "screen": { "type": "doc", "title": "3. パース / 4. DOM / 6. カスケード" },
+          "ops": [
+            { "text": "パースの 2 段階とエラーで止まらない性質を書く", "lines": ["トークン化 → 木構築", "エラーで止まらない（HTML の最大の特徴）", "JS によるパース停止と先読み"] },
+            { "text": "DOM のノード種別を表にする", "columns": ["ノード種別", "対応するもの"], "rows": [["Document", "文書全体（木の根）"], ["DocumentType", "<!DOCTYPE html>"], ["Element", "各タグ"]] },
+            { "text": "カスケードの優先順位を並べる", "boxes": [{ "title": "出所と重要度", "tone": "red" }, { "title": "@layer", "tone": "orange" }, { "title": "詳細度", "text": "(ID, クラス, 要素)", "tone": "blue" }, { "title": "記述順", "tone": "gray" }], "flow": true, "stamp": "勝敗の順" }
+          ],
+          "ok": ["innerHTML への未検証文字列が XSS の経路だと書いてある"],
+          "pit": ["!important では「制作者 < ユーザー < 既定」に逆転する"],
+          "ref": ["web-platform-history\\web-platform-history-report.html（3・4・6）"]
+        },
+        {
+          "title": "イベントループと表示までの全工程を書く",
+          "aim": "JS の 1 スレッド＋イベントループを図で示し、URL 入力からピクセルまでの工程とプロセス分離を説明する。",
+          "screen": { "type": "editor", "title": "8-3 イベントループ（図）" },
+          "ops": [
+            { "text": "イベントループを文字の図で描く", "lines": ["┌─ コールスタック（1 つだけ）", "├─ タスクキュー: setTimeout・クリック", "├─ マイクロタスク: Promise.then・await", "└─ ① タスク 1 つ → ② マイクロタスク全部", "   → ③ 必要ならレンダリング → ① へ"], "style": "code" },
+            { "text": "URL 入力から表示までを並べる", "screen": { "type": "stage", "title": "10-2 URL 入力からピクセルまで" }, "boxes": [{ "title": "URL 解釈", "tone": "gray" }, { "title": "DNS・TLS", "tone": "blue" }, { "title": "HTTP", "tone": "blue" }, { "title": "パース", "tone": "green" }, { "title": "レイアウト・ペイント", "tone": "purple" }, { "title": "合成（GPU）", "tone": "purple" }], "flow": true },
+            { "text": "1 フレームの目安を添える", "note": { "title": "毎秒 60 回", "text": "1 フレーム約 16.7 ms。長い同期処理は画面を凍らせる", "tone": "orange" }, "stamp": "動作原理" }
+          ],
+          "ok": ["setTimeout(fn, 0) と Promise の順序の違いが説明できる"],
+          "pit": ["Web Worker は DOM に触れない。重い計算だけを逃がす"],
+          "ref": ["web-platform-history\\web-platform-history-report.html（8・10）"]
+        }
+      ]
+    },
+    {
+      "title": "年表・確度・出典で仕上げる",
+      "steps": [
+        {
+          "title": "総合年表を作り、確度の区分を書く",
+          "aim": "1945 年から 2026 年までを 1 枚の年表にまとめ、事実の確度と未確認事項を最後に区分して示す。",
+          "screen": { "type": "doc", "title": "12. 総合年表 / 13-3 留意事項" },
+          "ops": [
+            { "text": "年表を 2 列で書く", "columns": ["年", "HTML/CSS/JS", "ブラウザ・体制"], "rows": [["1945/1965", "―", "Memex 構想／ハイパーテキスト命名"], ["1989–91", "HTML 誕生（約 20 要素）", "WWW 提案・HTTP/0.9"], ["1993", "―", "CERN が無償公開／Mosaic"]] },
+            { "text": "確度を区分する", "lines": ["+〜2024年頃の歴史的事実: 確度は高い", "?2025〜2026年の動向: 幅を持って扱う"] },
+            { "text": "未確認事項を書く", "lines": ["?CSS 新着機能の全ブラウザ対応状況", "?EU 圏で他社エンジン版 iOS ブラウザが出荷されたか", "?AI ブラウザの正確なシェア"], "stamp": "断定を避けた" }
+          ],
+          "ok": ["年表の行が本文の章と食い違っていない"],
+          "pit": ["年表だけ先に作ると、本文で直した年が残ってしまう"],
+          "ref": ["web-platform-history\\web-platform-history-report.html（12・13-3）"]
+        },
+        {
+          "title": "1 ファイルの HTML に仕上げる",
+          "aim": "見出し・表・年表・注記の箱を CSS でそろえ、目次から 13 章に飛べる 1 ファイルの HTML にする。",
+          "screen": { "type": "browser", "title": "web-platform-history-report.html" },
+          "ops": [
+            { "text": "表紙に区分と作成日を入れる", "lines": ["TECHNICAL RESEARCH REPORT", "作成日：2026年8月9日"], "style": "plain" },
+            { "text": "外部リンクの内訳を確かめる", "boxes": [{ "title": "www.w3.org", "text": "6 件", "tone": "blue" }, { "title": "whatwg.org", "text": "6 件", "tone": "orange" }, { "title": "tc39.es", "text": "3 件", "tone": "green" }, { "title": "その他", "text": "31 件", "tone": "gray" }], "stamp": "外部リンク 46" },
+            { "text": "目次から各章へ飛べるか確かめる", "checks": ["1〜4 HTML・DOM", "5〜8 CSS・JS", "9〜10 ブラウザ", "11〜13 体制・年表・出典"] }
+          ],
+          "ok": ["目次から 13 章すべてに飛べる"],
+          "pit": ["表が横に長いので、スクロール用の枠で包む"],
+          "ref": ["web-platform-history\\web-platform-history-report.html", "web-platform-history\\README.md"]
+        }
+      ]
+    }
+  ]
+}

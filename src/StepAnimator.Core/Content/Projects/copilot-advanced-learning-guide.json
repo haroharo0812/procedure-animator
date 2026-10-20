@@ -1,0 +1,177 @@
+{
+  "id": "copilot-advanced-learning-guide",
+  "title": "Copilot Studio × Power Platform × Agents Toolkit 高度開発 学習書",
+  "category": "学習ガイド・試験対策",
+  "kind": "research",
+  "summary": "Microsoft 公式情報を主ソースに、Copilot Studio・Power Platform・M365 Agents Toolkit の仕様と高度な開発手順を 9 章の 1 枚 HTML にまとめ、全章に出典と未確認事項を付けた学習書の作り方",
+  "tech": ["HTML", "CSS", "Microsoft Learn", "Copilot Studio", "Power Platform"],
+  "chapters": [
+    {
+      "title": "目的と範囲を決める",
+      "steps": [
+        {
+          "title": "前提環境と読み手を決める",
+          "aim": "誰がどの環境で自習するかを決め、個人テナントで手を動かせる学習書にする方針を立てる。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "前提の環境を書く", "heading": "■ 前提環境", "lines": ["Entra ID 認証", "全従業員 E3 + M365 Copilot 有償ライセンス", "学習用に個人 M365 テナントで実験可"] },
+            { "text": "書き方の原則を決める", "heading": "■ 原則", "lines": ["Microsoft 公式を主ソースにする", "全記述に出典 URL を付ける", "確認できない事項は「未確認」と書く"], "mark": "憶測で書かない" },
+            { "text": "作成日を決める", "lines": ["作成日：2026-07-25（2026年7月版）"], "stamp": "方針決定" }
+          ],
+          "ok": ["前提環境と書き方の原則がメモにある"],
+          "pit": ["Copilot Studio は更新が速い。作成日を表紙に必ず書く"],
+          "ref": ["copilot-advanced-learning-guide\\index.html（表紙・この学習書の読み方）"]
+        },
+        {
+          "title": "9 章の章立てを決める",
+          "aim": "仕様網羅と高度開発を製品ごとに分け、利用者特性と未確認事項の章を最後に置く。",
+          "screen": { "type": "doc", "title": "目次案.md - メモ帳" },
+          "ops": [
+            { "text": "Copilot Studio の 3 章を置く", "style": "tree", "lines": ["第1章 Copilot Studio 仕様網羅（1-1〜1-10）", "第2章 Copilot Studio 高度開発手順（2-1〜2-9）", "第3章 図面・マニュアルの画像表示と引用制御"] },
+            { "text": "Power Platform・動画・ATK の 4 章を置く", "style": "tree", "lines": ["第4章 Power Platform 仕様網羅（4-1〜4-7）", "第5章 Power Platform 高度開発（5-1〜5-6）", "第6章 動画コンテンツ作成（6-1〜6-7）", "第7章 M365 Agents Toolkit 高度開発"] },
+            { "text": "まとめの 2 章を置く", "style": "tree", "lines": ["第8章 利用者特性への設計マッピング", "第9章 未確認事項の一覧"], "stamp": "9 章" }
+          ],
+          "ok": ["9 章と各節の番号が決まっている"],
+          "pit": ["第3章（画像表示と引用）は重要な用途。独立した章にして埋もれさせない"],
+          "ref": ["copilot-advanced-learning-guide\\index.html（目次）"]
+        }
+      ]
+    },
+    {
+      "title": "出典を集める",
+      "steps": [
+        {
+          "title": "公式ページを主ソースに集める",
+          "aim": "Microsoft Learn を中心に一次情報を集め、公式以外は副次ソースとして区別する。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/microsoft-copilot-studio/" },
+          "ops": [
+            { "text": "第1章の出典を開いて控える", "lines": ["Copilot Studio licensing", "Billing rates and management", "Quotas and limits", "Configure user authentication"] },
+            { "text": "出典のサイトを数える", "columns": ["サイト", "リンク数"], "rows": [["learn.microsoft.com", "+101"], ["support.microsoft.com", "11"], ["www.microsoft.com", "10"], ["qiita.com ほか", "?副次"]] },
+            { "text": "参照ページの更新日を控える", "lines": ["例：消費レート表は 2026-06-11 版", "例：Power Automate の制限は 2026-07-17 版"], "mark": "更新日も書く", "stamp": "リンク 153 件" }
+          ],
+          "ok": ["公式と副次ソースが区別して控えてある"],
+          "pit": ["日本円の価格は Learn に無いことが多い。公式 ja-jp 価格ページで確かめる"],
+          "ref": ["copilot-advanced-learning-guide\\index.html（各章末のソース）"]
+        },
+        {
+          "title": "確認できない事項を拾っておく",
+          "aim": "公式で裏が取れない事項を、調べる途中で一覧にしておき、本文と第9章の両方に反映する。",
+          "screen": { "type": "doc", "title": "未確認メモ.md - メモ帳" },
+          "ops": [
+            { "text": "裏が取れない事項を書き出す", "columns": ["#", "項目", "確認先"], "rows": [["1", "Credits の日本円の詳細", "Licensing Guide"], ["3", "サムネイル URL の有効期限", "実機検証"], ["23", "Deep reasoning の日本展開", "What's new"]] },
+            { "text": "本文では橙の「未確認」で示すと決める", "style": "code", "lines": [".unconfirmed{", "  color:var(--unconfirmed);", "  font-weight:600; }"], "stamp": "23 件" }
+          ],
+          "ok": ["未確認事項に確認先が付いている"],
+          "pit": ["「記載がない」と「存在しない」は別。判断した根拠も書く"],
+          "ref": ["copilot-advanced-learning-guide\\index.html（第9章）"]
+        }
+      ]
+    },
+    {
+      "title": "本文を書く",
+      "steps": [
+        {
+          "title": "骨組みと部品のスタイルを作る",
+          "aim": "手順の番号付きリスト・項目と値の表・章末のソース枠を CSS で用意する。",
+          "screen": { "type": "editor", "title": "index.html" },
+          "ops": [
+            { "text": "色を CSS 変数にまとめる", "style": "code", "lines": [":root{ --accent:#0f6cbd;", "  --warn-bg:#fff8e6; --ok-bg:#eef8f0;", "  --unconfirmed:#a05a00; }"] },
+            { "text": "手順は丸数字付きのリストにする", "style": "code", "lines": ["ol.steps{counter-reset:s;}", "ol.steps>li::before{", "  content:counter(s); border-radius:50%; }"], "mark": "手順 22 か所" },
+            { "text": "項目と値の表、横に広い表の枠を作る", "style": "code", "lines": [".kv{display:grid;", "  grid-template-columns:200px 1fr;}", ".tablewrap{overflow-x:auto;}"], "stamp": "部品完成" }
+          ],
+          "ok": ["スマホ幅でも表が横スクロールで読める"],
+          "pit": ["表を .tablewrap で包まないと、狭い画面でページごと横にずれる"],
+          "ref": ["copilot-advanced-learning-guide\\index.html（<style>）"]
+        },
+        {
+          "title": "第1章 仕様網羅を書く",
+          "aim": "課金・制限・チャネル・認証・DLP・ALM・モデルを、公式の数値と更新日つきで 10 節に整理する。",
+          "screen": { "type": "browser", "title": "index.html#ch1" },
+          "ops": [
+            { "text": "課金単位の改称を書く", "heading": "1-1. ライセンスと課金", "lines": ["2025-09-01 に「メッセージ」→「Copilot Credits」", "従量課金：$0.01 / クレジット", "プリペイド：$200 で 25,000 / 月"] },
+            { "text": "消費レートを表にする", "columns": ["機能", "レート"], "rows": [["クラシック回答", "1"], ["生成回答", "2"], ["エージェントアクション", "5"], ["Graph グラウンディング", "10"]] },
+            { "text": "残りの節を書く", "style": "tree", "lines": ["1-2 クォータ・制限値 / 1-3 チャネル", "1-4 認証方式（3 方式） / 1-5 DLP", "1-6 ALM / 1-7 Deep reasoning", "1-8 監査ログ / 1-9 Chat と有償版", "1-10 最新リリースノート"] },
+            { "text": "章末にソース枠を置く", "lines": ["ソース（第1章）", "MS公式 Copilot Studio licensing | Learn"], "style": "plain", "stamp": "第1章" }
+          ],
+          "ok": ["数値ごとに出典と版（日付）が付いている"],
+          "pit": ["M365 Copilot ライセンス保有者は多くが無課金。対象外の例外も書く"],
+          "ref": ["copilot-advanced-learning-guide\\index.html（第1章）"]
+        },
+        {
+          "title": "第2・3章 高度開発と画像表示を書く",
+          "aim": "画面のたどり方を番号付き手順で書き、図面画像の表示と引用の制御を独立の章にまとめる。",
+          "screen": { "type": "browser", "title": "index.html#ch2" },
+          "ops": [
+            { "text": "エージェントフローの追加手順を書く", "heading": "2-3. エージェントフロー", "lines": ["① Agents > 対象 > Tools > Add a tool", "② 種類で Flow を選ぶ", "③ 説明文を編集して Save"] },
+            { "text": "MCP・A2A・公開手順の節を書く", "style": "tree", "lines": ["2-6 MCP（GA 済み）", "2-7 マルチエージェント / A2A", "2-8 M365 Copilot Chat への公開"] },
+            { "text": "第3章で画像表示と引用を扱う", "boxes": [ { "title": "3-1 Adaptive Card", "text": "画像表示の手順", "tone": "blue" }, { "title": "3-2 SharePoint", "text": "画像の認証問題", "tone": "orange" }, { "title": "3-4 引用", "text": "citations の制御", "tone": "green" } ] },
+            { "text": "制限値を注記する", "note": { "title": "フローの制限", "text": "100 秒のアクション制限。受け取れるデータは最大 1MB", "tone": "orange" }, "stamp": "第2・3章" }
+          ],
+          "ok": ["手順が画面名の順にたどれる"],
+          "pit": ["M365 Copilot チャネルで画像を出す手段は Adaptive Card に限られる"],
+          "ref": ["copilot-advanced-learning-guide\\index.html（第2章・第3章）"]
+        },
+        {
+          "title": "第4〜7章 Power Platform・動画・ATK を書く",
+          "aim": "Power Platform の仕様と高度開発、教育動画の作り方、Agents Toolkit の開発手順を同じ型で書く。",
+          "screen": { "type": "browser", "title": "index.html#ch4" },
+          "ops": [
+            { "text": "第4・5章 Power Platform を書く", "columns": ["節", "内容"], "rows": [["4-2", "要求制限（24 時間あたり）"], ["4-5", "Dataverse 容量モデル"], ["5-4", "AI Builder"], ["5-6", "フィールドサービス事例"]] },
+            { "text": "第6章 動画コンテンツを書く", "columns": ["節", "内容"], "rows": [["6-1", "Clipchamp E3 版と Premium"], ["6-3", "PowerPoint 録画（4K 出力）"], ["6-4", "Stream の録画・配信"]] },
+            { "text": "第7章 Agents Toolkit を書く", "columns": ["節", "内容"], "rows": [["7-2", "宣言型エージェント"], ["7-3", "API プラグイン"], ["7-4", "カスタムエンジン"], ["7-9", "TypeSpec"]], "stamp": "第4〜7章" }
+          ],
+          "ok": ["各章の末尾にソース枠がある（第1〜7章）"],
+          "pit": ["Copilot の動画生成は変動中。状況を日付つきで書き、断定しない"],
+          "ref": ["copilot-advanced-learning-guide\\index.html（第4章〜第7章）"]
+        }
+      ]
+    },
+    {
+      "title": "まとめの章を書く",
+      "steps": [
+        {
+          "title": "第8章 利用者特性に対応付ける",
+          "aim": "せっかち・正確性重視・回答のこだわりの 3 つの特性に、確認済みの機能と参照節を対応付ける。",
+          "screen": { "type": "browser", "title": "index.html#ch8" },
+          "ops": [
+            { "text": "特性ごとに実装手段を表にする", "columns": ["特性", "手段", "参照"], "rows": [["せっかち", "General モデルを基本", "1-7 / 2-1"], ["正確性", "ungrounded を OFF", "2-4 / 3-4"], ["こだわり", "Adaptive Card 1.5", "3-1 / 3-2"]] },
+            { "text": "実測が前提であることを書く", "note": { "title": "注意", "text": "速度・精度は個人テナントでの実測が前提", "tone": "orange" }, "stamp": "第8章" }
+          ],
+          "ok": ["どの手段にも参照する節の番号がある"],
+          "pit": ["精度を上げる設定は遅延が増えることがある。両方を書く"],
+          "ref": ["copilot-advanced-learning-guide\\index.html（第8章）"]
+        },
+        {
+          "title": "第9章 未確認事項と学習の進め方を書く",
+          "aim": "拾っておいた未確認事項 23 件を確認先つきで一覧にし、個人テナントで試す順番を示す。",
+          "screen": { "type": "browser", "title": "index.html#ch9" },
+          "ops": [
+            { "text": "未確認事項を表にする", "columns": ["#", "項目", "確認先"], "rows": [["1", "Credits の日本円", "Licensing Guide"], ["14", "Power Apps 画面数上限", "—"], ["21", "MCP の GA 日付", "Message Center"]] },
+            { "text": "試す順番を書く", "boxes": [ { "title": "2-1〜2-4", "text": "オーケストレーション・ナレッジ" }, { "title": "3-1〜3-2", "text": "画像表示" }, { "title": "2-3・2-6", "text": "フロー・MCP" }, { "title": "7-2 → 7-4", "text": "宣言型 → カスタム", "tone": "green" } ], "flow": true, "stamp": "23 件" }
+          ],
+          "ok": ["本文の「未確認」がすべて第9章にある"],
+          "pit": ["本文と第9章の件数がずれやすい。最後に数え直す"],
+          "ref": ["copilot-advanced-learning-guide\\index.html（第9章・学習の進め方）"]
+        }
+      ]
+    },
+    {
+      "title": "仕上げて取り込む",
+      "steps": [
+        {
+          "title": "README を書いて取り込む",
+          "aim": "収録ファイルと注意書きを README にまとめ、フォルダーを Git に取り込む。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\copilot-advanced-learning-guide" },
+          "ops": [
+            { "text": "フォルダーの中身を確かめる", "files": [".gitattributes", ".gitignore", "README.md", "index.html"] },
+            { "text": "README に収録ファイルを書く", "screen": { "type": "doc", "title": "README.md" }, "columns": ["ファイル", "内容"], "rows": [["index.html", "高度開発 学習書（2026年7月版）"]] },
+            { "text": "コミットを確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> git log --oneline", "06c5c41 README を追加（概要・収録ファイル・補足）", "b6f5810 初期取り込み"], "stamp": "完了" }
+          ],
+          "ok": ["README に最新の公式情報で確かめる旨がある"],
+          "pit": ["1 枚の HTML は大きい（約 135KB）。分けずに目次リンクで移動させる"],
+          "ref": ["copilot-advanced-learning-guide\\README.md"]
+        }
+      ]
+    }
+  ]
+}

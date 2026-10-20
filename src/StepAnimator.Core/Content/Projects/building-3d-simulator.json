@@ -1,0 +1,286 @@
+{
+  "id": "building-3d-simulator",
+  "title": "建物 3D CAD・シミュレーション学習ツール（BuildingSim）",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "dev",
+  "summary": "パラメーターを選ぶだけで建物の 3D モデルを作り、図面・日影図・日射・熱負荷・地震力・積算・見積・工程・地域調査までを C# だけのソフトウェアレンダラーで見せる学習用 WinForms アプリを作った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "xUnit", "公開 API", "pptxgenjs"],
+  "chapters": [
+    {
+      "title": "学ぶ範囲と構成を決める",
+      "steps": [
+        {
+          "title": "タブごとにできることを決める",
+          "aim": "建物を作ってから各シミュレーションと工事の見積・工程までを、タブ 1 つずつの機能として決める。",
+          "screen": { "type": "doc", "title": "README.md - メモ帳" },
+          "ops": [
+            { "text": "計算と図のタブを並べる", "heading": "■ できること", "columns": ["タブ", "保存"], "rows": [["3D モデル", "PNG"], ["図面", "PNG / DXF"], ["日影図", "PNG / CSV"], ["日射", "PNG / CSV"], ["熱負荷", "PNG / CSV"], ["地震", "PNG / CSV"]] },
+            { "text": "工事と地域のタブを足す", "rows": [["積算", "CSV"], ["見積", "PNG / CSV"], ["工程管理", "PNG / CSV"], ["地域調査", "PNG / PDF"], ["公開情報", "キャッシュ"]] },
+            { "text": "数値は目安だと最初に断る", "note": { "title": "学習用", "text": "公開資料の代表値を丸めた目安。設計・確認申請には使えない", "tone": "orange" } },
+            { "text": "低スペック PC で動かす条件を決める", "boxes": [{ "title": "GPU を使わない", "text": "C# だけで描く", "tone": "green" }, { "title": "外部ライブラリなし", "text": "PDF・xlsx・PNG も自前", "tone": "blue" }], "stamp": "範囲決定" }
+          ],
+          "ok": ["タブごとに計算の中身と保存形式が決まっている"],
+          "pit": ["Debug ビルドは計算が 5〜10 倍遅い。確かめるときは Release で動かす"],
+          "ref": ["building-3d-simulator\\README.md"]
+        },
+        {
+          "title": "ソリューションを作る",
+          "aim": "計算部の Core（UI なし）と WinForms の App、xUnit の Tests に分ける。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（building-3d-simulator）" },
+          "ops": [
+            { "text": "ソリューションと 3 プロジェクトを作る", "lines": ["> dotnet new sln -n BuildingSim --format slnx", "> dotnet new classlib -o src\\BuildingSim.Core", "> dotnet new winforms -o src\\BuildingSim.App", "> dotnet new xunit -o tests\\BuildingSim.Tests"] },
+            { "text": "Core をフォルダーで分野ごとに分ける", "screen": { "type": "explorer", "title": "src\\BuildingSim.Core" }, "files": ["Geometry/", "Model/", "Rendering/", "Simulation/", "Cost/", "Schedule/", "PublicData/", "Export/"] },
+            { "text": "App は Core だけを参照する", "screen": { "type": "editor", "title": "src\\BuildingSim.App\\BuildingSim.App.csproj" }, "lines": ["<ProjectReference Include=\"..\\BuildingSim.Core\\...\" />", "<OutputType>WinExe</OutputType>", "<TargetFramework>net10.0-windows</...>", "<UseWindowsForms>true</UseWindowsForms>"], "style": "code", "stamp": "3 プロジェクト" }
+          ],
+          "ok": ["BuildingSim.slnx に Core・App・Tests が入っている"],
+          "pit": ["ルート直下に空の .cs（DrawingsCost.cs など）が紛れている。src の方が本物"],
+          "ref": ["building-3d-simulator\\BuildingSim.slnx", "building-3d-simulator\\src\\BuildingSim.App\\BuildingSim.App.csproj"]
+        }
+      ]
+    },
+    {
+      "title": "建物モデルと描画を作る",
+      "steps": [
+        {
+          "title": "パラメーターとプリセットを決める",
+          "aim": "用途・構造・形・階数・断熱・窓などを 1 つのクラスにまとめ、代表的な 6 つの建物をすぐ選べるようにする。",
+          "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\Model\\BuildingParameters.cs" },
+          "ops": [
+            { "text": "建物の既定値を決める", "lines": ["public BuildingUse Use { get; set; } = BuildingUse.Office;", "public StructureType Structure ... = StructureType.Steel;", "public double Width { get; set; } = 30;", "public double Depth { get; set; } = 18;", "public int Floors { get; set; } = 6;", "public double FloorHeight { get; set; } = 3.8;"], "style": "code" },
+            { "text": "断熱と窓の性能を表にする", "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\Model\\Catalog.cs" }, "columns": ["断熱", "外壁 U"], "rows": [["無断熱", "2.00"], ["平成4年基準相当", "0.90"], ["断熱等級4相当", "0.53"], ["ZEH 水準", "0.40"], ["HEAT20 G2", "0.30"]] },
+            { "text": "プリセットを 6 つ用意する", "files": ["戸建住宅 木造2階", "中層マンション RC8階", "オフィス S造12階", "学校 RC4階 L字", "商業施設 ロの字", "円形タワー RC20階"], "stamp": "6 プリセット" }
+          ],
+          "ok": ["プリセットを選ぶと全パラメーターが入れ替わる"],
+          "pit": ["U 値・内部発熱などは公開資料の代表値の目安。出典を解説に書く"],
+          "ref": ["building-3d-simulator\\src\\BuildingSim.Core\\Model\\BuildingParameters.cs", "building-3d-simulator\\src\\BuildingSim.Core\\Model\\Catalog.cs"]
+        },
+        {
+          "title": "パラメーターから形を作る",
+          "aim": "平面形（矩形・L 字・ロの字・円形）と屋根から、柱・窓・庇まで入った三角形のメッシュを作る。",
+          "screen": { "type": "explorer", "title": "src\\BuildingSim.Core" },
+          "ops": [
+            { "text": "ベクトルとメッシュの部品を作る", "files": ["Geometry/Vec.cs", "Geometry/Mesh.cs"] },
+            { "text": "平面形と建物の形を作る", "files": ["Model/Footprint.cs", "Model/BuildingGenerator.cs", "Model/BuildingModel.cs"] },
+            { "text": "作る順番を決める", "screen": { "type": "stage", "title": "BuildingGenerator の流れ" }, "boxes": [{ "title": "平面形", "tone": "gray" }, { "title": "階ごとの外壁", "text": "窓を割り付け", "tone": "blue" }, { "title": "屋根・庇", "tone": "blue" }, { "title": "メッシュ", "text": "三角形の集まり", "tone": "green" }], "flow": true, "stamp": "3D モデル" }
+          ],
+          "ok": ["6 つのプリセットすべてで形ができる（テストで確かめる）"],
+          "pit": ["窓ごとに外壁を分けると三角形が増えて、日影計算が重くなる"],
+          "ref": ["building-3d-simulator\\src\\BuildingSim.Core\\Model\\BuildingGenerator.cs", "building-3d-simulator\\src\\BuildingSim.Core\\Model\\Footprint.cs"]
+        },
+        {
+          "title": "ソフトウェアレンダラーを作る",
+          "aim": "GPU も 3D ライブラリも使わず、Z バッファとシャドウマップで陰影と影を CPU だけで描く。",
+          "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\Rendering\\SoftwareRenderer.cs" },
+          "ops": [
+            { "text": "三角形ラスタライザを書く", "lines": ["/// CPU だけで動く三角形ラスタライザ (Zバッファ法)。", "/// GPU や 3D ライブラリに頼らないので、", "/// 低スペックPCでも同じ絵が出る。"], "style": "code" },
+            { "text": "太陽方向の深度画像で影を判定する", "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\Rendering\\ShadowMap.cs" }, "lines": ["/// 太陽方向からの平行投影で", "/// 「一番手前の面までの距離」を記録した深度画像。"], "style": "code" },
+            { "text": "表示モードを用意する", "boxes": [{ "title": "陰影+線", "text": "CAD 風", "tone": "blue" }, { "title": "陰影", "tone": "gray" }, { "title": "ワイヤー", "tone": "gray" }, { "title": "X 線", "tone": "purple" }] },
+            { "text": "ドラッグ中は半分の解像度で描く", "screen": { "type": "editor", "title": "src\\BuildingSim.App\\Controls\\ViewportControl.cs" }, "lines": ["/// 左ドラッグ = 回転、右ドラッグ = 平行移動", "/// ドラッグ中は半分の解像度・影の精度を落として描き、", "/// 離したら高品質で描き直す。"], "style": "code", "mark": "N95 で 0.1〜0.4 秒" }
+          ],
+          "ok": ["12 階オフィスの 3D 描画が 0.1〜0.4 秒で終わる"],
+          "pit": ["ドラッグ中も高画質で描くと、低スペック PC では操作が追いつかない"],
+          "ref": ["building-3d-simulator\\src\\BuildingSim.Core\\Rendering\\SoftwareRenderer.cs", "building-3d-simulator\\src\\BuildingSim.App\\Controls\\ViewportControl.cs"]
+        }
+      ]
+    },
+    {
+      "title": "シミュレーションを作る",
+      "steps": [
+        {
+          "title": "太陽位置と日影図を作る",
+          "aim": "NOAA の簡易式で太陽位置を出し、冬至の真太陽時 8〜16 時の時刻日影線と等時間日影線を描く。",
+          "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\Simulation\\SunPosition.cs" },
+          "ops": [
+            { "text": "太陽位置を NOAA の簡易式で出す", "lines": ["/// NOAA が公開している簡易式による太陽位置計算。", "/// 精度は ±0.5° 程度で学習用には十分。", "/// 日影規制は真太陽時の 8〜16 時で測る。"], "style": "code" },
+            { "text": "建物を測定面へ投影して日影時間を積算する", "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\Simulation\\ShadowStudy.cs" }, "lines": ["/// 測定面の高さ (m)。1.5m / 4m / 6.5m", "/// 各時刻に建物の三角形を太陽光線の方向へ", "/// 測定面まで投影し、格子に塗って積算する。"], "style": "code" },
+            { "text": "影を落とす外壁を全高の 1 枚にする", "note": { "title": "速くする工夫", "text": "影の形は同じで、三角形は数十分の一", "tone": "green" } },
+            { "text": "等値線をマーチングスクエア法で引く", "boxes": [{ "title": "時刻日影線", "text": "毎正時", "tone": "blue" }, { "title": "等時間日影線", "text": "5m / 10m ラインで判定", "tone": "orange" }], "stamp": "日影図" }
+          ],
+          "ok": ["日影図が 0.1〜0.4 秒で描ける"],
+          "pit": ["日本標準時と真太陽時を取り違えると、日影線が東西にずれる"],
+          "ref": ["building-3d-simulator\\src\\BuildingSim.Core\\Simulation\\SunPosition.cs", "building-3d-simulator\\src\\BuildingSim.Core\\Simulation\\ShadowStudy.cs"]
+        },
+        {
+          "title": "外壁と屋根の日射量を出す",
+          "aim": "区画ごとの日射量を年間・夏至・冬至・春分・指定日で計算し、周辺建物の影も入れてヒートマップにする。",
+          "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\Simulation\\SolarStudy.cs" },
+          "ops": [
+            { "text": "計算の条件を持たせる", "lines": ["/// 月別の実測日射量。null なら晴天モデルだけ", "/// 地面の反射率 (アルベド)。", "/// 計算時刻の刻み。年間 1、1日 0.5 が目安。"], "style": "code" },
+            { "text": "4 スレッドで並列に計算する", "progress": "年間日射" },
+            { "text": "日射タブでヒートマップと方位別の集計を見る", "screen": { "type": "viewer", "title": "建物 3D CAD・シミュレーション学習ツール - 日射" }, "checks": ["気象データの日射量で補正", "周辺建物の影を考慮"], "stamp": "ヒートマップ" }
+          ],
+          "ok": ["年間日射が 2.5 秒（周辺建物込み 4.5 秒）で終わる"],
+          "pit": ["周辺建物の影を入れると計算が約 2 倍になる"],
+          "ref": ["building-3d-simulator\\src\\BuildingSim.Core\\Simulation\\SolarStudy.cs", "building-3d-simulator\\src\\BuildingSim.App\\MainForm.Tabs.cs"]
+        },
+        {
+          "title": "熱負荷を月別に出す",
+          "aim": "ISO 13790 の月別法を簡略化して、UA 値と月別の暖房・冷房負荷を出す。",
+          "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\Simulation\\ThermalLoad.cs" },
+          "ops": [
+            { "text": "熱損失と取得熱の式を書く", "lines": ["/// 月別の簡易熱負荷計算 (ISO 13790 系)", "/// 熱損失 = (貫流 + 換気) × 温度差 × 時間", "/// 取得熱 = 日射 + 内部発熱", "/// 利用効率 η で暖房に役立つ分を見積もる"], "style": "code" },
+            { "text": "窓の性能を選べるようにする", "columns": ["窓", "U", "SHGC"], "rows": [["単板ガラス", "6.51", "0.79"], ["複層ガラス", "4.65", "0.79"], ["Low-E 複層 樹脂枠", "1.90", "0.52"], ["Low-E トリプル", "1.30", "0.40"]] },
+            { "text": "用途ごとの内部発熱と換気回数を入れる", "rows": [["戸建住宅", "4 W/m²", "0.5 回/h"], ["事務所", "12 W/m²", "1.0 回/h"], ["店舗", "18 W/m²", "1.5 回/h"]], "stamp": "UA 値" }
+          ],
+          "ok": ["断熱等級を上げると UA 値と暖房負荷が下がる"],
+          "pit": ["気象データが取れないときは、気象庁平年値を丸めた 8 都市の内蔵値を使う"],
+          "ref": ["building-3d-simulator\\src\\BuildingSim.Core\\Simulation\\ThermalLoad.cs", "building-3d-simulator\\src\\BuildingSim.Core\\Model\\Catalog.cs"]
+        },
+        {
+          "title": "地震の層せん断力を出す",
+          "aim": "建築基準法の Ai 分布の考え方で層せん断力と層間変形角を出し、変形を誇張して見せる。",
+          "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\Simulation\\SeismicAnalysis.cs" },
+          "ops": [
+            { "text": "式をそのまま書く", "lines": ["Ci = Z × Rt × Ai × C0 、 Qi = Ci × ΣWi", "T  = h × (0.02 + 0.01α)", "Ai = 1 + (1/√αi - αi) × 2T / (1 + 3T)"], "style": "code" },
+            { "text": "C0 を中地震と大地震で切り替える", "columns": ["条件", "C0"], "rows": [["中地震", "0.2"], ["大地震", "1.0"]] },
+            { "text": "変形を誇張したメッシュを描く", "note": { "title": "目安の値", "text": "重量・剛性は構造種別ごとの目安で、部材から求めたものではない", "tone": "orange" }, "stamp": "変形図" }
+          ],
+          "ok": ["上の階ほど Ai が大きくなる"],
+          "pit": ["揺れの方向（間口・奥行）で剛性が変わるので、両方向を試す"],
+          "ref": ["building-3d-simulator\\src\\BuildingSim.Core\\Simulation\\SeismicAnalysis.cs"]
+        }
+      ]
+    },
+    {
+      "title": "積算・見積・工程を作る",
+      "steps": [
+        {
+          "title": "3D モデルから工事数量を拾う",
+          "aim": "モデルの寸法から足場・根切り・杭・躯体・外装・サッシ・内装・設備の数量を、算出根拠の式つきで概算する。",
+          "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\Cost\\QuantityTakeoff.cs" },
+          "ops": [
+            { "text": "積算の 1 行の形を決める", "lines": ["/// 積算 (数量拾い) の1行。", "/// 工種の並び順 (見積書・工程と共通)。", "/// 3D モデルの寸法から工事数量を概算する"], "style": "code" },
+            { "text": "構造で拾う工種を変える", "boxes": [{ "title": "RC 造", "text": "コンクリート・鉄筋・型枠", "tone": "gray" }, { "title": "S 造", "text": "鉄骨", "tone": "blue" }, { "title": "木造", "text": "木材", "tone": "orange" }] },
+            { "text": "積算タブに式を並べて出す", "screen": { "type": "viewer", "title": "建物 3D CAD・シミュレーション学習ツール - 積算" }, "columns": ["工種", "数量", "根拠"], "rows": [["足場", "…", "外周 × 高さ"], ["根切り", "…", "建築面積 × 深さ"]], "stamp": "CSV 保存" }
+          ],
+          "ok": ["行ごとに算出根拠の式が出る"],
+          "pit": ["工種の並び順を見積・工程と共通にしないと、突き合わせがずれる"],
+          "ref": ["building-3d-simulator\\src\\BuildingSim.Core\\Cost\\QuantityTakeoff.cs"]
+        },
+        {
+          "title": "見積書を作る",
+          "aim": "数量 × 単価（編集可）に諸経費と消費税を足して A4 の見積書にし、建築着工統計の目安と比べる。",
+          "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\Cost\\Estimate.cs" },
+          "ops": [
+            { "text": "諸経費率の既定値を決める", "columns": ["費目", "率", "掛ける元"], "rows": [["共通仮設費", "5%", "直接工事費"], ["現場管理費", "8%", "直接＋共通仮設"], ["一般管理費等", "7%", "工事原価"], ["消費税", "10%", "工事価格"]] },
+            { "text": "見積タブで単価を書き換える", "screen": { "type": "viewer", "title": "建物 3D CAD・シミュレーション学習ツール - 見積" }, "fields": [{ "label": "単価", "value": "99999" }] },
+            { "text": "合計が変わることを確かめる", "lines": ["見積合計 1,405,482,131", "→ 1,725,681,746"], "style": "plain", "mark": "編集がすぐ反映", "stamp": "見積書" }
+          ],
+          "ok": ["単価を編集すると見積合計が変わる（log.txt に記録）"],
+          "pit": ["上書きした単価は *.bsim.json に保存しないと次に消える"],
+          "ref": ["building-3d-simulator\\src\\BuildingSim.Core\\Cost\\Estimate.cs", "building-3d-simulator\\screenshots\\log.txt"]
+        },
+        {
+          "title": "工程を CPM で組む",
+          "aim": "歩掛りから各工事の日数を出し、クリティカルパス法で工期を求め、実績から遅れと出来高を見る。",
+          "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\Schedule\\ConstructionSchedule.cs" },
+          "ops": [
+            { "text": "稼働日カレンダーを作る", "lines": ["/// 土日と、年末年始 (12/29〜1/3)・", "/// お盆 (8/13〜8/16) を休みとする。", "/// 着工日から何稼働日目かの整数で計算する"], "style": "code" },
+            { "text": "CPM で着手日・完了日・余裕日数を出す", "lines": ["/// クリティカルパス法。tasks は先行作業が", "/// 必ず前に並んでいること。"], "style": "code" },
+            { "text": "工程管理タブで見るものを並べる", "boxes": [{ "title": "ガントチャート", "tone": "blue" }, { "title": "S カーブ・SPI", "tone": "green" }, { "title": "遅れ判定", "tone": "orange" }, { "title": "施工ステップ 3D", "text": "日付を動かす", "tone": "purple" }] },
+            { "text": "実績％を入れて出来高を確かめる", "fields": [{ "label": "実績%", "value": "50" }], "stamp": "工程管理" }
+          ],
+          "ok": ["実績を入れると出来高と遅れの見込みが変わる"],
+          "pit": ["日付で計算すると休日で崩れる。稼働日の整数で計算し表示だけ日付にする"],
+          "ref": ["building-3d-simulator\\src\\BuildingSim.Core\\Schedule\\ConstructionSchedule.cs", "building-3d-simulator\\src\\BuildingSim.Core\\Schedule\\ConstructionStage.cs"]
+        }
+      ]
+    },
+    {
+      "title": "公開データと地域調査を足す",
+      "steps": [
+        {
+          "title": "公開データを取得してキャッシュする",
+          "aim": "API キー不要の公開データで、住所・標高・過去気象・周辺建物を取り、ローカルにキャッシュする。",
+          "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\PublicData\\PublicDataClient.cs" },
+          "ops": [
+            { "text": "使う公開データを決める", "lines": ["国土地理院 住所検索 API / 標高 API", "Open-Meteo 過去気象（ERA5、CC BY 4.0）", "OpenStreetMap Overpass API（ODbL）"], "style": "bullets" },
+            { "text": "公開情報タブに住所を入れて取得する", "screen": { "type": "viewer", "title": "建物 3D CAD・シミュレーション学習ツール - 公開情報" }, "fields": [{ "label": "住所", "value": "東京都江東区亀戸六丁目" }] },
+            { "text": "取得の結果をログで確かめる", "screen": { "type": "terminal", "title": "screenshots\\log.txt" }, "lines": ["標高: -1.5 m (データ: 1m（レーザ）)", "気象: 2025年 年平均 16.8℃", "周辺建物: 39 棟", "キャッシュを使用: open-meteo-….json"] },
+            { "text": "取得結果を保存する場所を決める", "lines": ["%LOCALAPPDATA%\\BuildingSim\\cache"], "style": "plain", "stamp": "キャッシュ" }
+          ],
+          "ok": ["2 回目からは「キャッシュを使用」と出て通信しない"],
+          "pit": ["OSM の建物は高さタグが少なく、ほとんど既定値になる（39 棟中 38）"],
+          "ref": ["building-3d-simulator\\src\\BuildingSim.Core\\PublicData\\PublicDataClient.cs", "building-3d-simulator\\src\\BuildingSim.Core\\PublicData\\SiteData.cs"]
+        },
+        {
+          "title": "地域調査の別紙（A4 6 ページ）を作る",
+          "aim": "住所から人口動態・交通・施設・ハザード・周辺環境を集め、見積書の別紙として PDF にまとめる。",
+          "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\PublicData\\RegionCollector.cs" },
+          "ops": [
+            { "text": "集める順番を決める", "columns": ["項目", "出典"], "rows": [["市区町村", "国土地理院 逆ジオコーダ"], ["人口動態", "総務省 住民基本台帳"], ["人口の推移", "国勢調査（e-Stat LOD）"], ["最寄り駅", "HeartRails Express"], ["周辺施設", "OpenStreetMap"], ["ハザード", "重ねるハザードマップ"], ["地域の特色", "Wikipedia / Wikidata"]] },
+            { "text": "xlsx と PNG の読み込みを自前で書く", "files": ["XlsxReader.cs", "PngDecoder.cs"], "note": { "title": "外部ライブラリなし", "text": "xlsx は ZIP の中の XML だけを読む", "tone": "blue" } },
+            { "text": "別紙を 6 ページで描き、PDF に書き出す", "screen": { "type": "explorer", "title": "building-3d-simulator\\screenshots" }, "files": ["region_p1.png", "region_p2.png", "region_p3.png", "region_p4.png", "region_p5.png", "region_p6.png", "quote_with_region.pdf"], "stamp": "見積書＋別紙" }
+          ],
+          "ok": ["自動で確かめられない項目は 6 ページ目の確認事項に出る"],
+          "pit": ["用途地域・心理的瑕疵・土壌汚染は自動では確認できない"],
+          "ref": ["building-3d-simulator\\src\\BuildingSim.Core\\PublicData\\RegionCollector.cs", "building-3d-simulator\\src\\BuildingSim.App\\DrawingsRegion.cs", "building-3d-simulator\\src\\BuildingSim.Core\\Export\\PdfImageWriter.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面と書き出しをまとめる",
+      "steps": [
+        {
+          "title": "12 のタブと書き出しをまとめる",
+          "aim": "主画面にタブを並べ、OBJ・STL・DXF・CSV の書き出しと、条件をまとめたプロジェクトファイルの保存を付ける。",
+          "screen": { "type": "editor", "title": "src\\BuildingSim.App\\MainForm.Tabs.cs" },
+          "ops": [
+            { "text": "タブを順に足す", "lines": ["tabs.TabPages.Add(Build3DTab());", "tabs.TabPages.Add(BuildDrawingTab());", "tabs.TabPages.Add(BuildShadowTab());", "tabs.TabPages.Add(BuildSolarTab());", "tabs.TabPages.Add(BuildQuantityTab());", "tabs.TabPages.Add(BuildRegionTab());", "tabs.TabPages.Add(BuildGuideTab());"], "style": "code" },
+            { "text": "3D タブで 1 日の影を再生する", "screen": { "type": "viewer", "title": "建物 3D CAD・シミュレーション学習ツール" }, "checks": ["影", "周辺建物", "-高画質 (2倍描画)"], "button": "▶ 1日を再生" },
+            { "text": "書き出しの形式をそろえる", "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\Export\\Exporters.cs" }, "lines": ["WriteObj(Mesh mesh, string objPath)", "WriteStl(Mesh mesh, string path, double scale = 1000)", "WriteDxf(BuildingModel model, string path)", "WriteCsv(string path, ...)"], "style": "code" },
+            { "text": "条件をまとめて *.bsim.json に保存する", "screen": { "type": "editor", "title": "src\\BuildingSim.Core\\Model\\ProjectFile.cs" }, "lines": ["/// 建物パラメーターに加えて、見積の単価の上書き・", "/// 諸経費率・工程の条件・実績進捗を持つ。", "/// 以前の形式 (パラメーターだけ) も読める。"], "style": "code", "stamp": "保存" }
+          ],
+          "ok": ["STL は mm 単位、DXF は立面図の見える線だけが出る"],
+          "pit": ["古い形式（パラメーターだけの JSON）も読めるようにしておく"],
+          "ref": ["building-3d-simulator\\src\\BuildingSim.App\\MainForm.Tabs.cs", "building-3d-simulator\\src\\BuildingSim.Core\\Export\\Exporters.cs", "building-3d-simulator\\src\\BuildingSim.Core\\Model\\ProjectFile.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "テストを流す",
+          "aim": "モデル・描画と書き出し・シミュレーション・積算と工程・公開データ・地域調査を xUnit で確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（building-3d-simulator）" },
+          "ops": [
+            { "text": "テストを分野ごとに分ける", "files": ["ModelTests.cs", "RenderAndExportTests.cs", "SimulationTests.cs", "CostScheduleTests.cs", "PublicDataTests.cs", "RegionTests.cs"] },
+            { "text": "テストを流す", "lines": ["> dotnet test", "+合格 121 / 失敗 0"], "stamp": "テスト合格" },
+            { "text": "通信が要る部分は保存済みの応答で確かめる", "note": { "title": "オフラインで回す", "text": "公開 API に頼らず同じ結果になるようにする", "tone": "blue" } }
+          ],
+          "ok": ["121 件すべて合格"],
+          "pit": ["Debug で流すと計算系のテストに時間がかかる"],
+          "ref": ["building-3d-simulator\\tests\\BuildingSim.Tests\\SimulationTests.cs", "building-3d-simulator\\tests\\BuildingSim.Tests\\RegionTests.cs"]
+        },
+        {
+          "title": "自動確認モードで全タブを撮る",
+          "aim": "--capture で全タブの計算を実行して PNG を保存し、OBJ・STL・DXF も書き出して終了させる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（building-3d-simulator）" },
+          "ops": [
+            { "text": "Release で publish フォルダーに発行する", "progress": "発行" },
+            { "text": "自動確認モードで動かす", "lines": ["> publish\\BuildingSim.App.exe --capture screenshots", "    --preset 2 --online", "    --address 東京都江東区亀戸六丁目"] },
+            { "text": "出来たファイルを確かめる", "screen": { "type": "explorer", "title": "building-3d-simulator\\screenshots" }, "files": ["01_3Dモデル.png", "03_日影図.png", "11_工程管理.png", "13_地域調査.png", "building.obj", "building.stl", "drawing.dxf", "log.txt"], "stamp": "撮影完了" }
+          ],
+          "ok": ["全タブの画面と書き出しサンプルが screenshots にそろう"],
+          "pit": ["--online を付けないと住所検索・気象・周辺建物は取らない"],
+          "ref": ["building-3d-simulator\\src\\BuildingSim.App\\MainForm.Actions.cs", "building-3d-simulator\\screenshots\\log.txt"]
+        },
+        {
+          "title": "機能説明書のスライドを作る",
+          "aim": "pptxgenjs で 25 枚の機能説明書を生成し、PowerPoint で PDF にして各ページを PNG で確かめる。",
+          "screen": { "type": "editor", "title": "docs\\build\\make_deck.js" },
+          "ops": [
+            { "text": "スライドの体裁を決める", "lines": ["const pres = new pptxgen();", "pres.layout = \"LAYOUT_WIDE\"; // 13.333 x 7.5", "const FONT = \"Yu Gothic\";", "const TOTAL = 25;"], "style": "code" },
+            { "text": "スライドを生成する", "screen": { "type": "terminal", "title": "ターミナル（docs\\build）" }, "lines": ["> node make_deck.js"] },
+            { "text": "PowerPoint（COM）で PDF にする", "lines": ["> .\\to_pdf.ps1 -Pptx … -Pdf … -PngDir …", "pages 25"], "mark": "PNG で見た目を確かめる" },
+            { "text": "docs に置く", "screen": { "type": "explorer", "title": "building-3d-simulator\\docs" }, "files": ["build/", "建物3D_…_機能説明書.pptx", "建物3D_…_機能説明書.pdf"], "stamp": "説明書" }
+          ],
+          "ok": ["PDF の各ページを PNG にして、はみ出しがないことを確かめる"],
+          "pit": ["to_pdf.ps1 は PowerPoint の入った PC でしか動かない"],
+          "ref": ["building-3d-simulator\\docs\\build\\make_deck.js", "building-3d-simulator\\docs\\build\\to_pdf.ps1"]
+        }
+      ]
+    }
+  ]
+}

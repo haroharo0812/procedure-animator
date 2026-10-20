@@ -1,0 +1,177 @@
+{
+  "id": "oss-infra-db-scm-bi-guide",
+  "title": "インフラ／DB／ソースコード管理／BI の OSS 調査報告書",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "企業で採用実績のある OSS・無償ソフト 約 130 製品を、ダウンロード先・使い方・評価の 3 点で 4 部に書き分け、検索できる横断一覧表 127 行・選定の考え方・URL の疎通確認・未確認事項を付けて 1 ファイルの HTML にまとめた流れ",
+  "tech": ["HTML", "CSS", "JavaScript"],
+  "chapters": [
+    {
+      "title": "範囲と記載ルールを決める",
+      "steps": [
+        {
+          "title": "4 領域と記載の 3 点・評価記号を決める",
+          "aim": "対象を 4 領域に絞り、製品ごとに書く 3 点と、◎○△▲ の評価記号の意味を最初に決める。",
+          "screen": { "type": "doc", "title": "0-1 記載ルール" },
+          "ops": [
+            { "text": "4 つの領域を決める", "boxes": [{ "title": "第1部", "text": "インフラ管理", "tone": "blue" }, { "title": "第2部", "text": "DB 管理", "tone": "green" }, { "title": "第3部", "text": "ソースコード管理", "tone": "purple" }, { "title": "第4部", "text": "BI・データ活用", "tone": "orange" }] },
+            { "text": "製品ごとに書く 3 点を決める", "lines": ["ダウンロード先（提供元の公式配布ページ）", "使い方（導入方式と最短の立ち上げ手順）", "評価（成熟度・実績・保守体制・落とし穴）"] },
+            { "text": "評価記号の意味を決める", "columns": ["記号", "意味"], "rows": [["◎", "+事実上の業界標準"], ["○", "実績十分"], ["△", "?条件付き"], ["▲", "!注意（ライセンス変更・停滞）"]], "stamp": "記載ルール" }
+          ],
+          "ok": ["評価記号の凡例が冒頭にある"],
+          "pit": ["二次情報だけで裏取りした事項は本文に「（二次情報）」と書く"],
+          "ref": ["oss-infra-db-scm-bi-guide\\index.html（0. この文書の読み方）"]
+        },
+        {
+          "title": "「OSS」と「無償」を分けるライセンス表を作る",
+          "aim": "OSI 承認の OSS・ソースアベイラブル・プロプライエタリ無償を区別し、企業内利用の可否と注意を表にする。",
+          "screen": { "type": "doc", "title": "0-2 ライセンスの実務上の見分け方" },
+          "ops": [
+            { "text": "3 つの区分を書く", "lines": ["(a) OSI 承認ライセンスの本来の OSS", "(b) ソース公開だが OSI 非承認（BUSL・SSPL・ELv2）", "(c) バイナリ無償だがプロプライエタリ"], "mark": "(b)(c) を (a) と誤認しない" },
+            { "text": "分類ごとに表にする", "columns": ["分類", "代表ライセンス", "企業内利用"], "rows": [["寛容型 OSS", "Apache-2.0 / MIT / BSD", "+制限なし"], ["コピーレフト", "GPLv2 / GPLv3 / LGPL", "社内利用は制限なし"], ["ソースアベイラブル", "BUSL / SSPL / ELv2", "?条件付き"]], "stamp": "区分" }
+          ],
+          "ok": ["各製品の見出しにライセンス名のバッジが付けられる"],
+          "pit": ["「無償だから OSS」と書かない。調達規程で差し戻される"],
+          "ref": ["oss-infra-db-scm-bi-guide\\index.html（0-2 ライセンス）"]
+        },
+        {
+          "title": "2024〜2026 年の重要トピックを年表にする",
+          "aim": "ライセンス変更・提供終了・買収など、数年前の常識が通じなくなった出来事を時期順に並べる。",
+          "screen": { "type": "doc", "title": "0-2 2024〜2026年に押さえるべき重要トピック" },
+          "ops": [
+            { "text": "ライセンス変更を拾う", "columns": ["時期", "出来事"], "rows": [["2023-08", "!HashiCorp 製品が BUSL へ"], ["2024-03", "!Redis が RSALv2 / SSPLv1 へ"], ["2024-08〜09", "Elastic が AGPLv3 を追加"], ["2025-05", "Redis 8 で AGPLv3 を追加"]] },
+            { "text": "提供終了・停止を拾う", "columns": ["時期", "出来事"], "rows": [["2024-01", "!Talend Open Studio 提供終了"], ["2024-07", "?AWX がリリース停止"], ["2026-02-28", "!Azure Data Studio 提供終了"]], "clear": true },
+            { "text": "示唆を 1 文で添える", "note": { "title": "示唆", "text": "選定は「いまのライセンスと開発状況」で確かめ直す", "tone": "orange" }, "stamp": "17 件" }
+          ],
+          "ok": ["各行に「実務への影響」が書いてある"],
+          "pit": ["Zabbix 8.0 LTS のように予定の行は「予定」と明記する"],
+          "ref": ["oss-infra-db-scm-bi-guide\\index.html（0-2 重要トピック）"]
+        }
+      ]
+    },
+    {
+      "title": "製品を洗い出して 4 部に書く",
+      "steps": [
+        {
+          "title": "製品 1 つぶんの書き方の型を作る",
+          "aim": "見出しに製品名・ライセンス・評価記号を並べ、本文はダウンロード先・使い方・評価の 3 段で書く型を作る。",
+          "screen": { "type": "doc", "title": "1-1 IaC・構成管理 ― OpenTofu" },
+          "ops": [
+            { "text": "見出しにバッジを付ける", "lines": ["*OpenTofu  [MPL-2.0] [Linux Foundation] ◎"] },
+            { "text": "ダウンロード先を書く", "lines": ["https://opentofu.org/docs/intro/install/"], "style": "plain" },
+            { "text": "使い方は最短の手順で書く", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> winget install --id=OpenTofu.Tofu", "> tofu init", "> tofu plan", "> tofu apply"] },
+            { "text": "評価に落とし穴を添える", "note": { "title": "評価", "text": "OSS を調達要件にする企業の事実上の唯一解。移行は新規プロジェクトから", "tone": "green" }, "stamp": "3 段の型" }
+          ],
+          "ok": ["どの製品も 3 段（ダウンロード先・使い方・評価）がそろう"],
+          "pit": ["コマンドは代表例。バージョンで変わると断っておく"],
+          "ref": ["oss-infra-db-scm-bi-guide\\index.html（1-1 OpenTofu）"]
+        },
+        {
+          "title": "第1部 インフラ管理を 8 節で書く",
+          "aim": "IaC から IT 資産管理まで 8 節に分け、各節に定番と代替を並べる。",
+          "screen": { "type": "doc", "title": "第1部 インフラ管理" },
+          "ops": [
+            { "text": "8 つの節を立てる", "columns": ["節", "製品数", "代表"], "rows": [["1-1 IaC・構成管理", "8", "OpenTofu・Ansible"], ["1-2 仮想化・コンテナ", "10", "Proxmox VE・Kubernetes"], ["1-3 監視・可観測性", "11", "Zabbix・Prometheus"], ["1-4 ログ・SIEM", "6", "OpenSearch・Wazuh"], ["1-5 ネットワーク・セキュリティ", "8", "NetBox・Trivy"], ["1-6 認証・ディレクトリ", "4", "Keycloak"], ["1-7 バックアップ", "7", "restic"], ["1-8 IT 資産・サービス管理", "5", "Redmine・GLPI"]] },
+            { "text": "OSS でないものにも印を付ける", "lines": ["!Terraform BUSL-1.1（OSS ではない）△", "!AWX 開発一時停止 ▲"], "stamp": "59 製品" }
+          ],
+          "ok": ["節ごとに ◎ の製品が 1 つ以上ある"],
+          "pit": ["Elastic は AGPLv3 / SSPL / ELv2 の三重。1 つに丸めない"],
+          "ref": ["oss-infra-db-scm-bi-guide\\index.html（第1部）"]
+        },
+        {
+          "title": "第2〜4部 DB・SCM・BI を書く",
+          "aim": "DB 管理・ソースコード管理・BI を同じ型で書き、ライセンスが変わった製品は代替と並べる。",
+          "screen": { "type": "doc", "title": "第2部 DB / 第3部 SCM / 第4部 BI" },
+          "ops": [
+            { "text": "第2部 DB 管理を 4 節で書く", "lines": ["2-1 RDBMS 本体（PostgreSQL ◎・SQLite ◎）", "2-2 NoSQL・分析 DB（Valkey ◎・Redis △）", "2-3 管理 GUI（DBeaver CE ◎）", "2-4 DB 運用（Patroni ◎・pgBackRest ◎）"] },
+            { "text": "第3部 ソースコード管理を 5 節で書く", "lines": ["3-1 Git ◎ / 3-2 GitLab CE ◎・Forgejo ○", "3-3 Jenkins ◎・Argo CD ◎", "3-4 SonarQube CB ◎・Renovate ◎", "3-5 Harbor ◎・Nexus CE △"] },
+            { "text": "第4部 BI・データ活用を 4 節で書く", "lines": ["4-1 Metabase ◎・Superset ◎・Redash ▲", "4-2 JasperReports ○・Pentaho ▲", "4-3 Airflow ◎・dbt Core ◎・Embulk ○", "4-4 Trino ○・Jupyter ◎"], "stamp": "26・23・21 製品" }
+          ],
+          "ok": ["4 部の製品の合計が 約 130 になる"],
+          "pit": ["MongoDB Community は SSPLv1（OSS ではない）。○ にしない"],
+          "ref": ["oss-infra-db-scm-bi-guide\\index.html（第2部〜第4部）"]
+        }
+      ]
+    },
+    {
+      "title": "横断一覧表と絞り込みを作る",
+      "steps": [
+        {
+          "title": "横断一覧表を 127 行で作る",
+          "aim": "全製品を分野・用途・ライセンス・主体・国内サポート・評価・要点の 8 列で 1 つの表にまとめる。",
+          "screen": { "type": "doc", "title": "第5部 横断一覧表" },
+          "ops": [
+            { "text": "8 列の見出しを決める", "columns": ["分野", "製品", "ライセンス", "評価", "採用時の要点"], "rows": [["インフラ", "OpenTofu", "MPL-2.0", "+◎", "OSS 要件ならこちら"], ["インフラ", "Terraform", "!BUSL-1.1", "?△", "調達規程に注意"]] },
+            { "text": "本文の評価と一覧表の評価を突き合わせる", "lines": ["本文の見出しの記号 = 一覧表の「評価」列"], "style": "plain", "mark": "食い違いゼロ" },
+            { "text": "行数を確かめる", "progress": "127 行", "stamp": "127 行" }
+          ],
+          "ok": ["一覧表の行数が 127 になる"],
+          "pit": ["本文だけ直すと一覧表が古いまま残る。必ず両方を直す"],
+          "ref": ["oss-infra-db-scm-bi-guide\\index.html（第5部）"]
+        },
+        {
+          "title": "キーワードと分野で絞り込めるようにする",
+          "aim": "検索欄と分野の選択で表の行を絞り込み、何件を表示しているかを出す短いスクリプトを付ける。",
+          "screen": { "type": "editor", "title": "index.html（<script>）" },
+          "ops": [
+            { "text": "検索欄と分野の選択を置く", "fields": [{ "label": "絞り込み", "value": "PostgreSQL" }, { "label": "分野", "value": "DB管理" }] },
+            { "text": "行ごとに表示・非表示を決める", "lines": ["var kw=(q.value||'').trim().toLowerCase();", "var okKw = !kw || t.indexOf(kw)>=0;", "var okCat = !cat || tr.cells[0]", "    .textContent.indexOf(cat)>=0;", "tr.style.display = show ? '' : 'none';"], "style": "code", "clear": true },
+            { "text": "表示件数を出す", "lines": ["hit.textContent = n + ' / ' + rows.length + ' 件を表示';"], "style": "code", "stamp": "外部ライブラリなし" }
+          ],
+          "ok": ["「AGPL」で絞ると AGPL の製品だけが残る"],
+          "pit": ["分野の判定は 1 列目の文字で行う。分野名を変えたら選択肢も直す"],
+          "ref": ["oss-infra-db-scm-bi-guide\\index.html（第5部 検索・script）"]
+        }
+      ]
+    },
+    {
+      "title": "選定の考え方を書く",
+      "steps": [
+        {
+          "title": "目的別の推奨構成とチェックリストを書く",
+          "aim": "OSS だけで組む基本形を目的別に示し、安さが崩れる局面と採用前のチェック項目、国内サポートの受け皿を書く。",
+          "screen": { "type": "doc", "title": "第6部 選定の考え方" },
+          "ops": [
+            { "text": "目的別の推奨構成を表にする", "columns": ["目的", "推奨構成"], "rows": [["VMware 代替", "Proxmox VE＋PBS＋Zabbix＋Ansible"], ["業務 DB の脱商用", "PostgreSQL＋Patroni＋pgBackRest"], ["開発基盤の内製", "GitLab CE＋SonarQube＋Trivy"], ["手元の分析", "DuckDB＋Jupyter"]] },
+            { "text": "「OSS だから安い」が崩れる 4 局面を書く", "boxes": [{ "title": "可用性要件", "tone": "orange" }, { "title": "バージョン追従", "tone": "orange" }, { "title": "属人化", "tone": "red" }, { "title": "無償版の不足", "tone": "red" }] },
+            { "text": "国内の商用サポート事業者を並べる", "lines": ["SRA OSS / サイオステクノロジー", "スマートスタイル / NTT データ先端技術", "Red Hat（日本法人）"], "clear": true, "stamp": "選定の型" }
+          ],
+          "ok": ["採用前チェックリストの各項目に「なぜ必要か」がある"],
+          "pit": ["無償版で足りない要件（SSO・監査など）は先に洗い出す"],
+          "ref": ["oss-infra-db-scm-bi-guide\\index.html（第6部）"]
+        }
+      ]
+    },
+    {
+      "title": "出典・疎通確認・未確認で仕上げる",
+      "steps": [
+        {
+          "title": "ダウンロード URL の疎通を確かめ、出典を並べる",
+          "aim": "作成日に全ダウンロード URL へアクセスして応答を確かめ、出典をライセンス・版・事業者の 3 つに分けて並べる。",
+          "screen": { "type": "terminal", "title": "URL 疎通確認（2026-09-19）" },
+          "ops": [
+            { "text": "全 URL の応答を確かめる", "columns": ["結果", "件数"], "rows": [["確認した URL", "143"], ["200 応答", "+129"], ["403（bot 遮断）・差し替え", "?14"]] },
+            { "text": "出典を 3 つに分ける", "screen": { "type": "doc", "title": "第7部 出典一覧" }, "lines": ["7-1 ライセンス・提供形態", "7-2 バージョン・サポート期間", "7-3 国内サポート事業者・その他"] },
+            { "text": "出典の件数を確かめる", "lines": ["出典 62 件"], "style": "plain", "stamp": "疎通確認済" }
+          ],
+          "ok": ["403 の URL は正規の URL に差し替えたか、理由を書いてある"],
+          "pit": ["bot 遮断の 403 はリンク切れではない。ブラウザで確かめる"],
+          "ref": ["oss-infra-db-scm-bi-guide\\index.html（0-1・第7部）"]
+        },
+        {
+          "title": "未確認事項を書いて 1 ファイルに仕上げる",
+          "aim": "公式で確かめられなかった事項と本書の限界を一覧にし、目次・バッジ・検索付きの 1 ファイルの HTML にする。",
+          "screen": { "type": "doc", "title": "第8部 未確認事項・本書の限界" },
+          "ops": [
+            { "text": "未確認事項を並べる", "columns": ["#", "事項", "状態"], "rows": [["1", "Zabbix 8.0 LTS の正式リリース日", "?未確認"], ["2", "AWX の開発再開", "?未確認"], ["7", "Forgejo のライセンス変更", "?二次情報のみ"], ["11", "各ライセンスの法的解釈", "!法的助言ではない"]] },
+            { "text": "本書の位置づけを書く", "lines": ["製品選定の一次スクリーニング用"], "style": "plain" },
+            { "text": "ブラウザで目次と検索を確かめる", "screen": { "type": "browser", "title": "oss-infra-db-scm-bi-guide/index.html" }, "lines": ["掲載製品 約 130 種（一覧表 127 行）", "作成日 2026-09-19"], "stamp": "完成" }
+          ],
+          "ok": ["未確認事項が 12 件、番号付きで並んでいる"],
+          "pit": ["価格は改定が多いので対象外にする。版数は調査時点と書く"],
+          "ref": ["oss-infra-db-scm-bi-guide\\index.html（第8部）", "oss-infra-db-scm-bi-guide\\README.md"]
+        }
+      ]
+    }
+  ]
+}

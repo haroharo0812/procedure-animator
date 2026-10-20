@@ -1,0 +1,195 @@
+{
+  "id": "m365-copilot-spec-sheets",
+  "title": "Microsoft Copilot 技術仕様書・パラメータシート",
+  "category": "技術仕様書・パラメータシート",
+  "kind": "mixed",
+  "summary": "Microsoft 365 Copilot の仕様を公式文書 55 件だけを根拠に、技術仕様書 22 章・パラメータ 438 行（16 区分）・出典一覧表・リリース計画の 4 部にまとめ、スクリプトで Word・Excel を作り、出典 12 件の更新を反映した流れ",
+  "tech": ["HTML", "CSS", "Python（openpyxl）", "Node.js（docx）", "PowerShell（Word COM）", "Microsoft Learn"],
+  "chapters": [
+    {
+      "title": "調査の範囲と方針を決める",
+      "steps": [
+        {
+          "title": "対象と 4 部の文書体系を決める",
+          "aim": "名称が変わりつつある Copilot 製品群の範囲を決め、4 文書の番号・版・参照日をそろえる。",
+          "screen": { "type": "doc", "title": "調査メモ.md - メモ帳" },
+          "ops": [
+            { "text": "対象と名称の扱いを書く", "heading": "■ 対象", "lines": ["Microsoft Copilot（旧 Microsoft 365 Copilot）", "Copilot Chat・Copilot Search・Pages・Notebooks", "Researcher・Analyst・Cowork・エージェント拡張"] },
+            { "text": "4 文書の番号を決める", "columns": ["文書", "文書番号"], "rows": [["第I編 技術仕様書", "MC-SPEC-2026-01"], ["第II編 パラメータシート", "MC-PARAM-2026-01"], ["別冊 出典一覧表", "MC-SRC-2026-01"], ["別紙 リリース計画", "MC-PLAN-2026-01"]] },
+            { "text": "版と参照日を決める", "boxes": [ { "title": "版 1.0", "text": "作成日 2026-09-19", "tone": "blue" }, { "title": "参照日 2026-09-19", "text": "全出典を同日に参照", "tone": "orange" } ] },
+            { "text": "提供前の機能は別紙に分けると決める", "boxes": [ { "title": "別紙 リリース計画", "text": "プレビュー・提供予定・廃止予告", "tone": "purple" } ], "stamp": "4 部構成" }
+          ],
+          "ok": ["4 文書の番号・版・参照日と、別紙に分ける基準が決まっている"],
+          "pit": ["プレビューの機能を本編に混ぜると、確定した仕様と区別できなくなる"],
+          "ref": ["m365-copilot-spec-sheets\\index.html", "m365-copilot-spec-sheets\\04_release_plan.html"]
+        },
+        {
+          "title": "情報源と検証レベルを決める",
+          "aim": "採用する情報源を 3 つに限り、本文を読めたかどうかを A・B の検証レベルで区別する。",
+          "screen": { "type": "doc", "title": "調査メモ.md - メモ帳" },
+          "ops": [
+            { "text": "採用する情報源を決める", "columns": ["情報源", "使い方"], "rows": [["+Microsoft Learn", "主たる根拠"], ["+サービス記述書", "クラウド別の提供可否"], ["+Microsoft Support", "Learn に無い上限（S-50 以降）"]] },
+            { "text": "採用しない情報源を決める", "lines": ["Microsoft 以外のブログ・ニュース", "Microsoft Q&A の回答", "価格ページの表示価格"], "style": "plain" },
+            { "text": "検証レベルを 2 段にする", "columns": ["レベル", "意味", "件数"], "rows": [["A", "本文を取得して確認", "+53"], ["B", "本文を取得できず", "?2"]] },
+            { "text": "扱わない領域を挙げる", "lines": ["Security Copilot・GitHub Copilot", "消費者向け Copilot・Agent 365 の全般"], "style": "plain", "stamp": "方針" }
+          ],
+          "ok": ["情報源・検証レベル・扱わない領域が出典一覧表に書ける形になっている"],
+          "pit": ["Support の記事は Learn と ID 帯を分けておく（S-50 以降）。根拠の強さが区別できる"],
+          "ref": ["m365-copilot-spec-sheets\\03_source_list.html（1. 出典の採用方針・4. 本書で扱わなかった領域）"]
+        }
+      ]
+    },
+    {
+      "title": "出典を集めて一覧表にする",
+      "steps": [
+        {
+          "title": "55 件を集めて 7 つの表に分ける",
+          "aim": "値の根拠になる記事を集めて ID を振り、分野ごとに 7 つの表に分けて並べる。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/en-us/microsoft-365/copilot/…" },
+          "ops": [
+            { "text": "ライセンスと要件の記事から集める", "columns": ["ID", "原題", "日付"], "rows": [["S-01", "License Options for Microsoft Copilot", "2026-09-17"], ["S-02", "Minimum requirements …", "2026-09-08"], ["S-03", "App and network requirements …", "2026-09-08"]] },
+            { "text": "分野ごとに 7 つの表を作る", "screen": { "type": "editor", "title": "03_source_list.html" }, "lines": ["2.1 Copilot 本体・アーキテクチャ・ライセンス", "2.2 グラウンディング・検索・モデル", "2.4 エージェント・拡張性", "2.5 管理・課金・Frontier", "2.7 計測・政府クラウド・リリース情報"], "style": "plain" },
+            { "text": "月次で見る出典を第 3 節に挙げる", "columns": ["出典", "理由"], "rows": [["S-04", "クラウド別の提供可否"], ["S-07", "管理センターの設定項目"], ["S-25", "Anthropic モデル"], ["S-27", "リリースノート（隔週）"]], "stamp": "55 件" }
+          ],
+          "ok": ["55 件すべてに ID・原題・日付・URL があり、月次で見る 8 件が書いてある"],
+          "pit": ["Message center の通知は出典より先に見る。モデル変更は個別通知されないことがある"],
+          "ref": ["m365-copilot-spec-sheets\\03_source_list.html（2. 出典一覧・3. 更新時の確認手順）"]
+        }
+      ]
+    },
+    {
+      "title": "4 つの文書を書く",
+      "steps": [
+        {
+          "title": "16 区分で 438 行のパラメータシートを作る",
+          "aim": "ライセンスから政府クラウドまで 16 区分に分け、7 列の表に値と出典 ID を入れて印を付ける。",
+          "screen": { "type": "editor", "title": "02_parameter_sheet.html" },
+          "ops": [
+            { "text": "16 区分と略号を決める", "columns": ["略号", "区分", "件数"], "rows": [["LIC", "ライセンス・SKU", "30"], ["AGT", "エージェント・拡張性", "52"], ["ADM", "管理設定", "38"], ["SEC", "セキュリティ・データ保護", "32"], ["GOV", "政府クラウド・地域", "20"]] },
+            { "text": "1 行 1 項目で記入する", "columns": ["ID", "パラメータ", "範囲・上限", "出典"], "rows": [["LIC-001", "製品名称（現行）", "旧称 → Microsoft Copilot", "S-08"], ["LIC-002", "ライセンス階層", "Basic／Premium の 3 階層", "S-06"]] },
+            { "text": "印を付ける", "columns": ["印", "数"], "rows": [["!非サポート", "21"], ["!未確認", "4"], ["変更不可", "2"]], "mark": "CON-016・BIL-012 ほか" },
+            { "text": "全 16 区分を入れ終える", "progress": "438 行", "stamp": "438 行" }
+          ],
+          "ok": ["438 行すべてに出典 ID があり、凡例に印の意味がある"],
+          "pit": ["名称の新旧が混ざりやすい。LIC-001 に現行名と旧称の対応を置く"],
+          "ref": ["m365-copilot-spec-sheets\\02_parameter_sheet.html"]
+        },
+        {
+          "title": "22 章の技術仕様書を書く",
+          "aim": "製品体系 → 仕組み → 体験 → 拡張 → 管理・課金 → 保護 → 計測の順に 22 章を書き、章末に区分と出典を示す。",
+          "screen": { "type": "editor", "title": "01_technical_spec.html（目次）" },
+          "ops": [
+            { "text": "前半に体系と仕組みを置く", "lines": ["1. 本書の範囲と名称の取り扱い", "3. アーキテクチャと処理フロー", "4. セマンティックインデックスとグラウンディング", "5. AI モデルと AI プロバイダー"], "style": "plain" },
+            { "text": "中盤に体験と拡張を置く", "lines": ["10. Copilot Chat・Copilot Search", "13. エージェントによる拡張", "16. 管理（Copilot Control System）", "17. 課金モデル（Copilot Credits）"], "style": "plain" },
+            { "text": "最後に制約・未確認・期日をまとめる", "lines": ["*22. 制約事項・未確認事項・時間軸で管理すべき確定事項"], "style": "plain" },
+            { "text": "各章末に対応する区分と出典 ID を書く", "boxes": [ { "title": "章末", "tone": "blue" }, { "title": "区分 LIC・ADM", "tone": "green" }, { "title": "S-xx", "tone": "orange" } ], "flow": true, "stamp": "22 章" }
+          ],
+          "ok": ["目次に 22 章が並び、22.3 の未確認とパラメータの未確認が対応している"],
+          "pit": ["推定値を書かない。値が見当たらなければ「未確認」と書く"],
+          "ref": ["m365-copilot-spec-sheets\\01_technical_spec.html"]
+        },
+        {
+          "title": "別紙のリリース計画を書く",
+          "aim": "一般提供に至っていない機能と廃止予告を区分して別紙にまとめ、時間軸を追えるようにする。",
+          "screen": { "type": "editor", "title": "04_release_plan.html" },
+          "ops": [
+            { "text": "8 つの節を並べる", "lines": ["1. 区分の定義", "2. プレビュー段階の機能", "3. 提供予定として公式に記載されている事項", "4. 廃止・変更が予告されている事項", "5. 2026 年に一般提供された主な機能", "6. 月次ブログ記載の予定（検証レベル B）", "7. 追跡するための情報源", "8. 運用するうえでの確定事実"], "style": "plain" },
+            { "text": "検証レベル B の情報は節を分けて書く", "note": { "title": "S-53・S-54", "text": "本文未取得。該当箇所に注記する", "tone": "orange" }, "stamp": "別紙" }
+          ],
+          "ok": ["8 節がそろい、レベル B の項目に注記がある"],
+          "pit": ["提供予定日は変わりやすい。参照日 2026-09-19 時点と必ず書く"],
+          "ref": ["m365-copilot-spec-sheets\\04_release_plan.html"]
+        },
+        {
+          "title": "入口の index.html を作り件数をそろえる",
+          "aim": "4 文書への入口を作り、区分一覧と期日の抜粋を載せて件数を各文書とそろえる。",
+          "screen": { "type": "browser", "title": "m365-copilot-spec-sheets/index.html" },
+          "ops": [
+            { "text": "文書体系と出典の内訳を書く", "lines": ["第I編／第II編／別冊／別紙（MC-PLAN-2026-01）", "出典 55 件（本文確認 53・本文未取得 2）"] },
+            { "text": "節を並べる", "lines": ["文書構成", "パラメータ区分一覧", "本文書一式の使い方", "時間軸で管理すべき確定事項（抜粋）", "ファイル構成"] },
+            { "text": "件数をそろえる", "columns": ["項目", "件数"], "rows": [["章", "22"], ["区分", "16"], ["パラメータ", "438"], ["出典", "55"]], "stamp": "件数一致" }
+          ],
+          "ok": ["index.html と各文書の件数が同じ"],
+          "pit": ["別紙の期日と index.html の抜粋が食い違わないよう、直すときは両方見る"],
+          "ref": ["m365-copilot-spec-sheets\\index.html"]
+        }
+      ]
+    },
+    {
+      "title": "スクリプトで Word・Excel を作る",
+      "steps": [
+        {
+          "title": "extract.py で HTML を中間 JSON にする",
+          "aim": "4 つの HTML を木構造で読み、Word と Excel の両方が使う中間 JSON を作る。",
+          "screen": { "type": "editor", "title": "build\\extract.py" },
+          "ops": [
+            { "text": "本文でない部分を読み飛ばす決まりを書く", "style": "code", "lines": ["SKIP_TAGS = {\"nav\", \"footer\", \"script\", \"style\", \"head\"}", "SKIP_CLASS = {\"docmeta\", \"toc\", \"cards\", \"filter\"}"] },
+            { "text": "実行して 4 つの JSON を作る", "screen": { "type": "terminal", "title": "ターミナル - m365-copilot-spec-sheets" }, "lines": ["> python build/extract.py"] },
+            { "text": "build\\content にできたことを確かめる", "screen": { "type": "explorer", "title": "Desktop\\Calude\\m365-copilot-spec-sheets\\build\\content" }, "files": ["01_technical_spec.json", "02_parameter_sheet.json", "03_source_list.json", "04_release_plan.json"], "stamp": "中間 JSON" }
+          ],
+          "ok": ["build\\content に 4 つの JSON がある"],
+          "pit": ["HTML を直したら extract.py からやり直す。JSON を手で直さない"],
+          "ref": ["m365-copilot-spec-sheets\\build\\extract.py", "m365-copilot-spec-sheets\\build\\content\\02_parameter_sheet.json"]
+        },
+        {
+          "title": "make_docx.js と finalize_docx.ps1 で Word にする",
+          "aim": "中間 JSON から表紙・改訂履歴・目次付きの docx を作り、Word COM で目次とページ番号を確定させる。",
+          "screen": { "type": "terminal", "title": "ターミナル - m365-copilot-spec-sheets" },
+          "ops": [
+            { "text": "docx を組み立てる", "lines": ["> node build/make_docx.js"], "boxes": [ { "title": "表紙", "tone": "blue" }, { "title": "改訂履歴", "tone": "gray" }, { "title": "目次（見出し 1〜3）", "tone": "green" }, { "title": "本文", "tone": "orange" } ], "flow": true },
+            { "text": "Word COM で目次とフィールドを 2 回更新して保存する", "lines": ["> powershell -File build/finalize_docx.ps1 -Path …docx", "  pages=… words=… tables=…"] },
+            { "text": "できたファイルを確かめる", "screen": { "type": "explorer", "title": "Desktop\\Calude\\m365-copilot-spec-sheets" }, "files": ["MC-SPEC-2026-01_Microsoft_Copilot技術仕様書_v1.0.docx", "~WRD0001.tmp"], "mark": "Word の一時ファイルが残る", "stamp": "Word 版" }
+          ],
+          "ok": ["docx の目次にページ番号が入っている"],
+          "pit": ["Word を COM で動かすと ~WRD0001.tmp が残ることがある。配る前に消すか除外する"],
+          "ref": ["m365-copilot-spec-sheets\\build\\make_docx.js", "m365-copilot-spec-sheets\\build\\finalize_docx.ps1"]
+        },
+        {
+          "title": "make_xlsx.py で Excel にする",
+          "aim": "パラメータと出典の JSON から、絞り込みと未確認の抜き出しができる 5 シートの Excel を作る。",
+          "screen": { "type": "editor", "title": "build\\make_xlsx.py" },
+          "ops": [
+            { "text": "文書情報を定数で持つ", "style": "code", "lines": ["DOC_NO = \"MC-PARAM-2026-01\"", "VERSION = \"1.0\"", "ISSUE_DATE = \"2026-09-20\"", "SURVEY_DATE = \"2026-09-19\""] },
+            { "text": "5 枚のシートを作る", "columns": ["シート", "中身"], "rows": [["表紙", "文書情報"], ["区分一覧", "16 区分"], ["パラメータ一覧", "438 行・枠の固定 D5"], ["未確認一覧", "未確認の行"], ["出典一覧", "55 件"]] },
+            { "text": "実行する", "screen": { "type": "terminal", "title": "ターミナル - m365-copilot-spec-sheets" }, "lines": ["> python build/make_xlsx.py", "  groups=16 params=438 sources=55", "  written: …MC-PARAM-2026-01_…_v1.0.xlsx"], "stamp": "Excel 版" }
+          ],
+          "ok": ["パラメータ一覧が 438 行で、未確認一覧に印の付いた行がある"],
+          "pit": ["発行日（2026-09-20）と参照日（2026-09-19）を取り違えない"],
+          "ref": ["m365-copilot-spec-sheets\\build\\make_xlsx.py", "m365-copilot-spec-sheets\\MC-PARAM-2026-01_Microsoft_Copilotパラメータシート_v1.0.xlsx"]
+        }
+      ]
+    },
+    {
+      "title": "最新の情報に合わせる",
+      "steps": [
+        {
+          "title": "更新確認と値の照合を行う",
+          "aim": "調査結果ビューアーで 55 件を取り直し、記事の日付が新しい出典と見直す行を洗い出す。",
+          "screen": { "type": "terminal", "title": "ターミナル - entra-ad-spec-viewer" },
+          "ops": [
+            { "text": "更新確認を実行する", "lines": ["> SpecViewer.Cli.exe check --folder m365-copilot", "  更新あり 12 件（S-01 S-03 S-07 S-11 …）"] },
+            { "text": "記録した値を本文と照合する", "lines": ["> SpecViewer.Cli.exe verify --folder m365-copilot", "  対象 404 行", "+  一致 275　照合語なし 127　本文なし 0", "!  要確認 2"] },
+            { "text": "更新ありの出典を原典で読み直す", "note": { "title": "影響パラメータ", "text": "その出典を根拠にする ID を見直す", "tone": "orange" }, "stamp": "見直し 12 件" }
+          ],
+          "ok": ["更新ありの 12 件と、見直すパラメータが分かっている"],
+          "pit": ["Copilot は変化が速い。四半期を待たず月次で見る出典を決めておく"],
+          "ref": ["entra-ad-spec-viewer\\build\\要見直しパラメータ.md", "entra-ad-spec-viewer\\build\\値の照合_報告.md"]
+        },
+        {
+          "title": "日付と Copilot Chat 関連の値を直して記録する",
+          "aim": "12 件の文書更新日を書き戻し、原典で変わっていた値を直して git に残す。",
+          "screen": { "type": "editor", "title": "02_parameter_sheet.html" },
+          "ops": [
+            { "text": "変わっていた値を直す", "columns": ["ID", "直した内容"], "rows": [["LIC-024", "Copilot Chat の対象ライセンス"], ["ADM-017", "米国政府クラウドのピン留め"], ["ADM-035", "Edge の Copilot 制御ポリシー"], ["SEC-030", "RCD のサイト数：上限なし"]] },
+            { "text": "出典一覧表の日付を書き戻す", "screen": { "type": "editor", "title": "03_source_list.html" }, "columns": ["ID", "変更前", "変更後"], "rows": [["S-01", "2026-09-17", "+2026-09-25"], ["S-03", "2026-09-08", "+2026-09-24"]] },
+            { "text": "バックアップを確かめる", "screen": { "type": "explorer", "title": "Desktop\\Calude\\m365-copilot-spec-sheets" }, "files": ["02_parameter_sheet.html.bak_20260929142642", "02_parameter_sheet.html.bak_20260929143554", "03_source_list.html.bak_20260929143520"] },
+            { "text": "README を足して履歴を確かめる", "screen": { "type": "terminal", "title": "ターミナル - m365-copilot-spec-sheets" }, "lines": ["> git log --oneline", "44b3f45 README を追加（概要・収録ファイル・補足）", "a48377d 更新のあった出典 12 件の日付と、…の値を更新", "2629d19 初期取り込み"], "stamp": "最新化" }
+          ],
+          "ok": ["12 件の日付が新しく、直した 4 行が原典と一致する"],
+          "pit": ["直した値は Word・Excel にも効く。extract.py から作り直す"],
+          "ref": ["m365-copilot-spec-sheets\\02_parameter_sheet.html", "m365-copilot-spec-sheets\\README.md"]
+        }
+      ]
+    }
+  ]
+}

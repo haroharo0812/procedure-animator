@@ -1,0 +1,191 @@
+{
+  "id": "copilot-admin-role-request",
+  "title": "M365 Copilot 運用管理 管理者ロール付与申請書",
+  "category": "提案書・申請書・統制文書",
+  "kind": "research",
+  "summary": "グローバル閲覧者だけの状態から、Copilot 設定の管理・両管理センターでの起票・Dataverse 監査ログ閲覧に要るロールを Microsoft Learn で選び、申請書（HTML）と利用誓約書（Word）にまとめた流れ",
+  "tech": ["HTML", "Word", "Microsoft Entra ID", "Power Platform", "Microsoft Purview"],
+  "chapters": [
+    {
+      "title": "申請の前提を決める",
+      "steps": [
+        {
+          "title": "現状と要件を書き出す",
+          "aim": "いま持っている権限と、できるようにしたい作業を並べ、申請するロールの範囲を決める土台にする。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "現状の権限を書く", "heading": "■ 現状", "lines": ["グローバル閲覧者（Global Reader）のみ", "既定（Default）環境以外は参照できない"] },
+            { "text": "やりたい作業を 4 つ書く", "heading": "■ 要件", "lines": ["Copilot 設定の確認・変更", "M365・PPAC 両方でのサポート起票", "複数環境の管理", "*Dataverse ログは見るが会話内容は見ない"], "mark": "最後の 1 つが設計の鍵" },
+            { "text": "提出先と申請日を決める", "fields": [ { "label": "提出先", "value": "情報システム部門責任者" }, { "label": "申請日", "value": "2026年7月26日" } ], "stamp": "要件確定" }
+          ],
+          "ok": ["現状・要件 4 つ・提出先・申請日がメモにある"],
+          "pit": ["「都度申請が難しい」という趣旨を書き落とすと、環境単位のロールで足りると誤解される"],
+          "ref": ["copilot-admin-role-request\\copilot-admin-role-request.html（header）"]
+        },
+        {
+          "title": "Microsoft Learn の出典を集める",
+          "aim": "ロールの定義・起票の前提・監査の権限を、日本語版 Microsoft Learn の該当ページで裏付ける。",
+          "screen": { "type": "browser", "title": "https://learn.microsoft.com/ja-jp/" },
+          "ops": [
+            { "text": "Entra 組み込みロールの各アンカーを開く", "lines": ["permissions-reference#ai-administrator", "#power-platform-administrator", "#service-support-administrator", "#global-reader"], "style": "plain" },
+            { "text": "起票の前提ページを開く", "lines": ["microsoft-365/admin/get-help-support", "power-platform/admin/get-help-support"], "style": "plain" },
+            { "text": "監査と会話記録のページを開く", "lines": ["power-platform/admin/manage-dataverse-auditing", "copilot-studio/admin-transcript-controls", "purview/audit-search ・ audit-copilot"], "style": "plain" },
+            { "text": "出典一覧に 14 件を控える", "columns": ["分野", "件数"], "rows": [["Entra ロール・Copilot 管理", "4"], ["サポート起票", "2"], ["PP 管理者・自己昇格", "2"], ["Dataverse・会話記録", "4"], ["Purview 監査", "2"]], "stamp": "出典 14 件" }
+          ],
+          "ok": ["第 10 章の出典一覧に 14 件があり、本文の論拠と対応する"],
+          "pit": ["日本語版は機械翻訳を含む。申請直前に英語版原文で再確認する"],
+          "ref": ["copilot-admin-role-request\\copilot-admin-role-request.html（10. 出典一覧）"]
+        },
+        {
+          "title": "申請の前提を 3 つ明記する",
+          "aim": "最高権限は求めない・誓約書が条件・都度申請を避ける、の 3 点を冒頭で言い切り、審査側の不安を先に消す。",
+          "screen": { "type": "stage", "title": "1. 本申請の前提（明記事項）" },
+          "ops": [
+            { "text": "① グローバル管理者は対象外と書く", "boxes": [ { "title": "①", "text": "グローバル管理者は対象外", "tone": "red" } ] },
+            { "text": "② 誓約書への署名を前提条件にする", "boxes": [ { "title": "②", "text": "誓約書への署名が前提", "tone": "orange" } ] },
+            { "text": "③ 都度申請を避ける趣旨を書く", "boxes": [ { "title": "③", "text": "作業のたびの個別申請を避ける", "tone": "blue" } ] },
+            { "text": "最小特権の原則を根拠に引く", "note": { "title": "根拠", "text": "Copilot シナリオの管理：最も少ないロールを使う", "tone": "gray" }, "stamp": "前提 3 点" }
+          ],
+          "ok": ["第 1 章に ①〜③ の 3 つの枠がある"],
+          "pit": ["① を書かないと、全権限を求める申請に見える"],
+          "ref": ["copilot-admin-role-request\\copilot-admin-role-request.html（1. 本申請の前提）"]
+        }
+      ]
+    },
+    {
+      "title": "付与するロールを選ぶ",
+      "steps": [
+        {
+          "title": "付与を依頼するロールを一覧にする",
+          "aim": "必須・推奨・継続保有の区分と割当場所を 1 表にまとめ、何をどこで付与するかを一目で分かるようにする。",
+          "screen": { "type": "doc", "title": "2-1. 本申請で付与を依頼するロール" },
+          "ops": [
+            { "text": "Entra ID で付与するロールを並べる", "columns": ["ロール", "区分", "割当場所"], "rows": [["AI 管理者", "!必須", "Entra ID"], ["Power Platform 管理者", "!必須", "Entra ID"], ["サービス サポート管理者", "?推奨", "Entra ID"], ["グローバル閲覧者", "+継続保有", "Entra ID"]] },
+            { "text": "Entra ロール以外の 2 つを足す", "rows": [["監査閲覧用 DV ロール", "!必須（設計要）", "各 Dataverse 環境"], ["監査閲覧者", "?推奨", "Purview ポータル"]], "mark": "割当場所が別" },
+            { "text": "区分の凡例を添える", "boxes": [ { "title": "必須", "tone": "red" }, { "title": "推奨", "tone": "orange" }, { "title": "継続保有", "tone": "green" }, { "title": "対象外", "tone": "gray" } ], "stamp": "6 ロール" }
+          ],
+          "ok": ["6 ロールすべてに区分・割当場所・主な用途がある"],
+          "pit": ["監査閲覧者は Entra ロールではない。Purview 側で別に割り当てる"],
+          "ref": ["copilot-admin-role-request\\copilot-admin-role-request.html（2-1）"]
+        },
+        {
+          "title": "対象外のロールを理由付きで並べる",
+          "aim": "今回は求めないロールと、必要になる場面を先に示し、後で別途申請するときの手掛かりにする。",
+          "screen": { "type": "doc", "title": "2-2. 本申請の対象外とする事項" },
+          "ops": [
+            { "text": "別途申請とするロールを 4 つ書く", "columns": ["ロール", "必要になり得る場面"], "rows": [["検索管理者", "Copilot コネクタ管理"], ["SharePoint 管理者", "過剰共有対策の設定"], ["Teams 管理者", "会議の Copilot 設定"], ["Office アプリ管理者", "クラウドポリシー"]] },
+            { "text": "申請不要・対象外の 2 つを書く", "rows": [["メッセージ センター閲覧者", "+申請不要（GR で可）"], ["グローバル管理者", "!対象外（インフラ管理者）"]] },
+            { "text": "コネクタ管理は委任で済むと添える", "note": { "title": "委任構成", "text": "コネクタ管理は AI 管理者へ委任できる", "tone": "blue" }, "stamp": "対象外 6 件" }
+          ],
+          "ok": ["対象外 6 件に区分と場面が書かれている"],
+          "pit": ["「将来も不要」と「今回は不要」を混ぜない"],
+          "ref": ["copilot-admin-role-request\\copilot-admin-role-request.html（2-2・3-4）"]
+        },
+        {
+          "title": "Entra ID と Power Platform のロール詳細を書く",
+          "aim": "ロールごとに Learn の定義・できること・今回の要件との対応をカードにし、選んだ理由を示す。",
+          "screen": { "type": "stage", "title": "3. Entra ID ロール / 4. Power Platform ロール" },
+          "ops": [
+            { "text": "Entra 側の 3 ロールをカードにする", "boxes": [ { "title": "3-1 AI 管理者", "text": "Copilot 設定の変更・M365 起票", "tone": "red" }, { "title": "3-2 サポート管理者", "text": "起票専用・代理者用", "tone": "orange" }, { "title": "3-3 グローバル閲覧者", "text": "範囲外設定の読み取り", "tone": "green" } ] },
+            { "text": "Power Platform 管理者をカードにする", "boxes": [ { "title": "4-1 PP 管理者", "text": "全環境・DLP・PPAC 起票", "tone": "red" } ] },
+            { "text": "推奨しない代替案を 2 つ書く", "columns": ["ロール", "推奨しない理由"], "rows": [["Dynamics 365 管理者", "SG のメンバーが必要"], ["環境管理者", "環境ごとに追加申請"]] },
+            { "text": "会話内容アクセスとの関係を注意書きする", "note": { "title": "重要", "text": "PP 管理者はシステム管理者へ自己昇格できる", "tone": "orange" }, "stamp": "ロールカード" }
+          ],
+          "ok": ["各カードに区分の札（必須・推奨・継続保有）と論拠がある"],
+          "pit": ["PP 管理者は SG で関連付けできない。ユーザーへ直接割り当てる"],
+          "ref": ["copilot-admin-role-request\\copilot-admin-role-request.html（3. と 4.）"]
+        }
+      ]
+    },
+    {
+      "title": "起票と監査の権限を設計する",
+      "steps": [
+        {
+          "title": "サポート起票の権限マトリクスを作る",
+          "aim": "M365 管理センターと PPAC で起票の条件が違うことを表にし、申請ロールで両方に起票できると示す。",
+          "screen": { "type": "doc", "title": "5. サポート起票の権限マトリクス" },
+          "ops": [
+            { "text": "起票場所ごとに起票できるロールを書く", "columns": ["起票場所", "起票できるロール"], "rows": [["M365 管理センター", "AI 管理者・SSA"], ["PPAC", "PP 管理者"]] },
+            { "text": "起票できないロールを書き添える", "rows": [["（共通）", "!グローバル閲覧者は不可"]] },
+            { "text": "PPAC はサポートプランが必須と書く", "note": { "title": "PPAC の前提", "text": "ロールがあってもプランがないと起票できない", "tone": "orange" }, "stamp": "両センター" }
+          ],
+          "ok": ["2 つの管理センターそれぞれに根拠の出典がある"],
+          "pit": ["Learn の「サービス管理者」表記が Entra のどのロールか未確定（第 9 章へ）"],
+          "ref": ["copilot-admin-role-request\\copilot-admin-role-request.html（5.）"]
+        },
+        {
+          "title": "「会話内容は見ない」権限を設計する",
+          "aim": "Dataverse の監査ログと会話トランスクリプトが別の権限で守られていることを使い、ログだけ見られるロールを作る。",
+          "screen": { "type": "doc", "title": "6. Dataverse ログ閲覧" },
+          "ops": [
+            { "text": "2 つのデータの置き場と権限を比べる", "columns": ["データ", "閲覧に要る権限"], "rows": [["監査ログ", "+監査履歴・概要ビューの表示"], ["会話トランスクリプト", "!Bot Transcript Viewer"]] },
+            { "text": "付与するものと除外するものを書く", "lines": ["付与: 監査履歴と概要ビューの表示特権", "除外: Bot Transcript Viewer", "除外: Conversation Transcript の読み取り"], "style": "bullets", "mark": "除外を明記する" },
+            { "text": "監査の管理操作に要る権限を参考に書く", "lines": ["有効化・保持期間: システム管理者など", "ログの削除: 別特権（閲覧ロールに含めない）"], "style": "bullets", "stamp": "見ない設計" }
+          ],
+          "ok": ["付与と除外が対になって書かれている"],
+          "pit": ["既定のセキュリティロールにどの特権が入るかは未確認。環境で確かめる"],
+          "ref": ["copilot-admin-role-request\\copilot-admin-role-request.html（6.）"]
+        },
+        {
+          "title": "Purview 監査の割当を書く",
+          "aim": "Copilot の利用イベントは Purview の統合監査ログに残るため、Entra とは別枠の役割グループを選ぶ。",
+          "screen": { "type": "doc", "title": "7. Microsoft Purview 監査" },
+          "ops": [
+            { "text": "記録されるイベントを書く", "lines": ["CopilotInteraction として統合監査ログに残る"], "style": "plain" },
+            { "text": "2 つの役割グループを比べる", "columns": ["役割グループ", "できること"], "rows": [["監査閲覧者", "+検索とエクスポートのみ"], ["監査マネージャー", "監査設定の管理まで"]] },
+            { "text": "本文が記録されない点を添える", "note": { "title": "会話内容との関係", "text": "プロンプトと応答の本文は記録されない", "tone": "green" }, "stamp": "閲覧で十分" }
+          ],
+          "ok": ["監査閲覧者を選んだ理由が書かれている"],
+          "pit": ["割り当ては Purview ポータルの「ロールとスコープ」で行う"],
+          "ref": ["copilot-admin-role-request\\copilot-admin-role-request.html（7.）"]
+        }
+      ]
+    },
+    {
+      "title": "申請内容をまとめる",
+      "steps": [
+        {
+          "title": "依頼作業の別表と未確認事項を書く",
+          "aim": "付与・作成の作業を番号付きの別表にし、申請の前提に響く未確認事項を正直に並べる。",
+          "screen": { "type": "doc", "title": "8. 申請内容まとめ / 9. 未確認事項" },
+          "ops": [
+            { "text": "依頼作業を #1〜#6 で並べる", "columns": ["#", "依頼内容", "場所"], "rows": [["1", "AI 管理者の付与", "Entra ID"], ["2", "PP 管理者の付与", "Entra ID"], ["3", "SSA の付与", "Entra ID"], ["4", "GR の継続", "現状維持"], ["5", "監査閲覧ロールの作成", "各 DV 環境"], ["6", "監査閲覧者へ追加", "Purview"]] },
+            { "text": "申請書への明記事項を 2 つ書く", "lines": ["① GA は対象外（インフラ管理者が保有）", "② 付与は誓約書の提出が条件"], "style": "bullets" },
+            { "text": "未確認事項 5 件を並べる", "lines": ["PPAC の「サービス管理者」の正体", "AI 管理者による M365 起票の実画面", "Office アプリ管理者のポリシー権限", "サポートプランの有無", "既定ロールでの監査閲覧可否"], "style": "bullets", "stamp": "別表 6 件" }
+          ],
+          "ok": ["別表 6 件と未確認事項 5 件がそろっている"],
+          "pit": ["未確認のまま断定しない（実画面と原文で確かめる）"],
+          "ref": ["copilot-admin-role-request\\copilot-admin-role-request.html（8. と 9.）"]
+        },
+        {
+          "title": "利用誓約書を Word で作る",
+          "aim": "申請書の前提②に対応する誓約書を、第 1〜11 条と対象権限の別表、署名欄で作る。",
+          "screen": { "type": "doc", "title": "管理者ロール利用誓約書.docx - Word" },
+          "ops": [
+            { "text": "宛先と前文を書く", "lines": ["情報システム部門責任者 殿", "2026年7月26日付の申請書に基づく権限の利用"], "style": "plain" },
+            { "text": "第 1〜11 条を書く", "lines": ["第1条 利用目的の限定 / 第2条 守秘義務", "*第3条 会話内容への非アクセス", "*第4条 システム管理者への自己昇格の制限", "第5条 設定変更の記録 / 第6条 事前承認", "第7条 アカウント管理 / 第8条 監査への同意", "第9条 報告 / 第10条 返上 / 第11条 違反時"], "style": "bullets", "mark": "申請書 6 章・4 章と対応" },
+            { "text": "対象権限の別表 6 行を付ける", "columns": ["ロール", "割当場所"], "rows": [["AI 管理者", "Entra ID"], ["PP 管理者", "Entra ID"], ["SSA", "Entra ID"], ["監査閲覧用ロール", "各 DV 環境"], ["監査閲覧者", "Purview"], ["GR（継続）", "Entra ID"]] },
+            { "text": "誓約日・所属・氏名の署名欄を置く", "fields": [ { "label": "誓約日", "value": "　年　月　日" }, { "label": "氏名", "value": "＿＿＿＿＿＿ 印" } ], "stamp": "誓約書" }
+          ],
+          "ok": ["別表の 6 権限が申請書の別表と一致している"],
+          "pit": ["第 3 条（会話内容）と第 4 条（自己昇格）が無いと、申請書の設計の裏付けにならない"],
+          "ref": ["copilot-admin-role-request\\管理者ロール利用誓約書.docx"]
+        },
+        {
+          "title": "HTML に仕上げて保管する",
+          "aim": "区分の札・色付きの枠・ロールカードで読みやすくし、README を添えて git に記録する。",
+          "screen": { "type": "editor", "title": "copilot-admin-role-request.html" },
+          "ops": [
+            { "text": "区分の札を CSS で作る", "lines": [".badge{ … }", ".b-must{ … }  /* 必須 */", ".b-rec{ … }   /* 推奨 */", ".b-keep{ … }  /* 継続保有 */", ".b-no{ … }    /* 対象外 */"] },
+            { "text": "ロールカードと色付きの枠を作る", "lines": [".rolecard .rc-head{ … }", ".box-red / .box-green / .box-amber / .box-blue"] },
+            { "text": "基準日を末尾に書く", "lines": ["※2026年7月26日時点の Microsoft Learn に基づく"], "style": "plain" },
+            { "text": "収録ファイルと README を確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\copilot-admin-role-request" }, "files": ["copilot-admin-role-request.html", "管理者ロール利用誓約書.docx", "README.md"], "stamp": "保管" }
+          ],
+          "ok": ["git log に初期取り込みと README 追加の 2 件がある"],
+          "pit": ["申請者名は（氏名記入）のまま。提出前に書き入れる"],
+          "ref": ["copilot-admin-role-request\\copilot-admin-role-request.html", "copilot-admin-role-request\\README.md"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,243 @@
+{
+  "id": "source-tutorial-generator-java",
+  "title": "ソースコード解説手順書ジェネレーター (Java版)",
+  "category": "Java アプリ",
+  "kind": "dev",
+  "summary": "Java（Maven）のソースを読み込んで SQL Server に登録し、VS Code + Maven + JDK で作り直す手順書を自動生成する Swing アプリを、解析・組み立て・公式仕様の取り込み・書き出しの順に作り、jpackage で配布した流れ",
+  "tech": ["Java 25", "Swing", "Maven", "SQL Server 2022 Express", "JDBC", "JUnit 5", "jpackage"],
+  "chapters": [
+    {
+      "title": "作るものを決める",
+      "steps": [
+        {
+          "title": "読む対象と手順書の形を決める",
+          "aim": "C# 版をアプリも読む対象も Java に置き換え、何を読んで手順書のどこに載せるかを決める。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "読む対象と扱いを決める", "columns": ["読むもの", "手順書での扱い"], "rows": [["pom.xml", "プロジェクトの作り方・依存"], ["src/main・test の .java", "1 ファイル 1 手順"], ["db/*.sql", "データベースの章"], ["build.ps1（jpackage）", "EXE にする章"], ["target/・.class など", "?自動生成として説明だけ"]] },
+            { "text": "手順書の章立てを決める", "lines": ["1. この手順書で作るもの / 2. 開発環境", "3. Maven のプロジェクト / 4. パッケージ", "5. データベース / 6〜17. 層ごとのソース", "18. 自動生成 / 19〜21. ビルド・実行・テスト", "22. EXE にする / 23. 用語集"] },
+            { "text": "作り直す環境を決める", "boxes": [{ "title": "VS Code", "text": "Extension Pack for Java", "tone": "blue" }, { "title": "Maven", "tone": "green" }, { "title": "JDK", "text": "winget で OpenJDK 25", "tone": "orange" }], "stamp": "対象決定" }
+          ],
+          "ok": ["Java 専用（Gradle は .java だけをソースとして読む）と決まっている"],
+          "pit": ["C# / JavaScript は C# 版に任せ、対象を広げすぎない"],
+          "ref": ["source-tutorial-generator-java\\README.md（読める対象・何が出てくるか）"]
+        },
+        {
+          "title": "画面の流れを ① → ④ → ⑥ に決める",
+          "aim": "登録・生成・書き出しの 3 段階と、公式の取り込み ⑦ を 7 つのタブに割り当て、次にやることが分かる画面にする。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md（8. 画面）" },
+          "ops": [
+            { "text": "7 つのタブを決める", "columns": ["タブ", "クラス"], "rows": [["① ソース登録", "RegisterView"], ["② ソース閲覧", "SourceBrowserView"], ["③ 解析結果", "AnalysisView"], ["④ 手順書を作る", "GenerateView"], ["⑤ 手順書を読む", "ReaderView"], ["⑥ 書き出し", "ExportView"], ["⑦ 定義の更新", "DefinitionView"]] },
+            { "text": "進め方の 3 段階を決める", "boxes": [{ "title": "① 取り込む", "text": "読み込んで解析 → 登録", "tone": "blue" }, { "title": "④ 作る", "text": "手順書を生成する", "tone": "green" }, { "title": "⑥ ファイルにする", "text": "書き出す", "tone": "orange" }], "flow": true },
+            { "text": "画面の方針を決める", "heading": "■ 方針", "lines": ["どのタブの下にも「次にやること」の帯", "押せないボタンには押せない理由を出す", "時間のかかる処理は SwingWorker で裏へ"], "stamp": "流れ決定" }
+          ],
+          "ok": ["登録しただけでは手順書ができないことが画面で分かる"],
+          "pit": ["⑦ は ①→④→⑥ から外れるので、画面の上端に常に見せる"],
+          "ref": ["source-tutorial-generator-java\\docs\\設計書.md（8. 画面）"]
+        }
+      ]
+    },
+    {
+      "title": "プロジェクトとデータベースを作る",
+      "steps": [
+        {
+          "title": "pom.xml を書く",
+          "aim": "依存を mssql-jdbc と JUnit だけにし、統合認証の DLL と依存 JAR を Maven に取り出させる。",
+          "screen": { "type": "editor", "title": "pom.xml" },
+          "ops": [
+            { "text": "JDBC ドライバーの版をそろえる", "lines": ["<mssql.version>13.6.0</mssql.version>", "<artifactId>mssql-jdbc</artifactId>", "<version>${mssql.version}.jre11</version>", "<artifactId>mssql-jdbc_auth</artifactId>", "<version>${mssql.version}.x64</version>", "<type>dll</type> <scope>provided</scope>"] },
+            { "text": "依存プラグインで lib と DLL を置く", "columns": ["execution", "置き場所"], "rows": [["copy-libs", "target/lib"], ["copy-native", "native/（DLL）"]] },
+            { "text": "JAR に起動クラスとクラスパスを書く", "lines": ["<mainClass>sourcetutor.app.Program</mainClass>", "<addClasspath>true</addClasspath>", "<classpathPrefix>lib/</classpathPrefix>"], "stamp": "pom 完成" }
+          ],
+          "ok": ["mvn package で native\\mssql-jdbc_auth-13.6.0.x64.dll ができる"],
+          "pit": ["統合認証の DLL は手で置かない。maven-dependency-plugin に任せる"],
+          "ref": ["source-tutorial-generator-java\\pom.xml"]
+        },
+        {
+          "title": "データベース SourceTutorJavaDb を作る",
+          "aim": "マスタ・取り込んだソース・手順書・公式の定義の 4 区分で 16 の表を作り、何度流しても同じ結果になるようにする。",
+          "screen": { "type": "editor", "title": "db\\01_schema.sql" },
+          "ops": [
+            { "text": "表を 4 区分で作る", "columns": ["区分", "表"], "rows": [["マスタ", "m_setting / m_item_template"], ["", "m_glossary / m_definition_source"], ["取り込んだソース", "t_project / t_source_file"], ["", "t_code_element / t_file_dependency"], ["手順書", "t_tutorial / t_tutorial_step"], ["公式の定義", "m_language_keyword"], ["", "m_language_feature"]] },
+            { "text": "UNIQUE キーの長さを抑える", "lines": ["-- UNIQUE キーは 1,700 バイトまで", "relative_path nvarchar(800)", "keyword nvarchar(380)"], "mark": "実機で確かめた" },
+            { "text": "スキーマとマスタを流す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（source-tutorial-generator-java）" }, "lines": ["> powershell -ExecutionPolicy Bypass", "  -File build\\setup-database.ps1", "実行: db\\01_schema.sql", "実行: db\\02_seed_master.sql", "+SourceTutorJavaDb の準備ができました。"], "stamp": "DB 完成" }
+          ],
+          "ok": ["2 回流してもエラーにならない"],
+          "pit": ["スクリプトは BOM 無し UTF-8。sqlcmd に -f 65001 を付けないと構文エラー", "checkpoint は予約語なので列名は check_point"],
+          "ref": ["source-tutorial-generator-java\\db\\01_schema.sql", "source-tutorial-generator-java\\db\\02_seed_master.sql", "source-tutorial-generator-java\\build\\setup-database.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "ソースを解析して登録する",
+      "steps": [
+        {
+          "title": "走査してコメントと文字列を隠す",
+          "aim": "フォルダーを走査して文字コードを判定し、解析の前にコメント・文字列を隠して誤検出を防ぐ。",
+          "screen": { "type": "editor", "title": "src\\main\\java\\sourcetutor\\core\\analysis\\SourceScanner.java" },
+          "ops": [
+            { "text": "走査で除くものと文字コードの判定順を決める", "lines": ["// target / .git などを除外", "// 文字コード: BOM → UTF-8 → windows-31j", "// 本文の SHA-256 を持つ"] },
+            { "text": "解析の前にマスクする", "screen": { "type": "editor", "title": "src\\main\\java\\sourcetutor\\core\\analysis\\JavaCodeMasker.java" }, "boxes": [{ "title": "コメント", "tone": "gray" }, { "title": "文字列", "tone": "gray" }, { "title": "テキストブロック", "tone": "gray" }, { "title": "文字リテラル", "tone": "gray" }], "mark": "中身の語を拾わない", "stamp": "下ごしらえ" }
+          ],
+          "ok": ["Shift_JIS のソースも文字化けせずに読める"],
+          "pit": ["文字列の中の \"class\" を型の宣言と取り違えない"],
+          "ref": ["source-tutorial-generator-java\\src\\main\\java\\sourcetutor\\core\\analysis\\SourceScanner.java", "source-tutorial-generator-java\\src\\main\\java\\sourcetutor\\core\\analysis\\JavaCodeMasker.java"]
+        },
+        {
+          "title": "Java・pom・SQL・ビルドスクリプトを解析する",
+          "aim": "ProjectAnalyzer を入口に、ファイルの種類ごとのパーサーで構造を取り出し、層と役割を決める。",
+          "screen": { "type": "editor", "title": "src\\main\\java\\sourcetutor\\core\\analysis\\ProjectAnalyzer.java" },
+          "ops": [
+            { "text": "解析の部品を並べる", "columns": ["部品", "取り出すもの"], "rows": [["JavaParser", "package・import・型・メンバー"], ["JavaFeatureDetector", "record・switch 式など"], ["PomParser", "依存・プラグイン"], ["SqlScriptParser", "CREATE TABLE・主キー"], ["BuildScriptParser", "jpackage・mvn の引数"], ["FileClassifier", "言語・役割・層"]] },
+            { "text": "pom.xml は DOM で読み、壊れていれば拾い直す", "lines": ["// DOM で読む。壊れていれば正規表現で拾い直す", "// ${prop} の版を解決する"] },
+            { "text": "層はパッケージ構成から決める", "lines": ["kikan.app / app.win / app.forms", "app.controls / core.data / core.models", "core.services / core.navigation"], "style": "plain", "stamp": "構造を抽出" }
+          ],
+          "ok": ["ローカルクラス・匿名クラス以外の型とメンバーが取り出せる"],
+          "pit": ["軽量パーサーなので、型は名前の一致で推測する（同名は最初の 1 つ）"],
+          "ref": ["source-tutorial-generator-java\\src\\main\\java\\sourcetutor\\core\\analysis\\JavaParser.java", "source-tutorial-generator-java\\src\\main\\java\\sourcetutor\\core\\analysis\\PomParser.java"]
+        },
+        {
+          "title": "依存と教える順番を決めて登録する",
+          "aim": "型の索引から依存をたどって「層 → 依存先が先」の順番を決め、1 トランザクションで DB に登録する。",
+          "screen": { "type": "editor", "title": "src\\main\\java\\sourcetutor\\core\\analysis\\DependencyAnalyzer.java" },
+          "ops": [
+            { "text": "大文字の名前を 3 段で解決する", "boxes": [{ "title": "単独の import", "tone": "blue" }, { "title": "同じパッケージ", "tone": "green" }, { "title": "* の import", "tone": "orange" }], "flow": true },
+            { "text": "層の中はトポロジカルソートにする", "lines": ["// 層 → 層の中は依存先が先", "// 循環なら待ちの数が一番少ないものから", "// 待ちが 0 のものが無い場合もループの先頭で判定"], "mark": "見落としを直した所" },
+            { "text": "まとめて登録する", "screen": { "type": "viewer", "title": "ソースコード解説手順書ジェネレーター (Java版) - ① ソース登録" }, "button": "データベースへ登録", "click": "クリック" },
+            { "text": "素材での実測を確かめる", "columns": ["処理", "時間"], "rows": [["読み込み + 解析（680 ファイル）", "3.4 秒"], ["登録（構造 17,377 件）", "1.8 秒"]], "stamp": "登録完了" }
+          ],
+          "ok": ["ファイル間の依存 5,232 件が t_file_dependency に入る"],
+          "pit": ["t_code_element の親は IDENTITY でなく、ファイル内の通し番号でつなぐ"],
+          "ref": ["source-tutorial-generator-java\\src\\main\\java\\sourcetutor\\core\\analysis\\DependencyAnalyzer.java", "source-tutorial-generator-java\\docs\\設計書.md（4.6・7）"]
+        }
+      ]
+    },
+    {
+      "title": "手順書を組み立てて書き出す",
+      "steps": [
+        {
+          "title": "章立てと 1 ファイル 1 手順を組み立てる",
+          "aim": "TutorialBuilder で章を並べ、各ファイルの手順に操作・コード全文・解説・確認・つまずきを入れる。",
+          "screen": { "type": "editor", "title": "src\\main\\java\\sourcetutor\\core\\generation\\TutorialBuilder.java" },
+          "ops": [
+            { "text": "ファイルの手順の 5 要素を決める", "boxes": [{ "title": "操作", "text": "m_item_template から", "tone": "blue" }, { "title": "コード", "text": "本文の全文", "tone": "gray" }, { "title": "解説", "text": "CodeExplainer", "tone": "green" }, { "title": "確認", "text": "mvn -q compile", "tone": "purple" }, { "title": "つまずき", "tone": "orange" }], "flow": true },
+            { "text": "VS Code の操作文を引く", "lines": ["ファイル名 → 役割 → 拡張子の順に引く", "record → ［New Java File］>［Record］"], "style": "plain" },
+            { "text": "後で作る型を参照する手順に断りを入れる", "lines": ["この時点では赤い波線が出る（後で作る）"], "style": "plain", "mark": "進んでよいと書く", "stamp": "組み立て" }
+          ],
+          "ok": ["素材から 23 章 / 724 手順の手順書ができる"],
+          "pit": ["フィールド名に動詞を当てない（totalLines を「to …」と読まない）"],
+          "ref": ["source-tutorial-generator-java\\src\\main\\java\\sourcetutor\\core\\generation\\TutorialBuilder.java", "source-tutorial-generator-java\\src\\main\\java\\sourcetutor\\core\\generation\\CodeExplainer.java"]
+        },
+        {
+          "title": "3 つの形式で書き出す",
+          "aim": "Markdown・1 枚完結の HTML・行番号つきテキストを BOM 付き UTF-8 で書き出し、大きな手順書でも開けるようにする。",
+          "screen": { "type": "explorer", "title": "src\\main\\java\\sourcetutor\\core\\export" },
+          "ops": [
+            { "text": "形式ごとに書き出し係を作る", "files": ["ExportFormat.java", "MarkdownExporter.java", "HtmlExporter.java", "TextExporter.java"] },
+            { "text": "HTML を軽くする工夫を入れる", "lines": ["行番号は 1 行ずつのタグにせず列を別にする", "手順の箱は content-visibility:auto", "目次・キーワード絞り込み・進捗チェック"] },
+            { "text": "書き出して大きさを確かめる", "screen": { "type": "viewer", "title": "ソースコード解説手順書ジェネレーター (Java版) - ⑥ 書き出し" }, "button": "書き出す", "click": "クリック" },
+            { "text": "素材の手順書の大きさを見る", "columns": ["形式", "大きさ"], "rows": [["HTML", "15.8 MB"], ["Markdown", "13.9 MB"], ["テキスト", "14.6 MB"]], "stamp": "3 形式" }
+          ],
+          "ok": ["HTML をブラウザーでそのまま開ける"],
+          "pit": ["重いときは ④ で［補助スクリプト］を外し、解説を「標準」にする"],
+          "ref": ["source-tutorial-generator-java\\src\\main\\java\\sourcetutor\\core\\export\\HtmlExporter.java"]
+        }
+      ]
+    },
+    {
+      "title": "公式の仕様を取り込む（⑦）",
+      "steps": [
+        {
+          "title": "公式のページを取得して解析する",
+          "aim": "JLS・OpenJDK の JEP・Java SE API・Maven Central を取得し、手順書に正式化した JDK や最新版を添えられるようにする。",
+          "screen": { "type": "explorer", "title": "src\\main\\java\\sourcetutor\\core\\definitions" },
+          "ops": [
+            { "text": "取得元ごとのパーサーを作る", "files": ["DefinitionDownloader.java", "JavaSpecParser.java", "OpenJdkParser.java", "JavadocIndexParser.java", "MavenMetadataParser.java", "DefinitionCatalog.java"] },
+            { "text": "取り込んだ件数を確かめる", "columns": ["取得元", "件数"], "rows": [["Java SE 仕様書の版一覧", "42"], ["JLS 第 3 章 字句構造", "121"], ["JDK 各版の JEP 一覧", "227"], ["Java SE API の全型", "4,981"], ["Maven Central", "13"], ["合計", "+5,687"]] },
+            { "text": "手順書に添える形を決める", "note": { "title": "添え書きの例", "text": "record … JDK 16 の JEP 395「Records」で正式化", "tone": "blue" }, "stamp": "公式を反映" }
+          ],
+          "ok": ["取得 1 回 約 9〜11 秒・合計 36 ページで終わる"],
+          "pit": ["JEP は JDK 10 以降のページだけ。ラムダ式などには JEP を添えない"],
+          "ref": ["source-tutorial-generator-java\\src\\main\\java\\sourcetutor\\core\\definitions\\JavaSpecParser.java", "source-tutorial-generator-java\\README.md（公式の取得元）"]
+        },
+        {
+          "title": "取得と反映を 2 段階に分ける",
+          "aim": "STEP 1 で差分だけを見せ、STEP 2 で成功した取得元だけ入れ替えて、取得の失敗で定義が消えないようにする。",
+          "screen": { "type": "viewer", "title": "ソースコード解説手順書ジェネレーター (Java版) - ⑦ 定義の更新" },
+          "ops": [
+            { "text": "STEP 1 で取得して差分を見る", "button": "STEP 1 取得して差分を見る", "click": "クリック" },
+            { "text": "歯止めを決める", "heading": "■ 歯止め", "lines": ["解析結果が 0 件なら失敗として扱う", "失敗した取得元の定義は触らない", "JEP は 1 版でも取れなければ取得元ごと失敗"], "mark": "JLS SE 27 で実際に起きた" },
+            { "text": "STEP 2 で反映する", "button": "STEP 2 反映する", "click": "クリック" },
+            { "text": "回ごとの差分を確かめる", "columns": ["回", "差分"], "rows": [["1 回目", "5,687 件追加"], ["2 回目", "Maven 7 件追加"], ["3 回目", "+差分 0 件"]], "stamp": "2 段階" }
+          ],
+          "ok": ["［解析器が知らない語］が Java SE 27 時点で 0 語"],
+          "pit": ["JLS は SE 27 から目印が <a name> から <div id> に変わった。両方を読む"],
+          "ref": ["source-tutorial-generator-java\\src\\main\\java\\sourcetutor\\core\\services\\LanguageDefinitionService.java", "source-tutorial-generator-java\\docs\\設計書.md（6.3）"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る",
+      "steps": [
+        {
+          "title": "7 タブの主画面と補助の画面を作る",
+          "aim": "タブどうしを AppState でつなぎ、一括登録・全消去・進み具合の部品を足して主画面を組み立てる。",
+          "screen": { "type": "editor", "title": "src\\main\\java\\sourcetutor\\app\\MainFrame.java" },
+          "ops": [
+            { "text": "画面のクラスを並べる", "files": ["MainFrame.java", "AppState.java", "UiTheme.java", "views/", "forms/BulkRegisterDialog.java", "forms/ResetDatabaseDialog.java", "controls/CodeViewer.java", "controls/ProgressPanel.java"] },
+            { "text": "等幅フォントを選ぶ順番を決める", "lines": ["// Consolas だと日本語が出ない", "BIZ UDGothic → MS Gothic → Monospaced"] },
+            { "text": "① で読み込んで解析する", "screen": { "type": "viewer", "title": "ソースコード解説手順書ジェネレーター (Java版)" }, "fields": [{ "label": "フォルダー", "value": "C:\\Users\\HideoA\\Desktop\\Calude\\expense-accounting-java" }], "button": "読み込んで解析", "click": "クリック" },
+            { "text": "長い処理を中止できるようにする", "progress": "解析中", "note": { "title": "ProgressPanel", "text": "プログレスバー・いまの状態・［中止］", "tone": "gray" }, "stamp": "画面完成" }
+          ],
+          "ok": ["一括登録・全消去のダイアログが開く"],
+          "pit": ["色を塗ったボタンは無効でも押せそうに見える。灰色に塗り直す"],
+          "ref": ["source-tutorial-generator-java\\src\\main\\java\\sourcetutor\\app\\MainFrame.java", "source-tutorial-generator-java\\src\\main\\java\\sourcetutor\\app\\views\\RegisterView.java"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配る",
+      "steps": [
+        {
+          "title": "テスト 324 件を流す",
+          "aim": "パーサー・解析・公式ページの解析・組み立て・DB の通しを、テスト用 DB を毎回作り直して確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（source-tutorial-generator-java）" },
+          "ops": [
+            { "text": "区分ごとの件数を決める", "columns": ["区分", "件数"], "rows": [["マスカー・パーサー", "85"], ["pom・SQL・分類・走査", "61"], ["公式のページの解析", "57"], ["組み立て・書き出し", "56"], ["DB", "35"], ["素材・自己解析・画面", "22"], ["接続文字列", "8"]] },
+            { "text": "テストを流す", "lines": ["> mvn test", "Tests run: 324, Failures: 0"], "progress": "mvn test", "stamp": "324 件合格" }
+          ],
+          "ok": ["324 件すべて合格"],
+          "pit": ["DB のテストは SQL Server に繋がらないと飛ばさず失敗する（理由を出す）"],
+          "ref": ["source-tutorial-generator-java\\src\\test\\java\\sourcetutor\\SelfScanAndDbFlowTest.java", "source-tutorial-generator-java\\src\\test\\java\\sourcetutor\\TestDb.java"]
+        },
+        {
+          "title": "jpackage で EXE にして配置する",
+          "aim": "JAR・lib・DLL・db を 1 つにまとめ、実行環境同梱の EXE にしてデスクトップから起動できるようにする。",
+          "screen": { "type": "editor", "title": "build.ps1" },
+          "ops": [
+            { "text": "jpackage に渡すフォルダーを作る", "lines": ["Copy-Item target\\source-tutorial-generator.jar", "Copy-Item target\\lib $stage\\lib -Recurse", "Copy-Item native\\*.dll $stage", "Copy-Item db $stage\\db -Recurse"] },
+            { "text": "Java のオプションを付ける", "lines": ["--enable-native-access=ALL-UNNAMED", "-Djava.library.path=$APPDIR", "-Dfile.encoding=UTF-8", "-Dsun.java2d.uiScale.enabled=true"] },
+            { "text": "モジュールの一覧を明示する", "lines": ["--add-modules java.base,java.desktop,", "  java.sql,java.net.http,java.xml,", "  jdk.localedata,jdk.charsets,", "  jdk.crypto.mscapi,jdk.naming.dns,…"], "mark": "ALL-DEFAULT は java.sql が抜ける" },
+            { "text": "配置してショートカットを作る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（source-tutorial-generator-java）" }, "lines": ["> pwsh -File build.ps1", "配置先: %LOCALAPPDATA%\\Programs\\SourceTutorJava\\", "  SourceTutorJava.exe"], "progress": "jpackage", "stamp": "配置完了" }
+          ],
+          "ok": ["デスクトップのショートカットから起動して DB に繋がる"],
+          "pit": ["JDBC は TCP だけ。TCP/IP を有効にし SQL Server Browser を開始する", "配置し直しても app\\appsettings.properties は引き継ぐ"],
+          "ref": ["source-tutorial-generator-java\\build.ps1", "source-tutorial-generator-java\\build\\run-app.ps1"]
+        },
+        {
+          "title": "サンプルと画面写真・文書を仕上げる",
+          "aim": "素材とこのアプリ自身から手順書のサンプルを作り、全画面を自動で撮って、利用手順書と設計書にまとめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（source-tutorial-generator-java）" },
+          "ops": [
+            { "text": "2 つのサンプルを作る", "lines": ["> pwsh -File build\\make-samples.ps1", "ExpenseAccountingJava: 23 章 / 724 手順", "SourceTutorialGeneratorJava: 21 章 / 179 手順"] },
+            { "text": "全画面を撮る", "lines": ["> pwsh -File build\\run-app.ps1", "  --shots build\\screenshots"], "files": ["01_register.png", "02_browse.png", "04_generate.png", "05_reader.png", "06_export.png", "07_definitions.png", "08_bulk.png", "09_reset.png"] },
+            { "text": "利用手順書と設計書を書く", "screen": { "type": "doc", "title": "docs\\利用手順書.md / 設計書.md" }, "lines": ["利用手順書: 0. 最初に 1 回だけ 〜 10. 困ったとき", "設計書: 1. 何をするものか 〜 11. 既知の制約"], "stamp": "文書完成" }
+          ],
+          "ok": ["サンプルに秘密情報が無い（Password=secret; はテストのダミー値だけ）"],
+          "pit": ["先に ⑦ で公式を取り込んでからサンプルを作らないと、JEP や最新版の補足が入らない"],
+          "ref": ["source-tutorial-generator-java\\build\\make-samples.ps1", "source-tutorial-generator-java\\docs\\利用手順書.md", "source-tutorial-generator-java\\samples\\サンプル_SourceTutorialGeneratorJava.md"]
+        }
+      ]
+    }
+  ]
+}

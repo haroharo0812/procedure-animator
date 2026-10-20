@@ -1,0 +1,261 @@
+{
+  "id": "copilot-studio-kikan-guided-agent",
+  "title": "基幹システム回答エージェント（選択誘導型）構築資料",
+  "category": "Copilot Studio・エージェント構築",
+  "kind": "mixed",
+  "summary": "選択肢で回答へ誘導し、Dataverse に入れた圧縮スクリーンショットをカードで返すエージェントを、単一版・マルチエージェント版・個人検証・ChoiceSet 版・PC トラブルナビと手順書に起こし、実構築でエラーが多発したためシンプル複合構成へ切り替えた流れ",
+  "tech": ["Copilot Studio", "Dataverse", "Power Automate", "Adaptive Cards", "Power Fx", "PowerShell"],
+  "chapters": [
+    {
+      "title": "要件と画像の方式を決める",
+      "steps": [
+        {
+          "title": "要件 5 つと会話の流れを決める",
+          "aim": "スクリーンショット付きで答え、最初から選択肢で誘導し「わかりません」と言わない形を決める。",
+          "screen": { "type": "doc", "title": "基幹システム回答エージェント（選択誘導型）_構築手順書.docx" },
+          "ops": [
+            { "text": "要件と対応章を表にする", "columns": ["No", "要件"], "rows": [["1", "Adaptive Card で分岐ごとに画像"], ["2", "画像は Dataverse に格納"], ["3", "低解像度に圧縮する手順"], ["4", "最初から選択肢で回答に導く"], ["5", "「わかりません」とならない"]] },
+            { "text": "会話の流れを 6 段で描く", "boxes": [{ "title": "会話の開始", "text": "挨拶と選択肢", "tone": "gray" }, { "title": "カテゴリ", "text": "ボタンで選ぶ", "tone": "blue" }, { "title": "操作", "text": "ボタンで選ぶ", "tone": "blue" }, { "title": "回答カード", "text": "説明＋画像", "tone": "green" }, { "title": "確認 3 ボタン", "text": "解決/他/担当者", "tone": "orange" }], "flow": true },
+            { "text": "構成要素を並べる", "columns": ["要素", "名称"], "rows": [["エージェント", "基幹システム回答エージェント"], ["フロー", "FL01 回答取得"], ["テーブル", "基幹回答マスタ"], ["トピック", "メインメニュー・回答表示 ほか"]], "stamp": "2026-08-18" }
+          ],
+          "ok": ["5 つの要件すべてに対応する章がある"],
+          "pit": ["自由入力を前提にすると「何を聞けばいいか分からない」利用者が置き去りになる"],
+          "ref": ["copilot-studio-kikan-guided-agent\\基幹システム回答エージェント（選択誘導型）_構築手順書.docx（1・2 章）"]
+        },
+        {
+          "title": "画像のサイズ設計を実測で決める",
+          "aim": "カード全体 28KB の安全ラインに収まるよう、1 枚 15〜18KB の JPEG を目標にし、縮小幅と品質を実測で決める。",
+          "screen": { "type": "doc", "title": "2.4 サイズ設計 / 5.2 圧縮の実測値" },
+          "ops": [
+            { "text": "上限と目標を書く", "columns": ["項目", "値"], "rows": [["Teams メッセージ上限", "約 100KB（推奨 80KB）"], ["カード全体の安全ライン", "約 28KB"], ["画像 1 枚の目標", "15〜18KB 以下"], ["複数行テキスト列", "1,048,576 文字"]] },
+            { "text": "1920×1080 の画面で実測する", "columns": ["幅", "品質", "JPEG", "判定"], "rows": [["640px", "60", "24.5KB", "!不可"], ["640px", "40", "19.6KB", "!やや超過"], ["640px", "30", "16.3KB", "+可（起点）"], ["560px", "40", "14.6KB", "+可"], ["640px", "PNG", "57.6KB", "!不可"]] },
+            { "text": "画像は 1 カード 1 枚と決める", "note": { "title": "Base64 は約 1.37 倍", "text": "18KB の JPEG は data URI で約 24KB になる", "tone": "orange" }, "stamp": "640px・品質 30" }
+          ],
+          "ok": ["幅 640px・品質 30 で 16.3KB の実測値が残っている"],
+          "pit": ["縮小 PNG は JPEG より大きい。UI 画面でも JPEG にする"],
+          "ref": ["copilot-studio-kikan-guided-agent\\基幹システム回答エージェント（選択誘導型）_構築手順書.docx（2.4・5.2）"]
+        },
+        {
+          "title": "圧縮スクリプト Compress-KikanShot.ps1 を作る",
+          "aim": "幅を縮めて目標 KB 以下になるまで品質を下げ、data URI のテキストまで一度に出力する。",
+          "screen": { "type": "editor", "title": "Compress-KikanShot.ps1" },
+          "ops": [
+            { "text": "引数の既定値を決める", "lines": ["[int]$MaxWidth = 640,", "[int]$TargetKB = 18,", "[int]$StartQuality = 60,", "[int]$MinQuality = 25"] },
+            { "text": "品質を 5 刻みで下げて保存する", "lines": ["$small.Save($outJpg, $jpegCodec, $ep)", "if ($sizeKB -le $TargetKB -or", "    $quality -le $MinQuality) { break }", "$quality -= 5"], "mark": "下限 25 で打ち切り" },
+            { "text": "BOM なし UTF-8 で data URI を書き出す", "lines": ["$dataUri = 'data:image/jpeg;base64,' + $b64", "[IO.File]::WriteAllText($outTxt, $dataUri,", "  (New-Object System.Text.UTF8Encoding($false)))"] },
+            { "text": "実行して判定が OK か確かめる", "screen": { "type": "terminal", "title": "Windows PowerShell" }, "lines": ["> cd C:\\Work", "> powershell -ExecutionPolicy Bypass -File .\\Compress-KikanShot.ps1 -InputFolder C:\\Work\\shots -OutputFolder C:\\Work\\out", "ファイル     幅px 品質 JPEG_KB dataURI_KB 判定", "+ANS-011.png  640   30   16.30      21.70 OK"], "stamp": "圧縮 OK" }
+          ],
+          "ok": ["out に ANS-011.jpg と ANS-011_datauri.txt ができる"],
+          "pit": ["要確認が出たら下限品質を下げず、切り取り範囲を狭めて撮り直す"],
+          "ref": ["copilot-studio-kikan-guided-agent\\Compress-KikanShot.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "単一版（選択誘導型）の手順を書く",
+      "steps": [
+        {
+          "title": "回答一覧表と基幹回答マスタを作る",
+          "aim": "回答パターンを一覧表で整理し、それを元に Dataverse のテーブルへ 1 回答 1 行で登録する。",
+          "screen": { "type": "doc", "title": "4.2 回答パターンの例" },
+          "ops": [
+            { "text": "回答パターンを 7 つ決める", "columns": ["コード", "カテゴリ", "操作名"], "rows": [["ANS-011", "受注・失注の登録", "失注理由（小規模工事）"], ["ANS-012", "受注・失注の登録", "失注理由（通常工事）"], ["ANS-013", "受注・失注の登録", "受注の取消"], ["ANS-021", "見積・原価の登録", "見積書の作成"], ["ANS-022", "見積・原価の登録", "原価予算の入力"], ["ANS-031", "請求・入金の登録", "請求書の発行"], ["ANS-041", "マスタ設定", "得意先マスタの登録"]] },
+            { "text": "ソリューションの中でテーブルを作る", "screen": { "type": "browser", "title": "https://make.powerapps.com - ソリューション" }, "fields": [{ "label": "ソリューション", "value": "基幹システム回答エージェント" }, { "label": "テーブル", "value": "基幹回答マスタ" }] },
+            { "text": "列を作る", "columns": ["表示名", "種類"], "rows": [["パターンコード", "プライマリ列"], ["操作名", "一行テキスト"], ["回答本文", "複数行（2,000 文字）"], ["画像DataUri", "複数行（1,048,576 文字）"], ["有効", "はい/いいえ"]] },
+            { "text": "datauri.txt の中身を貼って 1 件ずつ登録する", "files": ["ANS-011_datauri.txt"], "stamp": "7 件登録" }
+          ],
+          "ok": ["一覧表・テーブル・テストケースが同じパターンコードでそろう"],
+          "pit": ["1 カテゴリの選択肢は 5 つまで。6 個目は「この中にない」の逃げ道にする"],
+          "ref": ["copilot-studio-kikan-guided-agent\\基幹システム回答エージェント（選択誘導型）_構築手順書.docx（4・6・7 章）"]
+        },
+        {
+          "title": "エージェントを決定論的に動かす設定をする",
+          "aim": "ソリューションから作成し、生成 AI オーケストレーション・ナレッジ・会話の強化をすべて止める。",
+          "screen": { "type": "browser", "title": "https://copilotstudio.microsoft.com - ソリューション" },
+          "ops": [
+            { "text": "ソリューションから［+ 新規］→［エージェント］", "fields": [{ "label": "名前", "value": "基幹システム回答エージェント" }], "button": "作成" },
+            { "text": "［設定］→［生成 AI］でオーケストレーションを「いいえ」", "checks": ["-生成 AI オーケストレーションを使用", "-Web の情報を使用する"] },
+            { "text": "ナレッジを追加しないことを確かめる", "lines": ["ナレッジがあると生成回答が出てしまう"], "mark": "登録済みの回答だけを返す" },
+            { "text": "システムトピック「会話を強化する」をオフ", "checks": ["-会話を強化する（Conversational boosting）"], "stamp": "クラシック" }
+          ],
+          "ok": ["未認識の入力がフォールバックだけに流れる"],
+          "pit": ["「Microsoft で認証する」のままではデモ Web サイトで試せない。Teams で確かめる"],
+          "ref": ["copilot-studio-kikan-guided-agent\\基幹システム回答エージェント（選択誘導型）_構築手順書.docx（8 章）"]
+        },
+        {
+          "title": "FL01 回答取得を作る",
+          "aim": "パターンコードから有効な 1 行を取り、タイトル・本文・画像の data URI を同期で返す。",
+          "screen": { "type": "browser", "title": "Copilot Studio - フロー > エージェント フロー" },
+          "ops": [
+            { "text": "入力と出力を決める", "columns": ["区分", "名前"], "rows": [["入力", "PatternCode"], ["出力", "Found / Title"], ["出力", "AnswerText / ImageDataUri"]] },
+            { "text": "「行を一覧にする」に式 1 を入れる", "style": "code", "lines": ["kikan_patterncode eq '@{triggerBody()?['text']}'", "  and kikan_yuko eq true"] },
+            { "text": "件数を条件にして両分岐で応答する", "style": "code", "lines": ["length(outputs('行を一覧にする')?['body/value'])", "first(outputs('行を一覧にする')", "  ?['body/value'])?['kikan_gazodatauri']"] },
+            { "text": "名前を FL01 回答取得にして発行する", "button": "発行" },
+            { "text": "ANS-011 と ZZZ-999 で単体テストする", "lines": ["+ImageDataUri = data:image/jpeg;base64,…", "+ZZZ-999 → Found = false で正常終了"], "stamp": "FL01 完了" }
+          ],
+          "ok": ["存在しないコードでもエラーにならず Found = false が返る"],
+          "pit": ["式の kikan_ は自社の論理名の接頭辞に読み替える"],
+          "ref": ["copilot-studio-kikan-guided-agent\\基幹システム回答エージェント（選択誘導型）_構築手順書.docx（9 章）"]
+        },
+        {
+          "title": "回答表示トピックとカード数式を作る",
+          "aim": "パターンコードを受けて FL01 を呼び、画像入りカードと確認 3 ボタンで次の行動を聞く。",
+          "screen": { "type": "browser", "title": "Copilot Studio - トピック > 回答表示" },
+          "ops": [
+            { "text": "トリガーなしで作り、PatternCode を受け取る", "lines": ["リダイレクト専用のトピックにする"] },
+            { "text": "アダプティブ カードで質問するを数式にする", "style": "code", "lines": ["version: \"1.2\",", "{ type: \"TextBlock\", text: Topic.Title },", "{ type: \"Image\", url: Topic.ImageDataUri,", "  altText: \"操作画面のスクリーンショット\" }"] },
+            { "text": "確認の 3 ボタンを付ける", "boxes": [{ "title": "解決した", "text": "resolved", "tone": "green" }, { "title": "他の質問をする", "text": "again → メインメニュー", "tone": "blue" }, { "title": "担当者に問い合わせる", "text": "escalate", "tone": "orange" }], "mark": "actionSubmitId で分岐" },
+            { "text": "Found が true でないときも次の導線へつなぐ", "lines": ["この操作の回答は現在準備中です。…"], "stamp": "回答表示" }
+          ],
+          "ok": ["テストパネルで ANS-011 のカードに画像が出る"],
+          "pit": ["数式パネルで編集を始めると JSON に戻れない。控えは付録 A にある"],
+          "ref": ["copilot-studio-kikan-guided-agent\\基幹システム回答エージェント（選択誘導型）_構築手順書.docx（10 章）"]
+        },
+        {
+          "title": "メインメニューとカテゴリ別トピックを作る",
+          "aim": "カテゴリ → 操作の 2 段の選択で、文章を入力しなくても回答に届くようにする。",
+          "screen": { "type": "browser", "title": "Copilot Studio - トピック > メインメニュー" },
+          "ops": [
+            { "text": "6 つの選択肢を置く", "lines": ["お調べになりたい業務をお選びください。"], "checks": ["受注・失注の登録", "見積・原価の登録", "請求・入金の登録", "マスタ設定", "この中にない・質問を入力する", "担当者に問い合わせる"] },
+            { "text": "自由入力は復唱して確かめる", "style": "code", "lines": ["Concatenate(\"「\", Topic.FreeQuestion,", "  \"」についてのご質問という理解で", "   よろしいですか？…\")"] },
+            { "text": "カテゴリ_受注失注でコードを決めて回答表示へ", "screen": { "type": "browser", "title": "Copilot Studio - トピック > カテゴリ_受注失注" }, "columns": ["操作", "Topic.SelectedCode"], "rows": [["失注理由（小規模工事）", "ANS-011"], ["失注理由（通常工事）", "ANS-012"], ["受注の取消", "ANS-013"]] },
+            { "text": "残りのカテゴリも同じ形で作る", "files": ["カテゴリ_見積原価", "カテゴリ_請求入金", "カテゴリ_マスタ設定"], "stamp": "2 段メニュー" }
+          ],
+          "ok": ["2 回のタップで 7 パターンすべてに届く"],
+          "pit": ["Teams の質問ノードは選択肢 6 個まで。7 個目は表示されない"],
+          "ref": ["copilot-studio-kikan-guided-agent\\基幹システム回答エージェント（選択誘導型）_構築手順書.docx（11 章）"]
+        },
+        {
+          "title": "会話の開始とフォールバックを直してテストする",
+          "aim": "初回は自動でメニューを出し、想定外の入力には候補と復唱で応じ、実機で画像表示を確かめる。",
+          "screen": { "type": "browser", "title": "Copilot Studio - システム トピック" },
+          "ops": [
+            { "text": "入口を 3 層で用意する", "boxes": [{ "title": "① 会話の開始", "text": "挨拶 → メインメニュー", "tone": "blue" }, { "title": "② スタータープロンプト", "text": "最大 10 個", "tone": "green" }, { "title": "③ トリガーフレーズ", "text": "「メニュー」でいつでも", "tone": "orange" }] },
+            { "text": "フォールバックの既定ノードを消して作り直す", "style": "code", "lines": ["Concatenate(\"「\", System.Activity.Text,", "  \"」についてお調べという理解で", "   よろしいですか？\")"], "mark": "近い候補 → 復唱 → 担当者" },
+            { "text": "テストパネルで全分岐を通す", "screen": { "type": "browser", "title": "Copilot Studio - テスト パネル" }, "lines": ["> メニュー", "受注・失注の登録 → 失注理由（小規模工事）", "+画像入りの回答カード"] },
+            { "text": "Teams の各クライアントで実機ゲートを通す", "columns": ["クライアント", "画像"], "rows": [["Teams デスクトップ", "確認"], ["Teams Web", "確認"], ["Teams モバイル", "確認"]], "stamp": "実機ゲート" }
+          ],
+          "ok": ["どの入力でも「わかりません」で会話が止まらない"],
+          "pit": ["M365 Copilot では「会話の開始」が動かない。スタータープロンプトで補う"],
+          "ref": ["copilot-studio-kikan-guided-agent\\基幹システム回答エージェント（選択誘導型）_構築手順書.docx（12〜14 章）"]
+        }
+      ]
+    },
+    {
+      "title": "マルチエージェント構成に広げる",
+      "steps": [
+        {
+          "title": "選択肢の上限と 4 案を比べる",
+          "aim": "回答が増えたときの 6 個の上限を正確に押さえ、4 案を比べて 3 層の組み合わせを推す。",
+          "screen": { "type": "doc", "title": "（マルチエージェント構成）_検証・構築手順書.docx" },
+          "ops": [
+            { "text": "上限の正体を書く", "columns": ["項目", "仕様"], "rows": [["質問ノードのボタン", "Teams で最大 6 個"], ["階層の深さ", "制限なし"], ["Input.ChoiceSet", "多数を 1 画面に"], ["トリガーフレーズ", "1 トピック 200 個"]] },
+            { "text": "4 案を比べる", "columns": ["案", "上限への効果", "決定論"], "rows": [["A 単一多段", "階層化で回避", "+維持"], ["B ChoiceSet", "1 画面で回避", "+維持"], ["C 子エージェント", "!効果なし", "!親が生成に"], ["D 独立分割＋受付", "階層が浅くなる", "+維持"]] },
+            { "text": "役割分担で組み合わせる", "boxes": [{ "title": "主構成", "text": "案 D 分割＋受付", "tone": "blue" }, { "title": "各エージェント内", "text": "案 A 2 段以内", "tone": "green" }, { "title": "例外画面", "text": "案 B ドロップダウン", "tone": "orange" }, { "title": "発展（任意）", "text": "案 C 子エージェント", "tone": "gray" }], "stamp": "3 層で推奨" }
+          ],
+          "ok": ["4 案それぞれの効果・決定論・費用が表になっている"],
+          "pit": ["子エージェントにすると親を生成オーケストレーションにする必要がある"],
+          "ref": ["copilot-studio-kikan-guided-agent\\基幹システム回答エージェント（マルチエージェント構成）_検証・構築手順書.docx（2〜4 章）"]
+        },
+        {
+          "title": "受付「基幹ナビ」と業務エージェントを作る",
+          "aim": "業務別に 4 本を複製で作り、受付からチャットのディープリンクを持つ誘導カードで繋ぐ。",
+          "screen": { "type": "stage", "title": "5.1 構成要素" },
+          "ops": [
+            { "text": "受付と業務 4 本、共有部品を並べる", "boxes": [{ "title": "基幹ナビ", "text": "受付・業務メニュー", "tone": "blue" }, { "title": "基幹ナビ_受注失注", "tone": "green" }, { "title": "基幹ナビ_見積原価", "tone": "green" }, { "title": "基幹ナビ_請求入金", "tone": "green" }, { "title": "基幹ナビ_マスタ設定", "tone": "green" }, { "title": "共有", "text": "FL01・基幹回答マスタ", "tone": "gray" }] },
+            { "text": "各業務エージェントの botId を控える", "screen": { "type": "editor", "title": "manifest.json" }, "lines": ["\"bots\": [ { \"botId\": \"<GUID>\" } ]"], "mark": "先頭の id とは別物" },
+            { "text": "起動フレーズを URL エンコードする", "screen": { "type": "terminal", "title": "Windows PowerShell" }, "lines": ["> [Uri]::EscapeDataString(\"メニュー\")", "%E3%83%A1%E3%83%8B%E3%83%A5%E3%83%BC"] },
+            { "text": "誘導カードを Action.OpenUrl で作る", "screen": { "type": "browser", "title": "Copilot Studio - 基幹ナビ > メインメニュー" }, "lines": ["ボタンを押すと担当エージェントのチャットが開きます。", "開いたら入力欄の文字を送信してください。"], "stamp": "受付⇔業務" }
+          ],
+          "ok": ["Teams で受付 → 業務 → 回答カードの流れが動く"],
+          "pit": ["ディープリンクの message は入力欄に入るだけで自動送信されない", "誘導カードのリンクは Teams の 1:1 チャット専用"],
+          "ref": ["copilot-studio-kikan-guided-agent\\基幹システム回答エージェント（マルチエージェント構成）_検証・構築手順書.docx（5・10 章）", "copilot-studio-kikan-guided-agent\\基幹システム回答エージェント（マルチエージェント構成）_検証・構築手順書.pptx"]
+        }
+      ]
+    },
+    {
+      "title": "個人検証環境でリハーサルする",
+      "steps": [
+        {
+          "title": "開発者プランの環境と縮小構成を決める",
+          "aim": "会社で実施する前に、無料の開発者環境で単一版とマルチ版の手順を体で覚える。",
+          "screen": { "type": "browser", "title": "https://aka.ms/PowerAppsDevPlan" },
+          "ops": [
+            { "text": "Power Apps 開発者プランで環境を作る", "button": "サインアップ", "lines": ["「（氏名）'s environment」（開発者）", "Dataverse データベース 2GB 付き"] },
+            { "text": "ゴールを 4 つ決める", "screen": { "type": "doc", "title": "（個人検証環境）_事前検証手順書.docx" }, "columns": ["ゴール", "判定"], "rows": [["G-A", "単一版のカードが Teams に出た"], ["G-B", "受付＋業務 2 本が動いた"], ["G-C", "会社実施の注意を説明できる"], ["G-D（任意）", "子エージェント PoC の結果"]] },
+            { "text": "会社の設計を縮小する", "columns": ["項目", "会社", "検証"], "rows": [["回答パターン", "7 件", "5 件"], ["マルチ構成", "受付＋業務 4 本", "受付＋業務 2 本"], ["Dataverse・フロー", "1 本ずつ", "同じ（本丸）"]] },
+            { "text": "工程を V0〜V8 に分ける", "boxes": [{ "title": "V0-V2", "text": "環境・ダミー画像・圧縮", "tone": "gray" }, { "title": "V3-V4", "text": "単一版を作って確認", "tone": "blue" }, { "title": "V5-V7", "text": "マルチ化・誘導カード", "tone": "green" }, { "title": "V8", "text": "記録と引き継ぎ", "tone": "orange" }], "flow": true }
+          ],
+          "ok": ["検証記録に「詰まった箇所と対処」が書けている"],
+          "pit": ["開発者環境は 30 日無活動で無効化され、その 15 日後に削除される", "「Microsoft 365 Copilot Chat」という名前の環境では作らない"],
+          "ref": ["copilot-studio-kikan-guided-agent\\基幹システム回答エージェント（個人検証環境）_事前検証手順書.docx（1〜4 章）"]
+        },
+        {
+          "title": "Make-DummyShots.ps1 でダミー画面を作る",
+          "aim": "Web 画像の権利問題を避け、基幹システム風の操作画面をパターンごとに PNG で生成する。",
+          "screen": { "type": "editor", "title": "Make-DummyShots.ps1" },
+          "ops": [
+            { "text": "生成する画面を $items に並べる", "lines": ["@{ Code = 'ANS-011'; Screen = '受注登録';", "   Title = '失注理由の登録（小規模工事）';", "   Steps = @('1. 受注一覧で対象工事を開く', …) },", "@{ Code = 'ANS-021'; Screen = '見積管理'; … }"] },
+            { "text": "System.Drawing で画面の部品を描く", "lines": ["$g.FillRectangle($bNavy, 0, 0, $W, 52)", "$g.DrawString(\"基幹システム（検証用ダミー画面）…\")", "$g.DrawRectangle($penHi, $hx, $hy, $hw, $hh)"], "mark": "操作の要点を橙の枠で囲む" },
+            { "text": "生成して圧縮へ回す", "screen": { "type": "terminal", "title": "Windows PowerShell" }, "lines": ["> .\\Make-DummyShots.ps1 -OutputFolder \"C:\\Work\\shots\"", "生成: C:\\Work\\shots\\ANS-011.png", "完了。次に Compress-KikanShot.ps1 で圧縮してください。"], "files": ["ANS-011.png", "ANS-012.png", "ANS-013.png", "ANS-021.png", "ANS-031.png"], "stamp": "ダミー 5 枚" }
+          ],
+          "ok": ["5 枚の PNG に「実データではありません」のフッターが入る"],
+          "pit": ["$items の Code は回答一覧表のパターンコードとそろえる"],
+          "ref": ["copilot-studio-kikan-guided-agent\\Make-DummyShots.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "ChoiceSet 構成と PC トラブルナビ",
+      "steps": [
+        {
+          "title": "ChoiceSet のドロップダウンで操作を選ばせる",
+          "aim": "ボタン 6 個の上限を超えるため、操作の一覧をドロップダウン 1 枚で選ばせる構成の手順書を作る。",
+          "screen": { "type": "editor", "title": "操作選択カード JSON（ChoiceSet 構成）" },
+          "ops": [
+            { "text": "Input.ChoiceSet に操作とコードを並べる", "lines": ["{ \"type\": \"Input.ChoiceSet\", \"id\": \"selectedCode\",", "  \"style\": \"compact\", \"isRequired\": true,", "  \"choices\": [", "    { \"title\": \"受注の取消\", \"value\": \"ANS-013\" },", "    { \"title\": \"見積書の作成\", \"value\": \"ANS-021\" } ] }"] },
+            { "text": "「決定」で選んだコードを回答表示へ渡す", "lines": ["{ \"type\": \"Action.Submit\", \"title\": \"決定\",", "  \"data\": { \"actionSubmitId\": \"op_select_card\" } }"], "mark": "selectedCode → PatternCode" },
+            { "text": "検証環境用と本番用の 2 冊に分けて書く", "screen": { "type": "explorer", "title": "copilot-studio-kikan-guided-agent" }, "files": ["基幹システム回答エージェント（ChoiceSet構成）_検証環境構築手順書.docx", "基幹システム回答エージェント_構築手順書（ChoiceSet構成）.docx", "基幹システム回答エージェント_全体構成説明（ChoiceSet構成）.pptx"], "stamp": "2026-08-23" }
+          ],
+          "ok": ["ドロップダウンで選んで決定するとスクリーンショット付きカードが出る"],
+          "pit": ["回答は少数から始めて、運用で順次足していく"],
+          "ref": ["copilot-studio-kikan-guided-agent\\基幹システム回答エージェント_構築手順書（ChoiceSet構成）.docx（10 章）", "copilot-studio-kikan-guided-agent\\基幹システム回答エージェント（ChoiceSet構成）_検証環境構築手順書.docx"]
+        },
+        {
+          "title": "同じ仕組みで PC トラブルナビを作る",
+          "aim": "事象をドロップダウンで選ばせ、対処 1 で解決しなければ対処 2 のカードへ進む形に応用する。",
+          "screen": { "type": "doc", "title": "PCトラブルナビ_構築手順書.docx" },
+          "ops": [
+            { "text": "事象をコードで一覧にする", "columns": ["コード", "カテゴリ", "事象名"], "rows": [["PC-101", "起動・動作", "電源が入らない・起動しない"], ["PC-102", "起動・動作", "画面が固まった"], ["PC-201", "ネットワーク", "Wi-Fi に接続できない"], ["PC-203", "ネットワーク", "VPN に接続できない"], ["PC-301", "印刷", "印刷できない"]] },
+            { "text": "「次の対処コード」列で対処 1 と 2 をつなぐ", "boxes": [{ "title": "対処 1", "text": "PC-201", "tone": "blue" }, { "title": "解決しない", "text": "次の対処へ", "tone": "orange" }, { "title": "対処 2", "text": "PC-201B", "tone": "blue" }, { "title": "ヘルプデスク", "text": "試した内容を添えて", "tone": "gray" }], "flow": true },
+            { "text": "回答表示を 2 本のトピックにする", "files": ["回答表示", "回答表示_続き"], "mark": "PCトラブル回答マスタ" },
+            { "text": "設計書をスライドにまとめる", "screen": { "type": "doc", "title": "PCトラブルナビ_設計書.pptx" }, "lines": ["PCトラブルシューティングエージェント", "「PCトラブルナビ」設計書"], "stamp": "応用完了" }
+          ],
+          "ok": ["対処 1 → 対処 2 → ヘルプデスクの順に進める"],
+          "pit": ["初期ナレッジは定番事象で始め、問い合わせ履歴を見て随時足す"],
+          "ref": ["copilot-studio-kikan-guided-agent\\PCトラブルナビ_構築手順書.docx", "copilot-studio-kikan-guided-agent\\PCトラブルナビ_設計書.pptx"]
+        }
+      ]
+    },
+    {
+      "title": "シンプル複合構成に切り替える",
+      "steps": [
+        {
+          "title": "画像はメニュー、文章はナレッジで答える",
+          "aim": "ChoiceSet 構成の実構築でエラーが多発したため、ボタン 4 つの画像カードとファイルのナレッジ回答の 2 本立てにする。",
+          "screen": { "type": "doc", "title": "（シンプル複合構成）_構築手順書.docx" },
+          "ops": [
+            { "text": "機能を 2 つに絞る", "columns": ["機能", "使う仕組み"], "rows": [["① メニュー回答（図）", "質問ノード＋カード 3 枚"], ["② ナレッジ回答", "Word ファイル＋会話ブースト"]], "mark": "Dataverse・フローなし" },
+            { "text": "card1〜3 を圧縮して datauri.txt にする", "screen": { "type": "terminal", "title": "Windows PowerShell" }, "lines": ["> powershell -ExecutionPolicy Bypass -File C:\\kwt\\Compress-KikanShot.ps1 -InputFolder C:\\kwt\\shots -OutputFolder C:\\kwt\\out"], "files": ["card1_datauri.txt", "card2_datauri.txt", "card3_datauri.txt"] },
+            { "text": "ナレッジに Word ファイルを足し、一般知識をオフ", "screen": { "type": "browser", "title": "Copilot Studio - KWT問い合わせ窓口 > ナレッジ" }, "files": ["KWT問い合わせナレッジ.docx"], "checks": ["-AI に一般知識の使用を許可する"] },
+            { "text": "選択メニューにボタンを 4 つ置く", "screen": { "type": "browser", "title": "Copilot Studio - トピック > 選択メニュー" }, "checks": ["失注処理の操作方法", "管理会計帳票の確認方法", "帳票に数字が反映されないとき", "その他（自由に質問する）"] },
+            { "text": "会話ブーストで回答が無ければ定型文を返す", "style": "code", "lines": ["生成型の回答 → Topic.Answer（自動送信オフ）", "=!IsBlank(Topic.Answer)", "  真 → Topic.Answer を表示", "  偽 → ナレッジに登録がありません…"], "stamp": "2026-08-24" }
+          ],
+          "ok": ["ナレッジに無い質問には必ず定型文が返る"],
+          "pit": ["ファイルを追加できないときは環境の Dataverse 検索が無効の可能性がある"],
+          "ref": ["copilot-studio-kikan-guided-agent\\基幹システム回答エージェント（シンプル複合構成）_構築手順書.docx", "copilot-studio-kikan-guided-agent\\README.md"]
+        }
+      ]
+    }
+  ]
+}

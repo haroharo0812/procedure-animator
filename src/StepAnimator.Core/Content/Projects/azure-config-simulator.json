@@ -1,0 +1,253 @@
+{
+  "id": "azure-config-simulator",
+  "title": "Azure 構築構成シミュレーション システム",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "dev",
+  "summary": "Azure 小売価格 API と公式アーキテクチャアイコンを取り込み、サービス一覧・利用料（円と USD の併記）から構成図を自動で作って DB・PNG・SVG・EMF に保存する WinForms アプリを、SQL Server と Core・App・テスト・検証ツールで作った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "SQL Server 2022 Express", "Svg", "xUnit", "PowerShell"],
+  "chapters": [
+    {
+      "title": "要件と方式を決める",
+      "steps": [
+        {
+          "title": "目的と 6 つの機能を決める",
+          "aim": "Azure の構成を検討するときに、サービス・機能・費用と、構成図と月額をローカルだけで確かめられるようにする。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md" },
+          "ops": [
+            { "text": "目的を 2 つに絞って書く", "heading": "■ 1.1 目的", "lines": ["どのサービスで何ができ、いくらかかるか", "組み合わせた構成図と月額はいくらか"] },
+            { "text": "対象の機能を ①〜⑥ で表にする", "columns": ["#", "機能"], "rows": [["①", "サービス・概要・利用料の一覧"], ["②", "ダブルクリックで詳細"], ["③", "最新の Azure サービス情報に更新"], ["④", "最新の公式アイコンを取得"], ["⑤", "構成図の自動作成"], ["⑥", "保存（DB / PNG / SVG）"]] },
+            { "text": "外部に出るのは ③④ の更新時だけと決める", "note": { "title": "オフラインで使う", "text": "取得結果はすべて SQL Server に持つ", "tone": "blue" }, "stamp": "要件決定" }
+          ],
+          "ok": ["①〜⑥ の機能と、外部アクセスの範囲が書いてある"],
+          "pit": ["EMF とクリップボードは後から足した。⑥ の表に後で書き足す"],
+          "ref": ["azure-config-simulator\\docs\\設計書.md（1. システム概要）", "azure-config-simulator\\README.md（対象機能）"]
+        },
+        {
+          "title": "方式と構成を決め、描画ライブラリを試す",
+          "aim": "価格とアイコンは認証不要の公開データから取り、図は自前の SVG を Svg ライブラリで描く方式が使えるかを先に確かめる。",
+          "screen": { "type": "stage", "title": "1.2 方式" },
+          "ops": [
+            { "text": "採用する方式を表にする", "columns": ["区分", "採用"], "rows": [["UI", "Windows Forms（.NET 10）"], ["DB", "SQL Server 2022 Express"], ["価格", "Azure 小売価格 API"], ["アイコン", "Azure アーキテクチャアイコン"], ["描画", "自前の SVG + Svg ライブラリ"]] },
+            { "text": "App・Core・DB と外部 API に分ける", "clear": true, "boxes": [ { "title": "App", "text": "Windows フォーム", "tone": "blue" }, { "title": "Core", "text": "Data / AzureApi / Diagram / Rendering", "tone": "green" }, { "title": "SQL Server", "text": "AzureConfigSimDb", "tone": "gray" } ], "flow": true },
+            { "text": "Svg.dll の Draw の形を調べる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（azure-config-simulator）" }, "lines": ["> pwsh -File build/probe-svg-api.ps1", "dll: …\\svg\\…\\Svg.dll", "  Bitmap Draw(Int32 rasterWidth, …)"] },
+            { "text": "グラデーション付きの SVG を 64px に描いてみる", "screen": { "type": "editor", "title": "src\\AzureConfigSim.Core\\SmokeProbe.cs" }, "lines": ["var doc = Svg.SvgDocument", "    .FromSvg<Svg.SvgDocument>(svg);", "using var bmp = doc.Draw(64, 64);", "return bmp.Width * 1000 + bmp.Height;"], "stamp": "描けた" }
+          ],
+          "ok": ["SmokeProbe.Render() が 64 × 64 の画像を返す"],
+          "pit": ["画面・PNG・SVG を別々に描くと見た目がずれる。SVG を 1 本にする"],
+          "ref": ["azure-config-simulator\\docs\\設計書.md（1.2 方式・1.3 構成）", "azure-config-simulator\\build\\probe-svg-api.ps1", "azure-config-simulator\\src\\AzureConfigSim.Core\\SmokeProbe.cs"]
+        }
+      ]
+    },
+    {
+      "title": "データベースを作る",
+      "steps": [
+        {
+          "title": "テーブルとビューを設計する",
+          "aim": "マスター・価格・アイコン・構成図・更新履歴を分けて持ち、価格とアイコンの一意キーを決める。",
+          "screen": { "type": "editor", "title": "db\\01_schema.sql" },
+          "ops": [
+            { "text": "マスターのテーブルを作る", "lines": ["CREATE TABLE dbo.m_app_setting", "CREATE TABLE dbo.m_service_category", "CREATE TABLE dbo.m_region", "CREATE TABLE dbo.m_service"] },
+            { "text": "価格・アイコン・構成図のテーブルを作る", "lines": ["CREATE TABLE dbo.t_service_price", "CREATE TABLE dbo.t_icon_package", "CREATE TABLE dbo.t_icon", "CREATE TABLE dbo.t_architecture_node", "CREATE TABLE dbo.t_architecture_edge"] },
+            { "text": "アイコンの一意キーにフォルダー名を入れる", "lines": ["UNIQUE (package_id, icon_folder, file_name)"], "mark": "同名の SVG が 3 か所にある" },
+            { "text": "リージョンを持たない価格を global にまとめる", "columns": ["armRegionName", "該当サービス"], "rows": [["空文字", "Front Door / CDN / DNS"], ["Global", "Load Balancer / NAT Gateway"]], "stamp": "スキーマ" }
+          ],
+          "ok": ["714 件のアイコンが一意キーで重ならずに入る"],
+          "pit": ["当初 (package_id, file_name) にしたら 714 件中 75 件が入らなかった"],
+          "ref": ["azure-config-simulator\\db\\01_schema.sql", "azure-config-simulator\\docs\\設計書.md（2.2 主要な設計判断）"]
+        },
+        {
+          "title": "分類・リージョン・76 サービスを投入する",
+          "aim": "分類に構成図の段（layer_no）を持たせ、76 サービスに日本語の機能概要と既定の課金単位を入れる。",
+          "screen": { "type": "editor", "title": "db\\02_seed.sql" },
+          "ops": [
+            { "text": "17 分類を MERGE で入れ、段を 0〜6 で割り当てる", "columns": ["分類", "アイコンのフォルダー", "段"], "rows": [["edge", "networking", "0"], ["compute", "compute", "2"], ["database", "databases", "3"], ["ai", "ai + machine learning", "4"], ["identity", "identity", "5"], ["management", "management + governance", "6"]] },
+            { "text": "9 リージョンを入れる", "columns": ["armRegionName", "表示名"], "rows": [["japaneast", "東日本 (東京・埼玉)"], ["japanwest", "西日本 (大阪)"], ["global", "グローバル (地域非依存)"]] },
+            { "text": "76 サービスを実在のメーターに合わせて入れる", "lines": ["既定の課金単位・SKU 名は実際の価格に合わせる"], "style": "plain", "stamp": "76 サービス" }
+          ],
+          "ok": ["17 分類・9 リージョン・76 サービスが入る"],
+          "pit": ["課金単位が合わないと「1 GB の単価 × 730 時間」のような月額になる"],
+          "ref": ["azure-config-simulator\\db\\02_seed.sql"]
+        },
+        {
+          "title": "deploy.ps1 で DB を作り、移行 SQL をそろえる",
+          "aim": "sqlcmd で SQL を順に流す配置スクリプトを用意し、古い DB 向けに EMF と USD 併記の移行 SQL を残す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（azure-config-simulator）" },
+          "ops": [
+            { "text": "DB を作ってマスターを入れる", "lines": ["> pwsh -File db/deploy.ps1", "==> 01_schema.sql", "==> 02_seed.sql", "+deployment completed: [AzureConfigSimDb]"] },
+            { "text": "既存データを残すときはマスターだけ流す", "lines": ["> pwsh -File db/deploy.ps1 -SeedOnly"] },
+            { "text": "接続先を変えるときは引数で渡す", "lines": ["> pwsh -File db/deploy.ps1 -Server \"localhost\\SQLEXPRESS02\""] },
+            { "text": "古い DB 向けの移行 SQL を並べる", "screen": { "type": "explorer", "title": "azure-config-simulator\\db" }, "files": ["01_schema.sql", "02_seed.sql", "03_migration_emf.sql", "04_migration_base_currency.sql", "deploy.ps1"], "stamp": "DB 完成" }
+          ],
+          "ok": ["2 回目の実行では作り直す前に確認を求められる"],
+          "pit": ["01_schema.sql はテーブルを作り直す。取得済みの価格やアイコンが消える"],
+          "ref": ["azure-config-simulator\\db\\deploy.ps1", "azure-config-simulator\\db\\04_migration_base_currency.sql"]
+        }
+      ]
+    },
+    {
+      "title": "Core を作る",
+      "steps": [
+        {
+          "title": "ソリューションとリポジトリを用意する",
+          "aim": "App・Core・Tests・検証ツールを slnx にまとめ、接続文字列 1 つで各リポジトリを組み立てる入口を作る。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\azure-config-simulator" },
+          "ops": [
+            { "text": "slnx に 5 つのプロジェクトを入れる", "lines": ["AzureConfigSim.slnx", "  src/AzureConfigSim.App/", "  src/AzureConfigSim.Core/", "  tests/AzureConfigSim.Tests/", "  tools/AzureConfigSim.UiSmoke/", "  tools/AzureConfigSim.Verify/"] },
+            { "text": "Core にリポジトリを並べる", "files": ["ServiceRepository.cs", "MasterRepository.cs", "IconRepository.cs", "ArchitectureRepository.cs", "UpdateLogRepository.cs", "SqlConnectionFactory.cs"] },
+            { "text": "接続文字列を appsettings.json に書く", "screen": { "type": "editor", "title": "src\\AzureConfigSim.App\\appsettings.json" }, "lines": ["\"ConnectionString\": \"Server=.\\\\SQLEXPRESS;…\",", "\"WorkRoot\": \"\",", "\"DefaultRegion\": \"japaneast\",", "\"DefaultCurrency\": \"JPY\""], "stamp": "入口" }
+          ],
+          "ok": ["WorkRoot が空なら %LOCALAPPDATA%\\AzureConfigSim を使う"],
+          "pit": ["JSON の中の \\ は 2 個書く。1 個だと起動時だけ失敗する"],
+          "ref": ["azure-config-simulator\\AzureConfigSim.slnx", "azure-config-simulator\\src\\AzureConfigSim.Core\\SimulatorServices.cs", "azure-config-simulator\\src\\AzureConfigSim.App\\appsettings.json"]
+        },
+        {
+          "title": "③ 小売価格の取り込みを作る",
+          "aim": "小売価格 API のページを NextPageLink で辿り、サービスごとにまとめて MERGE で価格表に反映する。",
+          "screen": { "type": "editor", "title": "src\\AzureConfigSim.Core\\AzureApi\\RetailPriceClient.cs" },
+          "ops": [
+            { "text": "API の入口と版を決める", "lines": ["DefaultEndpoint =", "  \"https://prices.azure.com/api/retail/prices\";", "DefaultApiVersion = \"2023-01-01-preview\";"] },
+            { "text": "通貨とフィルターを付け、次のページを辿る", "lines": ["&currencyCode={query.CurrencyCode}", "url += \"&$filter=\" + filter;", "url = page.NextPageLink;"], "mark": "1 ページ 1,000 件" },
+            { "text": "取り込みの流れを決める", "screen": { "type": "stage", "title": "ServiceCatalogUpdater.UpdateAsync" }, "boxes": [ { "title": "全ページ取得", "text": "選択リージョン + global", "tone": "gray" }, { "title": "サービスごとに集約", "text": "既知は概要を残す", "tone": "blue" }, { "title": "SqlBulkCopy", "text": "一時テーブル", "tone": "green" }, { "title": "MERGE", "text": "t_service_price", "tone": "purple" } ], "flow": true },
+            { "text": "表示通貨と USD の両方を取る", "note": { "title": "6 回の問い合わせ", "text": "リージョン 3 通り × 通貨 2 通り", "tone": "orange" }, "stamp": "価格取り込み" }
+          ],
+          "ok": ["東日本で約 56,000 件 / 58 ページが取れる"],
+          "pit": ["一意キーが重なる行は先に除く（MERGE は重複ソースで失敗する）"],
+          "ref": ["azure-config-simulator\\src\\AzureConfigSim.Core\\AzureApi\\RetailPriceClient.cs", "azure-config-simulator\\src\\AzureConfigSim.Core\\AzureApi\\ServiceCatalogUpdater.cs"]
+        },
+        {
+          "title": "④ 公式アイコンの取り込みを作る",
+          "aim": "版数が公開されていない ZIP の URL を上下に探して最新版を見つけ、SVG を DB に取り込んで自動で割り当てる。",
+          "screen": { "type": "editor", "title": "src\\AzureConfigSim.Core\\AzureApi\\IconPackageClient.cs" },
+          "ops": [
+            { "text": "URL の型と探し始める版を決める", "lines": ["\"https://arch-center.azureedge.net/icons/", "  Azure_Public_Service_Icons_V{0}.zip\";", "DefaultHintVersion = 24;"] },
+            { "text": "版数を上下に探索する", "lines": ["for (var v = hintVersion + 1; v <= maxVersion; v++)", "    var next = await ProbeAsync(v, ct);", "for (var v = hintVersion - 1; v >= 1; v--)"], "mark": "Range: bytes=0-0 で存在確認" },
+            { "text": "ファイル名を番号・表示名・照合キーに分ける", "columns": ["ファイル名", "照合キー"], "rows": [["10035-icon-service-App-Services.svg", "app-services"]] },
+            { "text": "SqlBulkCopy で t_icon に入れて割り当てる", "progress": "714 件を取り込み", "stamp": "75 サービスに割り当て" }
+          ],
+          "ok": ["V24・約 1.0 MB・714 件が入り、76 件中 75 件に割り当たる"],
+          "pit": ["CDN が HEAD を受け付けないことがある。1 バイトだけ GET して判定する"],
+          "ref": ["azure-config-simulator\\src\\AzureConfigSim.Core\\AzureApi\\IconPackageClient.cs", "azure-config-simulator\\src\\AzureConfigSim.Core\\AzureApi\\IconPackageInstaller.cs"]
+        },
+        {
+          "title": "⑤ 構成図を組み立てる",
+          "aim": "分類の段にノードを並べ、下段が必ずつながる規則で線を引き、月額を計算する。",
+          "screen": { "type": "editor", "title": "src\\AzureConfigSim.Core\\Diagram\\DiagramBuilder.cs" },
+          "ops": [
+            { "text": "段 0〜4 を本流、5・6 を横断帯にする", "lines": ["public const int MaxMainLayer = 4;", "[0] = \"エッジ / コンテンツ配信\",", "[2] = \"コンピューティング / アプリケーション\",", "[5] = \"ID・セキュリティ\",", "[6] = \"運用管理\","] },
+            { "text": "隣の段どうしを結ぶ規則を決める", "screen": { "type": "stage", "title": "BuildEdges" }, "boxes": [ { "title": "規則 1", "text": "上段から横が近い下段へ 1 本", "tone": "blue" }, { "title": "規則 2", "text": "入力のない下段へ近い上段から", "tone": "green" }, { "title": "規則 3", "text": "重複を除く", "tone": "gray" } ], "flow": true },
+            { "text": "代表価格の選び方を決める", "columns": ["順", "条件"], "rows": [["1", "選択リージョン（無ければ global）"], ["2", "既定の課金単位と一致"], ["3", "既定 SKU と一致"], ["4", "Spot / 低優先度でない"], ["5", "単価が 0 でない"], ["6", "最安"]], "stamp": "自動配置" }
+          ],
+          "ok": ["ノードが重ならず、下段のノードに必ず線が入る"],
+          "pit": ["格子配置でも layer_no は書き換えない（階層配置へ戻せなくなる）"],
+          "ref": ["azure-config-simulator\\src\\AzureConfigSim.Core\\Diagram\\DiagramBuilder.cs", "azure-config-simulator\\README.md（利用料の扱いについて）"]
+        },
+        {
+          "title": "⑥ SVG から PNG・EMF を作り、USD を併記する",
+          "aim": "画面・PNG・SVG・EMF を同じ SVG から作り、表示通貨と USD の両方を図と保存データに持たせる。",
+          "screen": { "type": "stage", "title": "描画の流れ" },
+          "ops": [
+            { "text": "SvgDiagramWriter で SVG を組み立てる", "boxes": [ { "title": "Architecture", "tone": "gray" }, { "title": "SvgDiagramWriter", "text": "Compose()", "tone": "blue" }, { "title": "SVG 文字列", "tone": "green" } ], "flow": true },
+            { "text": "SVG から 3 つの形式に出す", "boxes": [ { "title": "SVG", "text": "そのまま保存", "tone": "green" }, { "title": "EMF", "text": "EmfPlusDual のベクター", "tone": "purple" }, { "title": "PNG", "text": "2 倍・192 dpi", "tone": "orange" } ] },
+            { "text": "アイコンの id 衝突を SvgIdRewriter で避ける", "lines": ["id=\"x\"  → ノードごとの接頭辞を付ける", "url(#x)・href=\"#x\" も置き換える"], "style": "plain" },
+            { "text": "USD 併記の列を足す", "columns": ["層", "対応"], "rows": [["参照", "PARTITION BY service_id, currency_code"], ["構成", "BaseUnitPrice / BaseMonthlyCost"], ["保存", "04_migration_base_currency.sql"]], "stamp": "円と USD" }
+          ],
+          "ok": ["東日本で全サービスの JPY / USD の比が約 159.3 でそろう"],
+          "pit": ["為替レートは持たない。API が各通貨で返した定価をそのまま出す"],
+          "ref": ["azure-config-simulator\\src\\AzureConfigSim.Core\\Rendering\\SvgDiagramWriter.cs", "azure-config-simulator\\src\\AzureConfigSim.Core\\Rendering\\DiagramRenderer.cs", "azure-config-simulator\\docs\\設計書.md（基準通貨 (USD) の併記）"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "一覧と詳細の画面を作る",
+          "aim": "リージョン・通貨・分類・キーワードで即座に絞り込める一覧と、全メーターの価格を見られる詳細画面を作る。",
+          "screen": { "type": "viewer", "title": "Azure 構築構成シミュレーター" },
+          "ops": [
+            { "text": "上部に絞り込みを並べる", "fields": [ { "label": "リージョン", "value": "japaneast" }, { "label": "通貨", "value": "JPY" }, { "label": "キーワード", "value": "Virtual" } ], "checks": ["-価格ありのみ"] },
+            { "text": "一覧に表示通貨と USD を並べる", "columns": ["サービス", "月額概算", "月額概算 (USD)"], "rows": [["Virtual Machines", "…", "…"], ["Azure SQL Database", "…", "…"]] },
+            { "text": "行をダブルクリックして詳細を開く", "screen": { "type": "dialog", "title": "サービス詳細 - Virtual Machines" }, "lines": ["アイコン・機能概要・説明・ドキュメント", "全メーターの価格一覧", "価格行のダブルクリックで既定値に取り込む"], "click": "ダブルクリック" },
+            { "text": "アイコンを差し替える", "button": "アイコンを変更", "stamp": "① ②" }
+          ],
+          "ok": ["表示通貨を USD にすると併記の列が隠れる"],
+          "pit": ["SplitContainer の最小サイズは実サイズが出てから設定する（早いと例外）"],
+          "ref": ["azure-config-simulator\\src\\AzureConfigSim.App\\Forms\\MainForm.cs", "azure-config-simulator\\src\\AzureConfigSim.App\\Forms\\ServiceDetailForm.cs", "azure-config-simulator\\src\\AzureConfigSim.App\\Forms\\IconBrowserForm.cs"]
+        },
+        {
+          "title": "更新・構成図・保存の画面を作る",
+          "aim": "③④ を中断できる進捗ダイアログで動かし、構成図画面で編集・再配置・保存・書き出し・コピーができるようにする。",
+          "screen": { "type": "viewer", "title": "Azure 構築構成シミュレーター" },
+          "ops": [
+            { "text": "ツールバーから更新を実行する", "button": "(3) 最新情報に更新" },
+            { "text": "進捗ダイアログで中断できるようにする", "screen": { "type": "dialog", "title": "UpdateProgressForm" }, "progress": "ページを取得中", "button": "中断" },
+            { "text": "構成図画面で編集と再配置をする", "screen": { "type": "viewer", "title": "構成図 - DiagramForm" }, "menu": { "items": ["構成から外す", "上の段へ移動", "下の段へ移動"], "selected": 1 } },
+            { "text": "保存・書き出し・コピーを用意する", "boxes": [ { "title": "DB に保存", "tone": "blue" }, { "title": "PNG / SVG / EMF", "tone": "green" }, { "title": "図をコピー", "text": "CF_ENHMETAFILE + CF_DIB", "tone": "purple" } ], "stamp": "③〜⑥" }
+          ],
+          "ok": ["書き出したファイルのパスとサイズが［保存済み構成］に残る"],
+          "pit": ["PictureBox を AutoSize にすると再描画が止まらなくなる。250 ms でまとめる"],
+          "ref": ["azure-config-simulator\\src\\AzureConfigSim.App\\Forms\\DiagramForm.cs", "azure-config-simulator\\src\\AzureConfigSim.App\\Forms\\DiagramClipboard.cs", "azure-config-simulator\\src\\AzureConfigSim.App\\Forms\\ArchitectureListForm.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "自動テストを流す",
+          "aim": "構成図・描画・API・リポジトリ・USD 併記を xUnit で確かめる。DB を使うテストは専用の DB を作って消す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（azure-config-simulator）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet test tests/AzureConfigSim.Tests/AzureConfigSim.Tests.csproj"], "progress": "テスト実行" },
+            { "text": "分類ごとの件数を確かめる", "columns": ["分類", "件数"], "rows": [["構成図の生成", "23"], ["USD 併記", "14"], ["描画 / 書き出し", "20"], ["SVG / 文字組み", "21"], ["Azure API", "29"], ["SQL Server", "26"], ["設定ファイル", "3"]] },
+            { "text": "テスト用 DB の作成と削除を確かめる", "lines": ["AzureConfigSimDb_Test を作り、終了時に削除"], "style": "plain", "stamp": "159 件" }
+          ],
+          "ok": ["159 件が合格し、本番の AzureConfigSimDb には触れない"],
+          "pit": ["通信を伴うテストは差し替えたハンドラーで行い、ネットワークを使わない"],
+          "ref": ["azure-config-simulator\\tests\\AzureConfigSim.Tests\\DatabaseFixture.cs", "azure-config-simulator\\tests\\AzureConfigSim.Tests\\AzureApiTests.cs"]
+        },
+        {
+          "title": "通し検証と画面確認をする",
+          "aim": "実際に Azure へつないで ③〜⑥ を通し、全 6 画面を開いて操作し PNG を残す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（azure-config-simulator）" },
+          "ops": [
+            { "text": "通し検証を流す", "lines": ["> dotnet run --project tools/AzureConfigSim.Verify -- build/verify", "  アイコン V24 / 714 件", "  サービス 180 件 / 価格あり 177 件", "  構成図 ノード 18・接続線 12"] },
+            { "text": "画面確認でスクリーンショットを残す", "lines": ["> dotnet run --project tools/AzureConfigSim.UiSmoke -- build/screenshots"] },
+            { "text": "レポートの OK を確かめる", "screen": { "type": "doc", "title": "build\\screenshots\\ui-smoke-report.txt" }, "lines": ["OK  メイン画面 (機能 1) — 一覧 180 行", "OK  (4) アイコン取得の実行 — V24 / 714 件", "OK  更新処理の中断 — 1,114 ms で中断", "OK  クリップボードへ保持"], "style": "plain" },
+            { "text": "出力された画像を確かめる", "screen": { "type": "explorer", "title": "azure-config-simulator\\build\\screenshots" }, "files": ["01_main_list.png", "04_service_detail.png", "05_diagram.png", "05b_diagram_grid.png", "06_diagram_export.emf", "09_update_history.png"], "stamp": "画面確認" }
+          ],
+          "ok": ["ui-smoke-report.txt の全行が OK"],
+          "pit": ["更新中に UI が 1.5 秒を超えて固まらないことも測る"],
+          "ref": ["azure-config-simulator\\tools\\AzureConfigSim.Verify\\Program.cs", "azure-config-simulator\\tools\\AzureConfigSim.UiSmoke\\Program.cs", "azure-config-simulator\\build\\screenshots\\ui-smoke-report.txt"]
+        },
+        {
+          "title": "Word・Excel に貼れるかを実機で確かめる",
+          "aim": "書き出した PNG・SVG・EMF と、クリップボードの図が Word / Excel に同じ大きさで貼れることを COM で確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（azure-config-simulator）" },
+          "ops": [
+            { "text": "書き出した図を Word / Excel に挿入する", "lines": ["> pwsh -File build/check-office-paste.ps1 -SourceDir build/screenshots"] },
+            { "text": "クリップボードから Excel に貼る", "lines": ["> powershell.exe -STA -File build/check-clipboard-paste.ps1", "$sheet.PasteSpecial(\"Picture (Enhanced Metafile)\")"] },
+            { "text": "結果を表で確かめる", "columns": ["形式", "拡大時", "貼り付け先"], "rows": [["EMF", "+劣化しない", "Word / Excel / PowerPoint"], ["SVG", "+劣化しない", "Word / Excel（365）"], ["PNG", "?粗くなる", "すべて"]], "stamp": "750 × 950 pt" }
+          ],
+          "ok": ["3 形式とも Excel で 750 × 950 pt で貼り付く"],
+          "pit": ["Word / Excel が入っていない環境では、その分だけスキップされる"],
+          "ref": ["azure-config-simulator\\build\\check-office-paste.ps1", "azure-config-simulator\\build\\check-clipboard-paste.ps1"]
+        },
+        {
+          "title": "発行してショートカットを作る",
+          "aim": "自前のアイコンを描いて publish に発行し、デスクトップから起動できるようにする。依存の脆弱性も塞ぐ。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（azure-config-simulator）" },
+          "ops": [
+            { "text": "アイコン生成・発行・ショートカット作成を 1 本で行う", "lines": ["> pwsh -File build/create-shortcut.ps1"], "progress": "発行" },
+            { "text": "発行済みを使うときと消すときの引数を用意する", "columns": ["操作", "引数"], "rows": [["発行済みを使う", "-NoPublish"], ["名前を変える", "-Name \"任意の名前\""], ["削除する", "-Remove"]] },
+            { "text": "脆弱性のある推移的な依存を上書きする", "screen": { "type": "editor", "title": "src\\AzureConfigSim.Core\\AzureConfigSim.Core.csproj" }, "lines": ["<PackageReference", "  Include=\"System.Security.Cryptography.Pkcs\"", "  Version=\"10.0.13\" />"] },
+            { "text": "publish の EXE をショートカットから起動する", "screen": { "type": "explorer", "title": "azure-config-simulator\\publish" }, "files": ["AzureConfigSim.App.exe", "appsettings.json", "AzureConfigSim.Core.pdb"], "click": "ダブルクリック", "stamp": "配布" }
+          ],
+          "ok": ["ショートカットの作業フォルダーが publish になっている"],
+          "pit": ["Microsoft の公式アイコンはアプリのアイコンに使えない。make-icon.ps1 で描く"],
+          "ref": ["azure-config-simulator\\build\\create-shortcut.ps1", "azure-config-simulator\\build\\make-icon.ps1", "azure-config-simulator\\README.md（4. 起動する）"]
+        }
+      ]
+    }
+  ]
+}

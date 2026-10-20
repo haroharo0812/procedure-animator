@@ -1,0 +1,297 @@
+{
+  "id": "cisco-network-simulator",
+  "title": "Cisco ネットワーク学習シミュレーター",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "dev",
+  "summary": "Cisco 機器だけで組んだ架空の企業ネットワークを、IOS XE・NX-OS・ASA の CLI で操作して学ぶ WinForms アプリを、画面に依存しない Engine・App・xUnit テストで作り、8 コース 28 レッスンを載せた流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "xUnit", "Python"],
+  "chapters": [
+    {
+      "title": "要件と構成を決める",
+      "steps": [
+        {
+          "title": "目的と再現する 3 つの OS を決める",
+          "aim": "実機と同じコマンドと設定で操作し、結果がネットワーク全体に反映される学習アプリにする、と決める。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "目的を書く", "heading": "■ 目的", "lines": ["実機と同じコマンドと設定（Config）で学ぶ", "設定を変えると全体の結果に反映される"] },
+            { "text": "再現する OS と版を表にする", "columns": ["OS", "版", "機種"], "rows": [["IOS XE", "17.15", "Catalyst 9000 ほか"], ["NX-OS", "10.4", "Nexus 9000"], ["ASA", "9.22", "Secure Firewall 3100"]] },
+            { "text": "CLI で再現する動きを決める", "lines": ["モード遷移・? ヘルプ・Tab 補完・略記", "--More--・パイプ（| include など）", "エラー表示（^ の位置）・syslog"] },
+            { "text": "時間の経過は模擬しないと決める", "note": { "title": "前提", "text": "設定や障害が変わった瞬間に収束後の状態にする", "tone": "orange" }, "stamp": "要件決定" }
+          ],
+          "ok": ["3 つの OS と、CLI で再現する動きが README にある"],
+          "pit": ["受け付けるのは学習に必要な範囲だけ。未対応は実機と同じ形式のエラーにする"],
+          "ref": ["cisco-network-simulator\\README.md（特徴・実機との違い）"]
+        },
+        {
+          "title": "架空の企業ネットワークを決める",
+          "aim": "本社キャンパス・DC・インターネット境界・閉域網・支店 2 か所を、Cisco 機器 17 台と PC・サーバーで組む。",
+          "screen": { "type": "stage", "title": "ネットワーク構成（架空の企業）" },
+          "ops": [
+            { "text": "拠点ごとに機器と役割を決める", "columns": ["拠点", "機器", "役割"], "rows": [["東京本社", "HQ-CORE-01/02", "コア"], ["", "HQ-DIST-01/02", "SVI・HSRP"], ["", "HQ-ACC-01/02", "アクセス"], ["", "HQ-WAN-01/02", "閉域網 eBGP"], ["境界", "HQ-INET-01・HQ-FW-01", "ISP・ASA"], ["DC", "DC-NX-01/02", "vPC"], ["支店", "BR1-RTR・BR1-SW・BR2-RTR", "大阪・名古屋"], ["事業者", "CARRIER-PE01・ISP-A-EDGE01", "PE・ISP"]] },
+            { "text": "PC・サーバーを置く", "clear": true, "boxes": [ { "title": "PC", "text": "PC-SALES・PC-ENG・PC-BR1・PC-BR2", "tone": "blue" }, { "title": "DC のサーバー", "text": "SRV-AD-01・SRV-FILE-01・SRV-MGMT-01", "tone": "green" }, { "title": "外部", "text": "DMZ-WEB-01・INET-SRV", "tone": "orange" } ] },
+            { "text": "全機器のログインをそろえる", "lines": ["ユーザー netadmin（enable も同じ）"], "style": "plain", "mark": "パスワードは Cisco123!" },
+            { "text": "アドレスは私用と文書用だけにする", "note": { "title": "すべて架空", "text": "RFC 1918 と 192.0.2.0/24 など文書用", "tone": "gray" }, "stamp": "構成決定" }
+          ],
+          "ok": ["Cisco 機器 17 台と PC・サーバー 11 台の役割が決まっている"],
+          "pit": ["持ち込みスイッチ ROGUE-SW は障害用に隠して置く（構成図には出さない）"],
+          "ref": ["cisco-network-simulator\\README.md（ネットワーク構成）", "cisco-network-simulator\\src\\CiscoSim.Engine\\Lab\\Topology.cs"]
+        }
+      ]
+    },
+    {
+      "title": "土台と初期設定を用意する",
+      "steps": [
+        {
+          "title": "ソリューションと 3 プロジェクトを作る",
+          "aim": "画面に依存しない Engine、WinForms の App、xUnit の Tests に分け、各機器の初期設定を Engine に埋め込む。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\cisco-network-simulator" },
+          "ops": [
+            { "text": "slnx に 3 つのプロジェクトを入れる", "lines": ["CiscoNetworkSimulator.slnx", "  src/CiscoSim.App/", "  src/CiscoSim.Engine/", "  tests/CiscoSim.Tests/", "  tools/"] },
+            { "text": "Engine は net10.0 にし、Seed の .cfg を埋め込む", "screen": { "type": "editor", "title": "src\\CiscoSim.Engine\\CiscoSim.Engine.csproj" }, "lines": ["<TargetFramework>net10.0</TargetFramework>", "<InternalsVisibleTo Include=\"CiscoSim.Tests\" />", "<EmbeddedResource Include=\"Seed\\*.cfg\"", "  LogicalName=\"Seed.%(Filename)%(Extension)\" />"], "mark": "初期設定は EXE に入る" },
+            { "text": "App は net10.0-windows で、EXE 名を決める", "screen": { "type": "editor", "title": "src\\CiscoSim.App\\CiscoSim.App.csproj" }, "lines": ["<OutputType>WinExe</OutputType>", "<AssemblyName>CiscoNetworkSimulator</AssemblyName>", "<TargetFramework>net10.0-windows</TargetFramework>", "<UseWindowsForms>true</UseWindowsForms>"] },
+            { "text": "Tests に xUnit を入れ、Engine を参照する", "screen": { "type": "editor", "title": "tests\\CiscoSim.Tests\\CiscoSim.Tests.csproj" }, "lines": ["<PackageReference Include=\"xunit\" Version=\"2.9.3\" />", "<ProjectReference Include=\"..\\..\\src\\", "  CiscoSim.Engine\\CiscoSim.Engine.csproj\" />"], "stamp": "3 プロジェクト" }
+          ],
+          "ok": ["Engine は WinForms を使わず、テストから直接動かせる"],
+          "pit": ["Tests は App を参照しない。画面の確認は --tour の撮影で行う"],
+          "ref": ["cisco-network-simulator\\CiscoNetworkSimulator.slnx", "cisco-network-simulator\\src\\CiscoSim.Engine\\CiscoSim.Engine.csproj"]
+        },
+        {
+          "title": "初期設定（startup-config）を生成する",
+          "aim": "共通部分の多い 14 台の設定を Python で生成し、残り 3 台と合わせて 17 個の .cfg を Seed にそろえる。",
+          "screen": { "type": "editor", "title": "tools\\gen_seed_campus.py" },
+          "ops": [
+            { "text": "出力先とパスワードの置き場所を決める", "lines": ["\"\"\"本社キャンパスの startup-config を生成する。", "出力先: src/CiscoSim.Engine/Seed/*.cfg", "{{SECRET}} / {{ENABLE}} は読み込み時に", "type 9(scrypt)のハッシュへ置き換える。\"\"\""], "mark": "平文を書かない" },
+            { "text": "全機器に共通の行をまとめる", "lines": ["enable secret 9 {{ENABLE}}", "aaa new-model", "aaa authentication login default local", "clock timezone JST 9 0", "ip domain name corp.example.com"] },
+            { "text": "スクリプトごとに受け持つ機器を分ける", "columns": ["スクリプト", "機器", "台数"], "rows": [["gen_seed_campus.py", "HQ-CORE・HQ-DIST", "4"], ["gen_seed_wan.py", "WAN・INET・事業者・支店", "8"], ["gen_seed_dc.py", "DC-NX-01/02（NX-OS の形）", "2"]] },
+            { "text": "書き出した .cfg を確かめる", "screen": { "type": "explorer", "title": "src\\CiscoSim.Engine\\Seed" }, "files": ["HQ-CORE-01.cfg", "HQ-DIST-01.cfg", "HQ-ACC-01.cfg", "HQ-WAN-01.cfg", "HQ-FW-01.cfg", "HQ-INET-01.cfg", "DC-NX-01.cfg", "BR1-RTR.cfg", "BR2-RTR.cfg", "CARRIER-PE01.cfg", "ISP-A-EDGE01.cfg", "…"], "stamp": "17 台ぶん" }
+          ],
+          "ok": ["Seed に 17 個の .cfg がそろう"],
+          "pit": ["HQ-ACC-01/02 と HQ-FW-01 の 3 台は生成しない。.cfg を直接書く"],
+          "ref": ["cisco-network-simulator\\tools\\gen_seed_campus.py", "cisco-network-simulator\\tools\\gen_seed_wan.py", "cisco-network-simulator\\tools\\gen_seed_dc.py"]
+        },
+        {
+          "title": "機種とトポロジーを組む",
+          "aim": "機種ごとのポートの並びを Platform に持たせ、機器の配置・配線・ホストの設定を Topology.Build にまとめる。",
+          "screen": { "type": "editor", "title": "src\\CiscoSim.Engine\\Model\\Platform.cs" },
+          "ops": [
+            { "text": "機種ごとに OS・版・ポートを定義する", "lines": ["d[\"C9300-48P\"] = new Platform", "{", "  Pid = \"C9300-48P\", Os = Os.IosXe,", "  SwVersion = \"17.15.3\",", "  LicenseLevel = \"network-advantage\",", "};"] },
+            { "text": "機器を置く（座標は構成図の位置 0〜1）", "screen": { "type": "editor", "title": "src\\CiscoSim.Engine\\Lab\\Topology.cs" }, "lines": ["n.AddDevice(\"HQ-CORE-01\", \"C9500-24Y4C\",", "  \"東京本社\", \"コア\", 0.32f, 0.49f);", "n.AddDevice(\"DC-NX-01\", \"N9K-C93180YC-FX3\",", "  \"東京本社 DC\", \"DC スイッチ(vPC)\", …);"] },
+            { "text": "ポートどうしを配線する", "lines": ["C(\"HQ-CORE-01\", \"HundredGigE1/0/27\",", "  \"HQ-CORE-02\", \"HundredGigE1/0/27\");", "C(\"HQ-FW-01\", \"Ethernet1/11\",", "  \"DMZ-WEB-01\", \"NIC1\");"] },
+            { "text": "Windows の DHCP スコープを入れ、Seed を読み込んで収束させる", "lines": ["ad.Scopes.Add(Scope(\"本社 VLAN10 営業\",", "  \"10.1.10.0/24\", …));", "n.LoadStartup(d);", "n.Converge();"], "stamp": "初期状態" }
+          ],
+          "ok": ["起動直後に各 PC が DHCP でアドレスを取れている"],
+          "pit": ["Seed の {{SECRET}} は Substitute で読み込み時にハッシュへ置き換える"],
+          "ref": ["cisco-network-simulator\\src\\CiscoSim.Engine\\Model\\Platform.cs", "cisco-network-simulator\\src\\CiscoSim.Engine\\Lab\\Topology.cs"]
+        }
+      ]
+    },
+    {
+      "title": "CLI を作る（Cli・Ios・Nxos・Asa）",
+      "steps": [
+        {
+          "title": "文法木で省略・?・Tab・^ を扱う",
+          "aim": "パターン文字列から構文木を作り、省略入力・? ヘルプ・Tab 補完・^ の位置を IOS と同じ規則で扱う。",
+          "screen": { "type": "editor", "title": "src\\CiscoSim.Engine\\Cli\\Grammar.cs" },
+          "ops": [
+            { "text": "語の種類を決める", "lines": ["public enum TK { Kw, Int, Word, Line, Ip,", "  Pfx, Mac, Iface, IfRange, VlanList,", "  Hex, Asn, Time }"] },
+            { "text": "パターンでコマンドを登録する（no 形も作る）", "lines": ["public void Add(string pattern, Action<CmdCtx> run)", "public void Cfg(string pattern, Action<CmdCtx> run,", "  string noPattern = null, bool noForm = true)", "// 例: \"switchport mode {access|trunk}\""] },
+            { "text": "解析の失敗を 4 種類に分ける", "lines": ["public enum ParseErr { None, Invalid,", "  Incomplete, Ambiguous, Unknown }"], "mark": "Caret に ^ の位置" },
+            { "text": "エラーの出方をテストで確かめる", "screen": { "type": "terminal", "title": "HQ-DIST-01 - コンソール" }, "lines": ["> sh c", "% Ambiguous command:  \"sh c\"", "> show ip interfacx brief", "% Invalid input detected at '^' marker.", "> show ip", "% Incomplete command."], "stamp": "IOS と同じ規則" }
+          ],
+          "ok": ["sh ip int br が show ip interface brief として記録される"],
+          "pit": ["^ はプロンプトの文字数も足した位置に出す（11 + 16 文字目）"],
+          "ref": ["cisco-network-simulator\\src\\CiscoSim.Engine\\Cli\\Grammar.cs", "cisco-network-simulator\\tests\\CiscoSim.Tests\\CliTests.cs"]
+        },
+        {
+          "title": "IOS XE のモードとコマンドを作る",
+          "aim": "EXEC・グローバル・インターフェースなどのモードごとに文法を持ち、show と running-config の出力を実機の書式で作る。",
+          "screen": { "type": "editor", "title": "src\\CiscoSim.Engine\\Ios\\IosCli.Global.cs" },
+          "ops": [
+            { "text": "グローバル設定のコマンドを登録する", "lines": ["g.Add(\"interface IFACE:if\", c => EnterIface(c));", "g.Add(\"interface range IFRANGE:r\", …);", "g.Add(\"crypto key generate rsa [general-keys]", "  [modulus <512-4096>:m] [label WORD]\", …);"] },
+            { "text": "ルーティングのコマンドを分けて置く", "screen": { "type": "editor", "title": "src\\CiscoSim.Engine\\Ios\\IosCli.Routing.cs" }, "lines": ["g.Cfg(\"router ospf <1-65535>:pid [vrf WORD]\", …);", "o.Cfg(\"network A.B.C.D:net A.B.C.D:wild", "  area {<0-4294967295>:area|A.B.C.D:area}\", …);", "g.Cfg(\"router bgp ASN:asn\", …);"] },
+            { "text": "役割ごとにファイルを分ける", "screen": { "type": "explorer", "title": "src\\CiscoSim.Engine\\Ios" }, "files": ["IosCli.Exec.cs", "IosCli.Iface.cs", "IosCli.Security.cs", "IosCli.Services.cs", "IosShow.If.cs", "IosShow.L2.cs", "IosShow.Route.cs", "IosShow.Svc.cs", "IosRun.cs", "IosSession.cs"] },
+            { "text": "プロンプトの移り変わりを確かめる", "screen": { "type": "terminal", "title": "HQ-ACC-01 - コンソール" }, "lines": ["HQ-ACC-01#", "> configure terminal", "HQ-ACC-01(config)#", "> interface GigabitEthernet1/0/5", "HQ-ACC-01(config-if)#", "> vlan 50", "HQ-ACC-01(config-vlan)#"], "stamp": "モード" }
+          ],
+          "ok": ["上位モードのコマンド（vlan 50）でそのモードへ移る"],
+          "pit": ["running-config の出力（IosRun）と読み込みがずれると、再起動で設定が壊れる"],
+          "ref": ["cisco-network-simulator\\src\\CiscoSim.Engine\\Ios\\IosCli.Global.cs", "cisco-network-simulator\\src\\CiscoSim.Engine\\Ios\\IosCli.Routing.cs"]
+        },
+        {
+          "title": "NX-OS と ASA の方言を作る",
+          "aim": "同じ文法木の仕組みで NX-OS と ASA の CLI を作り、プロンプト・エラー・--More-- を OS ごとの書式にする。",
+          "screen": { "type": "stage", "title": "3 つの OS の違い" },
+          "ops": [
+            { "text": "エラー表示を OS ごとに分ける", "columns": ["OS", "誤ったコマンドのエラー"], "rows": [["IOS XE", "% Invalid input detected at '^' marker."], ["NX-OS", "% Invalid command at '^' marker."], ["ASA", "ERROR: % Invalid input detected at…"]] },
+            { "text": "--More-- の文字も OS ごとに変える", "columns": ["OS", "--More-- の表示"], "rows": [["IOS XE", " --More-- "], ["NX-OS", "--More--"], ["ASA", "<--- More --->"]] },
+            { "text": "NX-OS は feature を有効にしたときだけコマンドを見せる", "screen": { "type": "terminal", "title": "DC-NX-01 - コンソール" }, "lines": ["> configure terminal", "> router bgp 65000", "% Invalid command at '^' marker.", "> feature bgp", "> router bgp 65000"], "mark": "Grammar.Gate で隠す" },
+            { "text": "ASA は running-config でパスワードを隠す", "lines": ["enable password ***** pbkdf2", "username netadmin password ***** pbkdf2 privilege 15"], "stamp": "3 方言" }
+          ],
+          "ok": ["ASA のプロンプトは「HQ-FW-01# 」（末尾に空白）になる"],
+          "pit": ["NX-OS では設定モードのまま show が動く。IOS XE は do が要る"],
+          "ref": ["cisco-network-simulator\\src\\CiscoSim.Engine\\Nxos\\NxCli.cs", "cisco-network-simulator\\src\\CiscoSim.Engine\\Asa\\AsaCli.cs", "cisco-network-simulator\\src\\CiscoSim.App\\TerminalControl.cs"]
+        },
+        {
+          "title": "保存・再起動とパスワードのハッシュを作る",
+          "aim": "保存しないで再起動すると変更が消える動きを再現し、パスワードを各 OS と同じ方式でハッシュにする。",
+          "screen": { "type": "editor", "title": "src\\CiscoSim.Engine\\Cli\\CiscoPassword.cs" },
+          "ops": [
+            { "text": "OS ごとのハッシュ方式を実装する", "columns": ["OS", "方式", "メソッド"], "rows": [["IOS XE", "type 9（scrypt）", "Hash9"], ["NX-OS", "SHA-256 crypt", "Sha256Crypt"], ["ASA", "PBKDF2-SHA512", "AsaPbkdf2"]] },
+            { "text": "type 7 の復号も入れる", "lines": ["public static string Encode7(string plain, …)", "public static string Decode7(string enc)"] },
+            { "text": "write memory で startup-config に保存する", "screen": { "type": "terminal", "title": "HQ-ACC-01 - コンソール" }, "lines": ["> write memory", "Building configuration...", "[OK]"] },
+            { "text": "保存しないで reload すると元に戻ることを確かめる", "note": { "title": "保存しないで再起動", "text": "description TEMP が UNUSED に戻る（CliTests）", "tone": "orange" }, "stamp": "実機と同じ" }
+          ],
+          "ok": ["PasswordTests の 5 件で既知の値と一致する"],
+          "pit": ["NX-OS の copy run start は「Copy complete.」で終わる。IOS と書式が違う"],
+          "ref": ["cisco-network-simulator\\src\\CiscoSim.Engine\\Cli\\CiscoPassword.cs", "cisco-network-simulator\\tests\\CiscoSim.Tests\\PasswordTests.cs"]
+        }
+      ]
+    },
+    {
+      "title": "ネットワーク全体を計算する（Net・Hosts）",
+      "steps": [
+        {
+          "title": "収束計算（Converge）を作る",
+          "aim": "設定や状態が変わるたびに、物理層から経路までを順に計算し直し、前後の差をログと説明にする。",
+          "screen": { "type": "editor", "title": "src\\CiscoSim.Engine\\Net\\Converge.cs" },
+          "ops": [
+            { "text": "L2 は変化がなくなるまで最大 6 回回す", "lines": ["for (int pass = 0; pass < 6; pass++)", "{", "    PhysicalLayer();", "    bool changed = EtherChannel();", "    Vpc(); L2Ports(); Vtp();", "    changed |= Stp();", "    if (!changed) break;", "}"] },
+            { "text": "L2 のあとに L3・隣接・経路・DHCP を計算する", "boxes": [ { "title": "BuildL2Graph", "tone": "gray" }, { "title": "L3States", "tone": "blue" }, { "title": "CdpLldp", "tone": "gray" }, { "title": "RoutingFixpoint", "tone": "green" }, { "title": "HostsDhcp", "tone": "orange" }, { "title": "Diff", "text": "前後の差", "tone": "purple" } ], "flow": true },
+            { "text": "経路は HSRP・OSPF・BGP を不動点まで回す", "screen": { "type": "editor", "title": "src\\CiscoSim.Engine\\Net\\Rib.cs" }, "lines": ["for (int iter = 0; iter < 14; iter++)", "{", "    Hsrp(); … Tracks(); Ospf(); Bgp();", "    var sig = RibSignature();", "    if (sig == lastSig) break;", "}"], "mark": "経路表が変わらなくなるまで" },
+            { "text": "プロトコルごとにファイルを分ける", "screen": { "type": "explorer", "title": "src\\CiscoSim.Engine\\Net" }, "files": ["Stp.cs", "Vpc.cs", "Hsrp.cs", "Ospf.cs", "Bgp.cs", "Dhcp.cs", "Nat.cs", "Rib.cs", "Forwarding.cs", "Lifecycle.cs"], "stamp": "収束後の状態" }
+          ],
+          "ok": ["HQ-DIST-01 の電源を切ると、VLAN 10 の HSRP Active が HQ-DIST-02 に移る"],
+          "pit": ["時間の経過は模擬しない。タイマーで待つ動きは入れない"],
+          "ref": ["cisco-network-simulator\\src\\CiscoSim.Engine\\Net\\Converge.cs", "cisco-network-simulator\\src\\CiscoSim.Engine\\Net\\Rib.cs"]
+        },
+        {
+          "title": "パケットの転送と Windows のコマンドを作る",
+          "aim": "パケットを 1 つずつ機器ごとに処理して経路を記録し、PC・サーバーから ping・tracert・PowerShell で確かめられるようにする。",
+          "screen": { "type": "editor", "title": "src\\CiscoSim.Engine\\Net\\Forwarding.cs" },
+          "ops": [
+            { "text": "機器ごとの処理を Hop に日本語で残す", "lines": ["public string Note; // この機器で何をしたか(日本語)", "public string Fail; // 失敗の説明(日本語)", "public WalkResult Walk(Device start,", "  Packet pkt0, bool sideEffects)"] },
+            { "text": "ping・tracert・TCP 接続をその上に作る", "lines": ["public PingResult Ping(Device d, PingOpts o)", "public List<TraceHop> Traceroute(…)", "public bool TcpConnect(Device from, Ip dst, int dport)"], "mark": "SYN は応答がなければ再送" },
+            { "text": "Windows の cmd と PowerShell を作る", "screen": { "type": "terminal", "title": "PC-SALES-01 - コンソール" }, "lines": ["> ipconfig", "IPv4 アドレス . . . . . . . . . . . .: 10.1.10.…", "> powershell", "PS C:\\Users\\user01>", "> Get-NetIPAddress", "IPAddress         : 10.1.10.…"] },
+            { "text": "使えるコマンドをそろえる", "boxes": [ { "title": "cmd", "text": "ipconfig /release /renew・ping・tracert・arp -a・nslookup", "tone": "blue" }, { "title": "PowerShell", "text": "Test-NetConnection・Get-NetIPAddress・Get-DhcpServerv4Lease", "tone": "purple" } ], "stamp": "PC から確かめる" }
+          ],
+          "ok": ["PC から DC（10.2.100.10）とインターネットに届く"],
+          "pit": ["途中の機器が ARP 解決中だと 1 つ目の SYN は捨てられる。再送で接続させる"],
+          "ref": ["cisco-network-simulator\\src\\CiscoSim.Engine\\Net\\Forwarding.cs", "cisco-network-simulator\\src\\CiscoSim.Engine\\Hosts\\HostShell.cs"]
+        }
+      ]
+    },
+    {
+      "title": "障害と学習コースを作る（Lab）",
+      "steps": [
+        {
+          "title": "障害の注入と操作の記録を作る",
+          "aim": "ケーブル断や電源断などを「!」で始まる 1 行で起こせるようにし、実行したコマンドを採点用に記録する。",
+          "screen": { "type": "editor", "title": "src\\CiscoSim.Engine\\Lab\\LabContext.cs" },
+          "ops": [
+            { "text": "障害の種類を決める", "columns": ["書式", "起きること"], "rows": [["CUT / RESTORE", "ケーブルを抜く / 挿す"], ["POWER 機器 off/on", "電源を切る / 入れる"], ["MOVE", "ホストをつなぎ替える"], ["RENEW", "DHCP を取り直す"], ["ROGUE / UNROGUE", "持ち込みスイッチ"], ["HOSTMAC", "ホストの MAC"]] },
+            { "text": "「機器名: コマンド」の台本で順に実行する", "lines": ["HQ-ACC-01: show spanning-tree vlan 10", "!CUT HQ-ACC-01 TenGigabitEthernet1/1/1", "HQ-ACC-01: show spanning-tree vlan 10", "!RESTORE HQ-ACC-01 TenGigabitEthernet1/1/1"], "style": "plain", "mark": "RunScript" },
+            { "text": "実行したコマンドを省略なしの形で記録する", "lines": ["public Device Dev;   // コマンドを受け取った機器", "public string Canon; // 省略なしの形", "public readonly List<JournalEntry> Journal"] },
+            { "text": "障害は「いま起きたこと」に日本語で出す", "note": { "title": "Net.Explain", "text": "ケーブル断: 機器 ポート ― 相手 ポート", "tone": "blue" }, "stamp": "障害注入" }
+          ],
+          "ok": ["!CUT のあと、両端の機器にリンクのログが出る"],
+          "pit": ["SSH 先で打ったコマンドは、SSH 先の機器の記録として採点する"],
+          "ref": ["cisco-network-simulator\\src\\CiscoSim.Engine\\Lab\\LabContext.cs"]
+        },
+        {
+          "title": "8 コース 28 レッスンを書く",
+          "aim": "基本操作から L2・L3・OSPF・BGP・NX-OS・ASA・総合トラブルまでを、課題・模範解答・採点・解説の手順で書く。",
+          "screen": { "type": "editor", "title": "src\\CiscoSim.Engine\\Lab\\Curriculum.cs" },
+          "ops": [
+            { "text": "コースとレッスンを並べる", "columns": ["コース", "レッスン", "手順"], "rows": [["1. はじめての Cisco IOS XE", "L01〜L04", "22"], ["2. L2 スイッチング", "L05〜L09", "27"], ["3. ゲートウェイと IP サービス", "L10〜L12", "18"], ["4. OSPF", "L13〜L16", "21"], ["5. WAN と BGP", "L17〜L19", "14"], ["6. データセンター(NX-OS)", "L20〜L22", "15"], ["7. インターネット境界(ASA)", "L23〜L25", "14"], ["8. 総合トラブルシューティング", "L26〜L28", "15"]] },
+            { "text": "1 手順に課題・模範解答・採点・解説を持たせる", "clear": true, "lines": ["Step(\"HQ-ACC-01\",", "  \"…ソフトウェアのバージョンと機種を確認…\",", "  \"HQ-ACC-01: show version\",", "  c => Ok(c.Ran(\"HQ-ACC-01\", @\"^show version\"),", "    \"show version を実行してください。\"),", "  \"Cisco IOS XE Software, Version 17.15.03 …\")"], "style": "code" },
+            { "text": "採点は記録と状態で判定する", "boxes": [ { "title": "Ran", "text": "そのコマンドを実行したか", "tone": "blue" }, { "title": "Saw", "text": "その出力を見たか", "tone": "green" }, { "title": "状態", "text": "モード・設定・到達性", "tone": "orange" } ] },
+            { "text": "途中から始めるレッスンは Prepare で準備する", "lines": ["Prepare = \"HQ-ACC-01: configure terminal\\n", "  HQ-ACC-01: vlan 40\\n…\""], "style": "plain", "stamp": "28 レッスン" }
+          ],
+          "ok": ["Curriculum.All に 8 コース・28 レッスンが入る"],
+          "pit": ["トラブル系（L26 など）は最初の手順で障害を起こす。模範解答で準備させる"],
+          "ref": ["cisco-network-simulator\\src\\CiscoSim.Engine\\Lab\\Curriculum.cs", "cisco-network-simulator\\src\\CiscoSim.Engine\\Lab\\Curriculum.C1.cs", "cisco-network-simulator\\src\\CiscoSim.Engine\\Lab\\Curriculum.C8.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "主画面のタブとメニューを組み立てる",
+          "aim": "構成図とコンソール・いま起きたこと・パケットの旅・機器一覧・リファレンスを、タブとメニューから切り替えられるようにする。",
+          "screen": { "type": "viewer", "title": "Cisco ネットワーク学習シミュレーター(IOS XE / NX-OS / ASA)" },
+          "ops": [
+            { "text": "5 つのタブを並べる", "boxes": [ { "title": "ネットワーク", "text": "構成図とコンソール", "tone": "blue" }, { "title": "いま起きたこと", "text": "syslog と説明", "tone": "orange" }, { "title": "パケットの旅", "text": "機器ごとの処理", "tone": "green" }, { "title": "機器一覧", "tone": "gray" }, { "title": "リファレンス", "text": "アドレス計画・早見表", "tone": "purple" } ] },
+            { "text": "メニューを置く", "menu": { "items": ["ファイル(F)", "環境(E)", "障害を起こす(D)", "表示(V)", "ヘルプ(H)"], "selected": 2 } },
+            { "text": "障害のメニューを開いたときに作る", "lines": ["ケーブル・電源・持ち込みスイッチ", "持ち込みスイッチを外す", "DHCP でアドレスを取り直す"], "style": "bullets" },
+            { "text": "環境を初期状態に戻せるようにする", "lines": ["ネットワークを初期状態に戻す", "（学習の進み具合は残ります）"], "style": "plain", "stamp": "主画面" }
+          ],
+          "ok": ["表示メニューから 5 つの画面に切り替えられる"],
+          "pit": ["初期状態に戻すと全機器の設定が消える。確認のダイアログを出す"],
+          "ref": ["cisco-network-simulator\\src\\CiscoSim.App\\MainForm.cs"]
+        },
+        {
+          "title": "構成図とコンソールを作る",
+          "aim": "機器をクリックするとコンソールが開き、リンクの状態と直前のパケットの経路を構成図に重ねて見せる。",
+          "screen": { "type": "editor", "title": "src\\CiscoSim.App\\TopologyPanel.cs" },
+          "ops": [
+            { "text": "リンクの色を状態で分ける", "columns": ["色", "状態"], "rows": [["緑", "up"], ["橙の破線", "STP でブロック中"], ["赤", "ケーブル断・err-disable"], ["灰色の破線", "shutdown"]] },
+            { "text": "直前のパケットの経路を矢印で重ねる", "boxes": [ { "title": "青の矢印", "text": "届いた", "tone": "blue" }, { "title": "赤の矢印", "text": "止まった", "tone": "red" } ] },
+            { "text": "右クリックで障害を起こす", "menu": { "items": ["電源を切る(障害)", "DHCP でアドレスを取り直す", "ケーブル"], "selected": 0 } },
+            { "text": "コンソールのキー操作を実機に合わせる", "screen": { "type": "editor", "title": "src\\CiscoSim.App\\TerminalControl.cs" }, "lines": ["/// Enter で実行、? でヘルプ、Tab で補完、", "/// ↑↓ で履歴、Ctrl+Z で設定モードを抜ける。", "/// 長い出力は --More-- で止まる。", "if (e.KeyCode == Keys.Space) ContinuePaging(page: true);", "else if (e.KeyCode == Keys.Enter) ContinuePaging(page: false);"], "stamp": "構成図とコンソール" }
+          ],
+          "ok": ["ケーブルを抜くと、構成図のリンクが赤に変わる"],
+          "pit": ["--More-- の間は Space で次の画面、Enter で 1 行、それ以外で中断する"],
+          "ref": ["cisco-network-simulator\\src\\CiscoSim.App\\TopologyPanel.cs", "cisco-network-simulator\\src\\CiscoSim.App\\TerminalControl.cs", "cisco-network-simulator\\src\\CiscoSim.App\\PacketPanel.cs"]
+        },
+        {
+          "title": "学習パネルと進み具合を作る",
+          "aim": "操作するたびに採点し、ヒント・模範解答・模範解答の実行を用意して、合格した手順を保存する。",
+          "screen": { "type": "viewer", "title": "学習コース" },
+          "ops": [
+            { "text": "コースとレッスンの木を置く", "lines": ["1. はじめての Cisco IOS XE", "  コンソールで操作してみよう(モードとヘルプ)", "  インターフェースと隣接機器を確かめる"], "style": "tree" },
+            { "text": "手順ごとのボタンを並べる", "button": "採点する", "boxes": [ { "title": "ヒント", "tone": "gray" }, { "title": "模範解答を見る", "tone": "blue" }, { "title": "模範解答を実行", "tone": "green" }, { "title": "次の手順へ ▶", "tone": "orange" }, { "title": "準備を実行", "tone": "purple" } ] },
+            { "text": "合格した手順を保存する", "screen": { "type": "editor", "title": "src\\CiscoSim.App\\ProgressStore.cs" }, "lines": ["/// 学習の進み具合(合格した手順)を", "/// %LOCALAPPDATA%\\CiscoNetworkSimulator\\", "///   progress.json に保存する。"], "stamp": "続きから" }
+          ],
+          "ok": ["アプリを閉じて開き直しても合格の印が残る"],
+          "pit": ["進み具合のリセットはファイル メニューから。確認してから消す"],
+          "ref": ["cisco-network-simulator\\src\\CiscoSim.App\\LessonPanel.cs", "cisco-network-simulator\\src\\CiscoSim.App\\ProgressStore.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "テストで設定の往復・CLI・ネットワークを確かめる",
+          "aim": "全機器の設定の往復、CLI の挙動、ネットワーク計算、全レッスンの模範解答を xUnit で自動で確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（cisco-network-simulator）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet test"] },
+            { "text": "テストのクラスと中身を確かめる", "screen": { "type": "explorer", "title": "tests\\CiscoSim.Tests" }, "columns": ["クラス", "確かめること", "数"], "rows": [["CliTests", "省略・エラー・保存と再起動", "29"], ["NetworkTests", "DHCP・HSRP・OSPF・BGP・vPC", "26"], ["ConfigRoundTripTests", "表示→保存→再起動→表示", "2"], ["CurriculumTests", "全レッスンの模範解答", "2"], ["PasswordTests", "ハッシュの既知の値", "5"]] },
+            { "text": "模範解答の前は不合格、後は合格になることを確かめる", "screen": { "type": "editor", "title": "tests\\CiscoSim.Tests\\CurriculumTests.cs" }, "lines": ["Assert.False(s.Check(lab).Ok, …", "  \"は、解答を実行する前から合格になっている\");", "var output = lab.RunScript(s.Answer);", "Assert.True(r.Ok, …);", "Assert.Equal(28, ids.Count);"], "mark": "採点が甘すぎないか" },
+            { "text": "再起動しても設定が変わらないことを確かめる", "note": { "title": "RenderReloadRenderIsStable", "text": "時刻や checksum の行は比べない", "tone": "green" }, "stamp": "テスト" }
+          ],
+          "ok": ["全レッスンの模範解答で CLI のエラーが出ない（L20 の手順 3 は意図したエラー）"],
+          "pit": ["ProbeTests は手動確認用（Skip）。PROBE_SCRIPT の出力を見るときだけ使う"],
+          "ref": ["cisco-network-simulator\\tests\\CiscoSim.Tests\\CurriculumTests.cs", "cisco-network-simulator\\tests\\CiscoSim.Tests\\ConfigRoundTripTests.cs", "cisco-network-simulator\\tests\\CiscoSim.Tests\\NetworkTests.cs"]
+        },
+        {
+          "title": "画面を自動で撮影し、起動用のファイルと README を仕上げる",
+          "aim": "--tour で代表的な操作を自動で行って 16 枚の画面を撮り、起動.cmd と README で使い方をまとめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（cisco-network-simulator）" },
+          "ops": [
+            { "text": "画面ツアーで撮影する", "lines": ["> CiscoNetworkSimulator.exe --tour 出力フォルダ"] },
+            { "text": "ツアーはレッスンを選んで台本を流し、場面ごとに撮る", "screen": { "type": "editor", "title": "src\\CiscoSim.App\\Tour.cs" }, "lines": ["f.TourSelectLesson(\"L07\");", "f.TourRun(\"!CUT HQ-ACC-01 TenGigabitEthernet1/1/1\");", "f.TourRun(\"HQ-ACC-01: show spanning-tree vlan 10\");", "await Shot(\"04_STP_ケーブル断と切り替え\");"] },
+            { "text": "撮った画像を docs\\screens に置く", "screen": { "type": "explorer", "title": "docs\\screens" }, "files": ["01_起動直後_構成図とレッスン.png", "02_IOSXE_コンソールとヘルプ.png", "06_パケットの旅.png", "09_vPC_ピアリンク断.png", "10_ASA_packet-tracer.png", "13_BGP.png", "15_リファレンス.png", "16_NXOS_featureとエラー表示.png"] },
+            { "text": "起動.cmd を用意する（初回はビルドしてから起動）", "screen": { "type": "editor", "title": "起動.cmd" }, "lines": ["set EXE=src\\CiscoSim.App\\bin\\Release\\", "  net10.0-windows\\CiscoNetworkSimulator.exe", "if not exist \"%EXE%\" (", "  dotnet build src\\CiscoSim.App -c Release", ")", "start \"\" \"%EXE%\""] },
+            { "text": "README に特徴・構成・コース・実機との違いを書く", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\cisco-network-simulator" }, "files": ["docs/", "src/", "tests/", "tools/", "CiscoNetworkSimulator.slnx", "README.md", "起動.cmd"], "click": "ダブルクリック", "stamp": "完成" }
+          ],
+          "ok": ["docs\\screens に 01〜16 の 16 枚がそろう", "起動.cmd をダブルクリックすると起動する"],
+          "pit": ["ツアーは進み具合を一時フォルダーの別ファイルに書く（本来の記録を汚さない）"],
+          "ref": ["cisco-network-simulator\\src\\CiscoSim.App\\Tour.cs", "cisco-network-simulator\\src\\CiscoSim.App\\Program.cs", "cisco-network-simulator\\起動.cmd", "cisco-network-simulator\\README.md"]
+        }
+      ]
+    }
+  ]
+}

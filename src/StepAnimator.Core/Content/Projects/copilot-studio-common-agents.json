@@ -1,0 +1,272 @@
+{
+  "id": "copilot-studio-common-agents",
+  "title": "汎用 3 エージェント（経理・人事・情シス）— Copilot Studio × Agents Toolkit × TypeScript",
+  "category": "Copilot Studio・エージェント構築",
+  "kind": "mixed",
+  "summary": "空調メンテ事例と同じ共通構成（Copilot Studio・Adaptive Card・標準コネクタ・SharePoint）で、ケイヒナビ・ジンケイナビ・ヘルプナビの 3 体を作り、18 枚のカードを共有の cards-project で検証して、設計書と構築手順書にまとめた流れ",
+  "tech": ["Copilot Studio", "Power Automate", "SharePoint", "Adaptive Cards", "TypeScript", "Microsoft 365 Agents Toolkit"],
+  "chapters": [
+    {
+      "title": "共通構成と 3 業務を決める",
+      "steps": [
+        {
+          "title": "共通構成を流用して 3 体を決める",
+          "aim": "空調メンテ事例と同じ構成のまま、経理・人事・情シスの 3 業務に機能 3 つ＋フォールバックで当てはめる。",
+          "screen": { "type": "doc", "title": "README.md - 汎用 3 エージェント" },
+          "ops": [
+            { "text": "共通アーキテクチャを箱で並べる", "boxes": [{ "title": "Copilot Studio", "text": "トピック・フロー", "tone": "blue" }, { "title": "Adaptive Card", "text": "入力も結果もカード", "tone": "green" }, { "title": "標準コネクタ", "text": "Premium 不使用", "tone": "orange" }, { "title": "SharePoint", "text": "マスタと受付リスト", "tone": "purple" }, { "title": "cards-project", "text": "カードの原本", "tone": "gray" }] },
+            { "text": "3 体と機能を表にする", "columns": ["エージェント", "機能（3 + フォールバック）"], "rows": [["ケイヒナビ（経理）", "規程即答／申請受付／状況照会"], ["ジンケイナビ（人事）", "単価確認／計画登録／部門照会"], ["ヘルプナビ（情シス）", "FAQ 検索／依頼受付／状況照会"]] },
+            { "text": "検討の正本は前の事例に置く", "lines": ["..\\copilot-studio-hvac-atk-agent\\", "  00_アーキテクチャ検討書.md を正とする"], "mark": "検討を繰り返さない", "stamp": "2026-08-17" }
+          ],
+          "ok": ["3 体とも機能 3 つ＋フォールバックの形がそろっている"],
+          "pit": ["Premium コネクタを使うと追加費用ゼロの前提が崩れる"],
+          "ref": ["copilot-studio-common-agents\\README.md"]
+        },
+        {
+          "title": "追加の事実を一次ソースで確かめる",
+          "aim": "本人特定・数値入力・丸めの 3 点を Microsoft Learn で確かめ、設計に入れる。",
+          "screen": { "type": "browser", "title": "https://learn.microsoft.com/en-us/microsoft-copilot-studio/authoring-variables-about" },
+          "ops": [
+            { "text": "System.User 系変数の参照方法を確かめる", "lines": ["数式では System.User.PrincipalName と前置", "Teams は「Microsoft で認証する」で自動サインイン"] },
+            { "text": "Input.Number の送信値の型を確かめる", "lines": ["AC 1.0 要素で Teams 対応", "型は公式明記なし → 文字列の傍証あり"], "mark": "フローで int(float(...))" },
+            { "text": "丸めと並べ替えの公式パターンを確かめる", "lines": ["round() は無い", "int(formatNumber(値, '0')) で丸める", "並べ替えは Get items の Order by"] },
+            { "text": "確かめた結果を README に残す", "screen": { "type": "doc", "title": "README.md - 本シリーズで追加検証した事実" }, "columns": ["事実", "設計への反映"], "rows": [["System.User", "フロー入力にカスタム値で渡す"], ["Input.Number", "int(float()) で変換"], ["round 無し", "formatNumber で丸める"]], "stamp": "裏取り済み" }
+          ],
+          "ok": ["3 つの事実に、それぞれ設計への反映がある"],
+          "pit": ["Web の古い記事の teamsapp コマンドは使わない（非推奨）"],
+          "ref": ["copilot-studio-common-agents\\README.md（本シリーズで追加検証した事実）"]
+        }
+      ]
+    },
+    {
+      "title": "カードを共有プロジェクトで作る",
+      "steps": [
+        {
+          "title": "cards-project を 3 体で共有する形にする",
+          "aim": "カードの原本をエージェント別のフォルダーで持ち、1 回のビルドで全部を検証できるようにする。",
+          "screen": { "type": "explorer", "title": "copilot-studio-common-agents\\cards-project" },
+          "ops": [
+            { "text": "エージェント別のフォルダーを並べる", "lines": ["cards-project/", "  cards/", "    keihi/      ケイヒナビ", "    jinkei/     ジンケイナビ", "    helpdesk/   ヘルプナビ", "  src/build.ts", "  src/img2base64.ts", "  dist/"] },
+            { "text": "スクリプトを package.json に登録する", "screen": { "type": "editor", "title": "cards-project\\package.json" }, "lines": ["\"name\": \"common-agent-cards\",", "\"type\": \"module\",", "\"scripts\": {", "  \"build\": \"tsx src/build.ts\",", "  \"check\": \"tsx src/build.ts --strict\",", "  \"img\": \"tsx src/img2base64.ts\"", "},", "\"dependencies\": { \"adaptivecards-templating\": \"^2.3.1\" }"] },
+            { "text": "依存パッケージを入れる", "screen": { "type": "terminal", "title": "ターミナル - cards-project" }, "lines": ["> npm install", "+added packages (tsx / sharp / typescript)"], "stamp": "準備完了" }
+          ],
+          "ok": ["cards の下に keihi・jinkei・helpdesk の 3 フォルダーがある"],
+          "pit": ["sharp は Node.js 20.9 以上が必要。node -v で確かめる"],
+          "ref": ["copilot-studio-common-agents\\cards-project\\package.json", "copilot-studio-common-agents\\cards-project\\README.md"]
+        },
+        {
+          "title": "接頭辞の並びでカードを書く",
+          "aim": "どのエージェントも 10〜40 の同じ並びで 6 枚ずつカードを書き、Teams 上限の 1.5 にそろえる。",
+          "screen": { "type": "editor", "title": "cards\\keihi\\10_menu.json" },
+          "ops": [
+            { "text": "接頭辞ごとの役割を決める", "columns": ["接頭辞", "役割"], "rows": [["10_", "メニュー"], ["20_", "入力"], ["21_", "結果（${} テンプレート）"], ["30_", "申請・登録フォーム"], ["31_", "受付完了"], ["40_", "一覧（$data で繰り返し）"]] },
+            { "text": "メニューカードに 3 つのボタンを置く", "style": "code", "lines": ["\"version\": \"1.5\",", "{ \"type\": \"Action.Submit\",", "  \"title\": \"📖 経費規程・上限の確認\",", "  \"data\": { \"actionSubmitId\": \"keihi_menu_v1_rule\",", "            \"menuChoice\": \"rule\" } }"] },
+            { "text": "入力カードに必須チェックを付ける", "screen": { "type": "editor", "title": "cards\\keihi\\20_rule-input.json" }, "lines": ["{ \"type\": \"Input.ChoiceSet\", \"id\": \"expenseType\",", "  \"isRequired\": true, \"style\": \"compact\" },", "{ \"type\": \"Input.Number\", \"id\": \"amount\",", "  \"min\": 0, \"isRequired\": true }"], "mark": "送信前にカード内で止める" },
+            { "text": "3 体ぶん同じ並びで作る", "files": ["10_menu.json", "20_rule-input.json", "21_rule-result.json", "30_request-form.json", "31_request-ack.json", "40_status-list.json"], "stamp": "6 枚 × 3 体" }
+          ],
+          "ok": ["3 体とも 6 枚ずつ、計 18 枚のカードがある"],
+          "pit": ["actionSubmitId に版（v1）を入れておくと、カード改版時に見分けられる"],
+          "ref": ["copilot-studio-common-agents\\cards-project\\cards\\keihi\\10_menu.json", "copilot-studio-common-agents\\cards-project\\cards\\keihi\\20_rule-input.json"]
+        },
+        {
+          "title": "結果カードをテンプレートとサンプルで作る",
+          "aim": "結果・受付・一覧のカードを ${} テンプレートにし、.data.json で表示を確かめられるようにする。",
+          "screen": { "type": "editor", "title": "cards\\keihi\\21_rule-result.json" },
+          "ops": [
+            { "text": "FactSet の値をプレースホルダーにする", "lines": ["{ \"title\": \"経費種別\", \"value\": \"${expenseType}\" },", "{ \"title\": \"勘定科目\", \"value\": \"${accountName}\" },", "{ \"title\": \"上限\", \"value\": \"${limitNote}\" }"] },
+            { "text": "超過なら赤、範囲内なら緑の枠にする", "lines": ["\"style\": \"${if(overLimit, 'attention', 'good')}\""], "mark": "判定を色で見せる" },
+            { "text": "同名の .data.json にサンプルを書く", "screen": { "type": "editor", "title": "cards\\keihi\\21_rule-result.data.json" }, "lines": ["\"expenseType\": \"宿泊費\",", "\"limitNote\": \"1泊あたり 9,000 円（首都圏は 11,000 円）\",", "\"overLimit\": true,"] },
+            { "text": "一覧カードは $data で繰り返す", "screen": { "type": "editor", "title": "cards\\keihi\\40_status-list.json" }, "lines": ["{ \"type\": \"Container\",", "  \"$data\": \"${items}\", \"separator\": true,"], "stamp": "テンプレート化" }
+          ],
+          "ok": ["21・31・40 の 3 枚に .data.json がそろっている"],
+          "pit": ["テンプレートはそのまま貼れない。Copilot Studio では数式（Power Fx）に書き直す"],
+          "ref": ["copilot-studio-common-agents\\cards-project\\cards\\keihi\\21_rule-result.json", "copilot-studio-common-agents\\cards-project\\cards\\keihi\\21_rule-result.data.json"]
+        },
+        {
+          "title": "build.ts で検証して貼付用 JSON を出す",
+          "aim": "版・入力 ID・送信ボタン・サイズ・画像の長さを検証し、貼付用とプレビュー用を作り分ける。",
+          "screen": { "type": "editor", "title": "cards-project\\src\\build.ts" },
+          "ops": [
+            { "text": "検証の閾値を定数で持つ", "lines": ["const CARD_SIZE_LIMIT = 28 * 1024;", "const CARD_SIZE_WARN = 25 * 1024;", "const IMAGE_B64_LIMIT = 25_000;", "const MAX_AC_VERSION = 1.5;"] },
+            { "text": "入力があるのに送信ボタンが無いカードを止める", "lines": ["if (hasInput && !hasSubmit) add(file, \"ERROR\",", "  \"Input 要素があるのに Action.Submit が無い\");"] },
+            { "text": "サンプルデータを展開してプレビュー用を作る", "lines": ["const template = new ACData.Template(card);", "const expanded = template.expand({ $root: data });"], "mark": "dist/preview/<agent>/" },
+            { "text": "ビルドを流して結果を見る", "screen": { "type": "terminal", "title": "ターミナル - cards-project" }, "lines": ["> npm run build", "[OK] keihi/10_menu.json: ミニファイ後 0.7KB", "[OK] keihi/30_request-form.json: ミニファイ後 1.9KB", "+完了: エラー 0 件 / 警告 0 件 / カード 18 枚"], "stamp": "18 枚 OK" },
+            { "text": "Adaptive Card Previewer で見た目を確かめる", "screen": { "type": "explorer", "title": "cards-project\\dist" }, "files": ["paste/", "preview/", "report.md"], "click": "Preview Adaptive Card" }
+          ],
+          "ok": ["npm run check（警告もエラー扱い）が通る", "dist\\report.md の 18 行がすべて OK"],
+          "pit": ["カードを直すときは原本 → build → dist/paste の順。画面上で直接書き換えない"],
+          "ref": ["copilot-studio-common-agents\\cards-project\\src\\build.ts", "copilot-studio-common-agents\\cards-project\\dist\\report.md"]
+        }
+      ]
+    },
+    {
+      "title": "SharePoint とエージェントを用意する",
+      "steps": [
+        {
+          "title": "サイトと 2 つのリストを作る（ケイヒナビ）",
+          "aim": "経費ルールマスタと経費申請のリストを、英語の内部名で作ってから日本語の表示名にする。",
+          "screen": { "type": "browser", "title": "SharePoint -［+ サイトの作成］→ チームサイト" },
+          "ops": [
+            { "text": "プライベートのチームサイトを作る", "fields": [{ "label": "サイト名", "value": "経費精算アシスタント" }, { "label": "プライバシー", "value": "プライベート" }], "button": "サイトの作成" },
+            { "text": "L1 ExpenseRuleMaster の列を作る", "screen": { "type": "browser", "title": "経費精算アシスタント - ExpenseRuleMaster" }, "columns": ["内部名", "種類", "表示名"], "rows": [["Title", "1 行テキスト", "経費種別"], ["AccountName", "1 行テキスト", "勘定科目"], ["LimitAmount", "数値", "上限額（0 = なし）"], ["LimitNote", "1 行テキスト", "上限の考え方"], ["Escalation", "複数行", "問い合わせ先"]] },
+            { "text": "L2 ExpenseRequests の列を作る", "columns": ["内部名", "種類", "表示名"], "rows": [["ExpenseType", "選択肢", "経費種別"], ["Amount", "数値", "金額"], ["Urgent", "はい/いいえ", "至急"], ["Status", "選択肢", "受付/経理確認中/承認/差戻し"], ["RequesterEmail", "1 行テキスト", "申請者メール"]] },
+            { "text": "L1 にサンプル 6 種別を入れる", "columns": ["Title", "LimitAmount"], "rows": [["交通費", "0"], ["宿泊費", "9000"], ["接待交際費", "5000"], ["会議費", "3000"], ["消耗品", "10000"], ["その他", "0"]], "stamp": "サンプル投入" }
+          ],
+          "ok": ["列の内部名が英語、表示名が日本語になっている"],
+          "pit": ["申請は個人の行動情報。サイト権限は経理部門と運用管理者に限る"],
+          "ref": ["copilot-studio-common-agents\\12_構築手順書_経費精算アシスタント.docx（3. Step 1）"]
+        },
+        {
+          "title": "Copilot Studio でエージェントを作る",
+          "aim": "名前・説明・指示を入れて作り、クラシックのオーケストレーションと既定の認証にする。",
+          "screen": { "type": "browser", "title": "https://copilotstudio.microsoft.com -［作成］→［新しいエージェント］" },
+          "ops": [
+            { "text": "［構成に進む］で名前と説明を入れる", "fields": [{ "label": "名前", "value": "ケイヒナビ" }, { "label": "説明", "value": "経費精算のためのアシスタント。" }] },
+            { "text": "指示を入れて作成する", "fields": [{ "label": "指示", "value": "承認可否を約束しないでください。" }], "lines": ["規程の内容はマスタ登録情報を根拠とする", "判定は「経理確認となります」に留める"], "button": "作成" },
+            { "text": "［設定］→［生成 AI］でクラシックにする", "checks": ["クラシック", "-生成"], "mark": "トピックで決め打ち" },
+            { "text": "ナレッジに経理規程ライブラリを足す（任意）", "button": "+ 知識を追加", "lines": ["SharePoint → サイト URL →「経理規程」"] },
+            { "text": "認証が「Microsoft で認証する」のままか確かめる", "checks": ["Microsoft で認証する"], "stamp": "作成完了" }
+          ],
+          "ok": ["ケイヒナビがクラシックのオーケストレーションで作られている"],
+          "pit": ["認証を変えると System.User で本人を特定できなくなる"],
+          "ref": ["copilot-studio-common-agents\\12_構築手順書_経費精算アシスタント.docx（5. Step 3）"]
+        }
+      ]
+    },
+    {
+      "title": "エージェントフローを作る",
+      "steps": [
+        {
+          "title": "FL01 経費ルール検索・判定を作る",
+          "aim": "種別と金額を受け取り、マスタを引いて上限を判定し、8 つの出力で返す。",
+          "screen": { "type": "browser", "title": "Copilot Studio - フロー > + 新しいエージェントフロー" },
+          "ops": [
+            { "text": "トリガーにテキスト入力を 2 つ順に足す", "columns": ["入力名", "種類"], "rows": [["expenseType", "テキスト"], ["amount", "テキスト"]], "mark": "追加順で text / text_1" },
+            { "text": "Compose「AmountInt」で数値に直す", "style": "code", "lines": ["int(float(triggerBody()?['text_1']))"] },
+            { "text": "GetRule でマスタを 1 件引く", "fields": [{ "label": "リスト", "value": "ExpenseRuleMaster" }, { "label": "フィルター", "value": "Title eq '<expenseType>'" }] },
+            { "text": "OverLimit・JudgeText で判定と文を作る", "style": "code", "lines": ["if(equals(outputs('OverLimit'), true),", "  concat('⚠ 入力金額 ',", "    formatNumber(outputs('AmountInt'), '#,##0'),", "    ' 円は上限を超えています。…'), …)"] },
+            { "text": "「エージェントに応答する」の非同期応答をオフ", "checks": ["-非同期応答"], "button": "発行", "note": { "title": "オンのままだと", "text": "エラーコード 3000 になる", "tone": "red" } },
+            { "text": "宿泊費・12000 で手動テストする", "lines": ["+overLimit = true", "+judgeText = ⚠ 入力金額 12,000 円は…"], "stamp": "FL01 完了" }
+          ],
+          "ok": ["found・overLimit など 8 出力が、はい・いいえ両方の分岐で同じ構成"],
+          "pit": ["入力の追加順がずれると text_N が別の値を指す"],
+          "ref": ["copilot-studio-common-agents\\12_構築手順書_経費精算アシスタント.docx（6.1 FL01）"]
+        },
+        {
+          "title": "FL02 申請登録と FL03 状況照会を作る",
+          "aim": "申請をリストに書き込み、条件で経理へ通知し、本人の申請だけを新しい順に返す。",
+          "screen": { "type": "browser", "title": "Copilot Studio - FL02 精算申請登録" },
+          "ops": [
+            { "text": "入力 8 つを順に足し、項目の作成で L2 に書く", "lines": ["expenseType / useDate / amount / payee", "purpose / attendees / urgent / requesterEmail"], "fields": [{ "label": "Status 値", "value": "受付" }] },
+            { "text": "超過・接待交際費・至急なら Teams に通知する", "style": "code", "lines": ["@or(equals(outputs('OverLimit'), true),", "  equals(triggerBody()?['text'], '接待交際費'),", "  equals(triggerBody()?['text_6'], 'true'))"], "mark": "条件 NeedsNotify" },
+            { "text": "申請 ID を K- 付きで返す", "lines": ["concat('K-', outputs('CreateItem')?['body/ID'])"] },
+            { "text": "FL03 は本人のメールで絞り、新しい順に 10 件", "screen": { "type": "browser", "title": "Copilot Studio - FL03 申請状況照会" }, "fields": [{ "label": "フィルター", "value": "RequesterEmail eq '<requesterEmail>'" }, { "label": "並べ替え", "value": "Created desc" }] },
+            { "text": "「選択」で 6 項目にして JSON 文字列で返す", "lines": ["itemsJson = string(body('SelectItems'))", "count = length(body('SelectItems'))"], "stamp": "フロー 3 本" }
+          ],
+          "ok": ["FL02 のテストで L2 に行が増え、通知が届く"],
+          "pit": ["パイロット中の通知先は自分との 1:1 チャットにしておく"],
+          "ref": ["copilot-studio-common-agents\\12_構築手順書_経費精算アシスタント.docx（6.2 FL02・6.3 FL03）"]
+        }
+      ]
+    },
+    {
+      "title": "トピックを作る",
+      "steps": [
+        {
+          "title": "T01 メニューと T02 規程確認を作る",
+          "aim": "メニューから各機能に移り、入力カード → FL01 → 結果カードの順に会話をつなぐ。",
+          "screen": { "type": "browser", "title": "Copilot Studio - トピック > T01 メニュー" },
+          "ops": [
+            { "text": "T01 のトリガーフレーズと 3 択を置く", "lines": ["メニュー / できること / ヘルプ / 使い方"], "checks": ["経費規程・上限の確認", "精算申請", "申請状況の照会"] },
+            { "text": "T02 に入力カードの JSON を貼る", "screen": { "type": "browser", "title": "Copilot Studio - T02 経費規程・上限の確認" }, "files": ["dist/paste/keihi/20_rule-input.json"], "button": "アダプティブ カードで質問する", "lines": ["出力変数 expenseType・amount ができる"] },
+            { "text": "［ツールの追加］で FL01 を呼ぶ", "fields": [{ "label": "expenseType", "value": "Topic.expenseType" }, { "label": "amount", "value": "Text(Topic.amount)" }] },
+            { "text": "結果カードを［数式］に切り替えて貼る", "style": "code", "lines": ["{ type: \"Container\",", "  style: If(Topic.overLimit, \"attention\", \"good\"),", "  items: [ { type: \"TextBlock\",", "           text: Topic.judgeText } ] }"], "note": { "title": "一方向の変換", "text": "数式に切り替えると JSON 編集に戻れない", "tone": "orange" } }
+          ],
+          "ok": ["宿泊費・12000 で赤い枠の超過判定が出る"],
+          "pit": ["出力変数が出ないときは［スキーマの編集］で足す"],
+          "ref": ["copilot-studio-common-agents\\12_構築手順書_経費精算アシスタント.docx（7.1 T01・7.2 T02）"]
+        },
+        {
+          "title": "T03 申請・T04 照会・T05 フォールバックを作る",
+          "aim": "申請フォームから FL02 へ本人のメールを渡し、照会は一覧カードで色分けして返す。",
+          "screen": { "type": "browser", "title": "Copilot Studio - T03 精算申請" },
+          "ops": [
+            { "text": "T03 に 30_request-form.json を貼る", "lines": ["出力変数 7 つ：expenseType / useDate / amount", "　payee / purpose / attendees / urgent"] },
+            { "text": "FL02 の requesterEmail に本人を渡す", "fields": [{ "label": "requesterEmail", "value": "System.User.PrincipalName" }], "mark": "カスタム値 → 数式" },
+            { "text": "T04 は本人を確かめてから FL03 を呼ぶ", "screen": { "type": "browser", "title": "Copilot Studio - T04 申請状況の照会" }, "style": "code", "lines": ["!IsBlank(System.User.PrincipalName)", "ForAll(Table(ParseJSON(Topic.itemsJson)), …)"] },
+            { "text": "差戻しは赤、承認は緑で表示する", "columns": ["ステータス", "色"], "rows": [["!差戻し", "Attention"], ["+承認", "Good"], ["受付", "Default"]] },
+            { "text": "T05 フォールバックの文言を変える", "lines": ["うまく理解できませんでした。", "『メニュー』と入力すると…"], "stamp": "トピック 5 本" }
+          ],
+          "ok": ["T01〜T05 の 5 本がそろい、各カードの下で T01 に戻れる"],
+          "pit": ["テストパネルでは System.User に作成者本人の値が入る"],
+          "ref": ["copilot-studio-common-agents\\12_構築手順書_経費精算アシスタント.docx（7.3〜7.5）"]
+        }
+      ]
+    },
+    {
+      "title": "テストして公開する",
+      "steps": [
+        {
+          "title": "テストパネルで 10 シナリオを流す",
+          "aim": "判定・申請・通知・照会・自由質問を、期待結果の表どおりに 1 つずつ確かめる。",
+          "screen": { "type": "browser", "title": "Copilot Studio - エージェントのテスト" },
+          "ops": [
+            { "text": "メニューと規程確認を確かめる", "columns": ["#", "操作", "期待結果"], "rows": [["1", "「メニュー」", "3 択が出る"], ["2", "宿泊費／12000", "!超過判定（赤系の枠）"], ["4", "交通費／500", "+上限なし（緑系の枠）"], ["5", "必須未入力で送信", "カード内でエラー"]] },
+            { "text": "申請と通知を確かめる", "columns": ["#", "操作", "期待結果"], "rows": [["6", "宿泊費 12,000 円で申請", "K-xx・経理通知"], ["7", "交通費 500 円で申請", "通知なし"]] },
+            { "text": "照会と自由質問を確かめる", "rows": [["8", "「状況」", "新しい順・色分け"], ["10", "出張の日当はいくら？", "生成回答か案内"]], "stamp": "10 件合格" }
+          ],
+          "ok": ["10 シナリオすべてが期待結果どおり"],
+          "pit": ["テストパネルとフローのテストは容量を消費しない。何度でも試してよい"],
+          "ref": ["copilot-studio-common-agents\\12_構築手順書_経費精算アシスタント.docx（8. Step 6）"]
+        },
+        {
+          "title": "Teams に「自分だけ」で公開して実機で試す",
+          "aim": "Teams の PC とモバイルで本人特定とカードの表示を確かめ、運用の分担を決める。",
+          "screen": { "type": "browser", "title": "Copilot Studio - チャネル" },
+          "ops": [
+            { "text": "右上の［公開］を押して完了を待つ", "button": "公開", "progress": "公開" },
+            { "text": "［Teams と Microsoft 365 Copilot］→ 自分だけ", "checks": ["自分だけ"], "button": "Teams で表示" },
+            { "text": "Teams の PC とモバイルで主要シナリオを流す", "screen": { "type": "viewer", "title": "Microsoft Teams - ケイヒナビ" }, "lines": ["照会で自分の申請だけが出る", "モバイルで Input.Number・必須チェック"], "mark": "モバイルは AC 1.2 まで" },
+            { "text": "運用の担当を表で決める", "screen": { "type": "doc", "title": "10. Step 8：運用移管の準備" }, "columns": ["運用項目", "担当"], "rows": [["L1 マスタの更新", "経理部門"], ["L2 ステータス消込", "経理部門"], ["カード・トピック変更", "導入推進担当"], ["利用状況の月次確認", "導入推進担当"]], "stamp": "ひとりテスト完了" }
+          ],
+          "ok": ["Teams 実機で自分の申請だけが一覧に出る"],
+          "pit": ["M365 Copilot 側の表示は組織の承認が要ることがある。パイロットで確かめる"],
+          "ref": ["copilot-studio-common-agents\\12_構築手順書_経費精算アシスタント.docx（9・10 章）"]
+        }
+      ]
+    },
+    {
+      "title": "3 体に広げて文書にする",
+      "steps": [
+        {
+          "title": "ジンケイナビ・ヘルプナビに同じ形で広げる",
+          "aim": "リスト 2 つ・フロー 3 本・トピック 5 本の形をそのまま使い、業務ごとの違いだけを差し替える。",
+          "screen": { "type": "doc", "title": "3 体の対応表" },
+          "ops": [
+            { "text": "リストを業務ごとに差し替える", "columns": ["エージェント", "L1 マスタ", "L2 受付"], "rows": [["ケイヒナビ", "ExpenseRuleMaster", "ExpenseRequests"], ["ジンケイナビ", "GradeRateMaster", "StaffingPlans"], ["ヘルプナビ", "FaqMaster", "SupportTickets"]] },
+            { "text": "フローを業務ごとに差し替える", "columns": ["エージェント", "FL01", "FL02", "FL03"], "rows": [["ジンケイナビ", "標準単価検索", "計画登録（年額）", "部門照会（合計）"], ["ヘルプナビ", "FAQ 検索", "依頼登録", "依頼状況照会"]] },
+            { "text": "ジンケイナビはナレッジを接続しない", "lines": ["T05 フォールバックは定型応答のみ"], "mark": "定型応答のみ" },
+            { "text": "3 体ぶんのカードで再ビルドする", "screen": { "type": "terminal", "title": "ターミナル - cards-project" }, "lines": ["> npm run check", "+完了: エラー 0 件 / 警告 0 件 / カード 18 枚"], "stamp": "3 体完成" }
+          ],
+          "ok": ["3 体とも T01〜T05 と FL01〜FL03 がそろっている"],
+          "pit": ["ヘルプナビは緊急の依頼だけを即時通知にする"],
+          "ref": ["copilot-studio-common-agents\\22_構築手順書_人件費計画アシスタント.docx", "copilot-studio-common-agents\\32_構築手順書_PCヘルプデスクアシスタント.docx"]
+        },
+        {
+          "title": "設計書と構築手順書を 3 組書く",
+          "aim": "設計書（33 枚）と、式・数式・列定義・カード全文まで載せた構築手順書を 3 体ぶん作る。",
+          "screen": { "type": "doc", "title": "11_設計書_経費精算アシスタント.pptx" },
+          "ops": [
+            { "text": "設計書の章立てを決める", "lines": ["背景と目的 / 前提条件 / ユースケース", "全体アーキテクチャ / ライセンス・課金境界", "データ設計（L1・L2 列定義）/ 会話設計", "カード設計 / フロー入出力契約", "セキュリティ / テスト計画 / 展開計画", "未確認事項 / 参照資料"] },
+            { "text": "構築手順書は Step 0〜8 で書く", "screen": { "type": "doc", "title": "12_構築手順書_経費精算アシスタント.docx" }, "boxes": [{ "title": "Step 0-2", "text": "開発環境・リスト・カード", "tone": "gray" }, { "title": "Step 3-5", "text": "エージェント・フロー・トピック", "tone": "blue" }, { "title": "Step 6-8", "text": "テスト・公開・運用移管", "tone": "green" }], "flow": true },
+            { "text": "付録にコード全文・参照資料・未確認事項を付ける", "columns": ["付録", "中身"], "rows": [["A", "cards-project のコード全文"], ["B", "公式一次ソース（2026-08 確認）"], ["C", "未確認事項と確認方法"]] },
+            { "text": "6 ファイルを番号付きで並べる", "screen": { "type": "explorer", "title": "Desktop\\Calude\\copilot-studio-common-agents" }, "files": ["11_設計書_経費精算アシスタント.pptx", "12_構築手順書_経費精算アシスタント.docx", "21_設計書_人件費計画アシスタント.pptx", "22_構築手順書_人件費計画アシスタント.docx", "31_設計書_PCヘルプデスクアシスタント.pptx", "32_構築手順書_PCヘルプデスクアシスタント.docx", "cards-project/", "README.md"], "stamp": "成果物一式" }
+          ],
+          "ok": ["手順書だけで fx 式・Power Fx・列定義を写して作り直せる"],
+          "pit": ["未確認事項は「手順への影響」とセットで書き、安全側の手順にしておく"],
+          "ref": ["copilot-studio-common-agents\\11_設計書_経費精算アシスタント.pptx", "copilot-studio-common-agents\\README.md"]
+        }
+      ]
+    }
+  ]
+}

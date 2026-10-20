@@ -1,0 +1,177 @@
+{
+  "id": "iot-sensor-ai-guide",
+  "title": "センサー × クラウド AI 低コスト構築ガイド（空調メンテナンス・建設業向け）",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "スマホ・ESP32・Raspberry Pi で「測る・撮る・送る」だけにし、判定はクラウドの AI に任せる 3 層の型で、空調メンテナンス・建設業向けの構築例 5 種を手順・費用・セキュリティ対策つきで 18 章の HTML にまとめた流れ",
+  "tech": ["HTML", "CSS", "SVG", "ESP32", "Raspberry Pi", "Azure IoT Hub", "Logic Apps", "Claude API"],
+  "chapters": [
+    {
+      "title": "前提と構成の型を決める",
+      "steps": [
+        {
+          "title": "前提の 3 条件と 2026 年の変化を書く",
+          "aim": "デバイスを安く・AI はクラウドで・対象業種を絞る、の 3 条件と、古い構成情報が通用しない理由を最初に示す。",
+          "screen": { "type": "doc", "title": "1. 本書の前提と読み方" },
+          "ops": [
+            { "text": "前提の 3 条件を書く", "lines": ["デバイス側コストを抑える（スマホ・ESP32・Pi）", "AI 処理はデバイスの外（クラウド）で行う", "主: 空調メンテナンス業 / 従: 建設業全般"] },
+            { "text": "2026 年の重要な環境変化を書く", "lines": ["*① DRAM 高騰で Raspberry Pi が 1.5〜2 倍", "*② Ambient が 2026 年 7 月末に停止した模様", "*③ Azure Anomaly Detector は 2026-10-01 終了"] },
+            { "text": "確認日とラベルの付け方を決める", "columns": ["ラベル", "意味"], "rows": [["+確認済", "出典あり"], ["?未確認", "第18章へ"], ["試算・推測", "確認値から組み立てた推定"]], "stamp": "2026-08-09" }
+          ],
+          "ok": ["価格・仕様の確認日（2026 年 8 月 9 日）が前提に書いてある"],
+          "pit": ["過去のブログ記事の構成をそのまま踏襲すると躓く時期にあたる"],
+          "ref": ["iot-sensor-ai-guide\\index.html（1章）"]
+        },
+        {
+          "title": "3 層構成の型を決める",
+          "aim": "「デバイスは薄く、AI はクラウドで」とし、構築例 1〜5 をすべて 3 層の組み合わせ違いとして説明できるようにする。",
+          "screen": { "type": "stage", "title": "2. 全体アーキテクチャ：3層構成" },
+          "ops": [
+            { "text": "3 つの層を置く", "boxes": [ { "title": "① デバイス層", "text": "現場で測る・撮る・送る", "tone": "green" }, { "title": "② 受け渡し層", "text": "貯める・橋渡しする", "tone": "blue" }, { "title": "③ AI 処理層", "text": "クラウドで判定・報告書", "tone": "purple" } ], "flow": true },
+            { "text": "設計上の要点を書く", "lines": ["生データを丸ごと LLM に投げない", "閾値・統計はコード、LLM には要約＋文脈", "LLM 判定は法定点検の代替にならない"] },
+            { "text": "コストの支配項を添える", "note": { "title": "コストの支配項", "text": "AI API 従量費は誤差。ライセンスと人件費が主", "tone": "orange" }, "stamp": "3 層" }
+          ],
+          "ok": ["構築例 5 種すべてが 3 層の図で描ける"],
+          "pit": ["時系列データをそのまま LLM に渡すと単純な統計手法に劣ることが多い"],
+          "ref": ["iot-sensor-ai-guide\\index.html（2章）"]
+        }
+      ]
+    },
+    {
+      "title": "部品と料金を調べる",
+      "steps": [
+        {
+          "title": "デバイスとセンサーの実売価格を調べる",
+          "aim": "販売店の在庫と実売価格を確かめ、役割ごとに推奨デバイスを決める。",
+          "screen": { "type": "browser", "title": "https://www.switch-science.com/" },
+          "ops": [
+            { "text": "デバイスの実売価格を控える", "columns": ["モデル", "実売（税込）"], "rows": [["Raspberry Pi 5 / 8GB", "36,300 円"], ["Raspberry Pi Zero 2 W", "3,190 円"], ["M5StickS3", "4,290 円"], ["ATOMS3 Lite", "1,793 円"]] },
+            { "text": "センサーの価格を控える", "screen": { "type": "browser", "title": "https://akizukidenshi.com/" }, "columns": ["監視対象", "センサー", "実売"], "rows": [["温湿度", "SHT31（AE-SHT31）", "950 円"]] },
+            { "text": "役割ごとの使い分けを決める", "columns": ["役割", "推奨"], "rows": [["写真・音の入力（巡回時）", "スマートフォン（0 円）"], ["常設の計測", "ESP32 / M5Stack"], ["集約・前処理", "Raspberry Pi"]], "stamp": "確認済" }
+          ],
+          "ok": ["価格の行すべてに販売店と確認状況がある"],
+          "pit": ["Pi は品薄。入荷予定（秋月は 11 月中旬表示）も控える"],
+          "ref": ["iot-sensor-ai-guide\\index.html（3章・4章）"]
+        },
+        {
+          "title": "通信・受け口・AI の料金を調べる",
+          "aim": "通信手段・クラウドの無料枠・LLM API の単価を確かめ、写真 1 枚あたりの費用まで出す。",
+          "screen": { "type": "doc", "title": "5〜6章 通信と AI 処理の選択肢" },
+          "ops": [
+            { "text": "通信手段の費用を表にする", "columns": ["手段", "費用"], "rows": [["Wi-Fi（既設）", "0 円/月"], ["LTE（IoT SIM）", "1 拠点 330 円/月"]] },
+            { "text": "クラウドの受け口の無料枠を控える", "columns": ["サービス", "無料枠"], "rows": [["Azure IoT Hub", "8,000 メッセージ/日"]], "note": { "title": "目安", "text": "センサー 10 点×10 分間隔 ≒ 1,440 件/日", "tone": "green" } },
+            { "text": "LLM API の単価と写真 1 枚の費用を出す", "columns": ["API", "単価（100 万 tk）", "写真 1 枚"], "rows": [["Claude Haiku 4.5", "入力$1/出力$5", "約 0.5 円"]], "stamp": "料金確認" }
+          ],
+          "ok": ["E3 環境から外部 AI API を呼ぶ 3 経路が書いてある"],
+          "pit": ["顧客ビルの Wi-Fi は接続許可・セキュリティ審査が壁になりがち"],
+          "ref": ["iot-sensor-ai-guide\\index.html（5章・6章）"]
+        }
+      ]
+    },
+    {
+      "title": "構築例 5 種を書く",
+      "steps": [
+        {
+          "title": "構築例1：スマホ写真 AI を書く",
+          "aim": "追加ハード 0 円で、点検写真を SharePoint に置くと AI 所見がリストに返る仕組みを手順にする。",
+          "screen": { "type": "stage", "title": "7. 構築例1 システム全体図" },
+          "ops": [
+            { "text": "全体図を描く", "boxes": [ { "title": "スマホ", "text": "Teams / Power Apps", "tone": "green" }, { "title": "SharePoint", "text": "点検写真ライブラリ", "tone": "blue" }, { "title": "Logic Apps", "text": "EXIF 除去・Base64", "tone": "blue" }, { "title": "AI API", "text": "画像解析→JSON 所見", "tone": "purple" }, { "title": "Teams 通知", "text": "「要対応」のみ", "tone": "orange" } ], "flow": true },
+            { "text": "構築手順を箇条書きにする", "screen": { "type": "doc", "title": "構築例1 構築手順" }, "lines": ["【準備】学習不使用 API の決定・撮影ルール", "【受け皿】ライブラリ＋列（物件/機器ID/AI所見）", "【自動化】標準コネクタで検知→Logic Apps", "【AI連携】APIキーは Key Vault から取得", "【書き戻し】JSON をスキーマ検証→列を更新"] },
+            { "text": "費用を層ごとに示す", "columns": ["層", "費用"], "rows": [["デバイス", "+0 円"], ["受け渡し", "E3 内 0 円＋従量"], ["AI 処理", "100 枚/月 約 50〜300 円"]], "stamp": "0 円から" }
+          ],
+          "ok": ["最終判断・記名は有資格者と手順に書いてある"],
+          "pit": ["写真に人物・車両ナンバーを写さない撮影ルールを先に決める"],
+          "ref": ["iot-sensor-ai-guide\\index.html（7章）"]
+        },
+        {
+          "title": "構築例2：ESP32 常設センサーを書く",
+          "aim": "約 5〜6 千円のノードで温度・湿度を測り、逸脱した日だけ LLM に一次診断を書かせる手順にする。",
+          "screen": { "type": "editor", "title": "構築例2 ファームウェアの流れ" },
+          "ops": [
+            { "text": "ノードを組む", "lines": ["ATOMS3 Lite の Grove に SHT31（I2C）", "GPIO に DS18B20（1-Wire）防水プローブ", "プローブは冷媒配管に密着させ断熱材を巻く"], "style": "plain" },
+            { "text": "ファームウェアのループを書く", "lines": ["起動 → 計測 → JSON 化", "→ HTTPS POST（TLS＋CA ピン）", "→ deep sleep 10 分"], "style": "code" },
+            { "text": "日次バッチで特徴量と閾値を判定する", "lines": ["日 min/max・前週同曜日比・設定値乖離", "圧縮機 ON 時の配管温度低下幅"], "style": "plain" },
+            { "text": "逸脱日だけ LLM に渡して通知する", "boxes": [ { "title": "要約＋機種・設置環境", "tone": "blue" }, { "title": "LLM 一次診断", "tone": "purple" }, { "title": "Teams/メール通知", "tone": "green" } ], "flow": true, "stamp": "約 5〜6 千円" }
+          ],
+          "ok": ["1〜2 か月試行して誤検知率を確かめてから横展開する"],
+          "pit": ["資格情報は NVS 暗号化。技適済みの部品だけを使う"],
+          "ref": ["iot-sensor-ai-guide\\index.html（8章）"]
+        },
+        {
+          "title": "構築例3〜5 を書く",
+          "aim": "ラズパイの予知保全寄り構成、スマホの音・振動、図面・写真の LLM 活用を、同じ形（全体図・手順・詳細）で書く。",
+          "screen": { "type": "doc", "title": "9〜11章 構築例3〜5" },
+          "ops": [
+            { "text": "3 つの構築例を並べる", "boxes": [ { "title": "例3 ラズパイ振動・電流", "text": "予知保全寄り", "tone": "blue" }, { "title": "例4 スマホのマイク・加速度", "text": "簡易スクリーニング", "tone": "green" }, { "title": "例5 図面・現場写真", "text": "建設業全般", "tone": "purple" } ] },
+            { "text": "例3 の初期費用を構成別に出す", "columns": ["構成", "初期費用"], "rows": [["標準（ノード 2〜3 台＋LTE GW）", "約 25,000〜45,000 円"], ["予知保全寄り（振動 FFT など）", "約 50,000〜70,000 円"]] },
+            { "text": "どの例にもシステム全体図（SVG）を付ける", "lines": ["全体図 → 構築手順（箇条書き） → 詳細"], "style": "plain", "stamp": "構築例 5 種" }
+          ],
+          "ok": ["5 つの構築例が同じ見出しの並びになっている"],
+          "pit": ["例4 の録音は周囲の会話が入る。録音時間を限定する"],
+          "ref": ["iot-sensor-ai-guide\\index.html（9章〜11章）"]
+        }
+      ]
+    },
+    {
+      "title": "事例・コスト・セキュリティをまとめる",
+      "steps": [
+        {
+          "title": "業界事例とコスト試算をまとめる",
+          "aim": "空調・建設の公開事例を並べ、小規模構成の初期費用と月額を 3 案で比べて結論を出す。",
+          "screen": { "type": "doc", "title": "12〜15章 事例・コスト・制度" },
+          "ops": [
+            { "text": "業界事例を並べる", "columns": ["社名/サービス", "内容"], "rows": [["ダイキン DK-CONNECT", "クラウド接続・24 時間遠隔監視"], ["鹿島建設 Kajima ChatAI", "Azure OpenAI でイントラ構築"]] },
+            { "text": "月額ランニングを 3 案で比べる", "columns": ["構成", "月額目安"], "rows": [["+A 最小コスト（E3＋Logic Apps）", "数百円/月"], ["B M365 完結（PA Premium）", "約 2,500〜3,000 円"], ["?C 専門 SaaS に委託", "公開価格なし"]] },
+            { "text": "結論と制度面を書く", "lines": ["*AI API 従量費はほぼ誤差（月数百円）", "i-Construction 2.0・デジタル化・AI導入補助金"], "style": "plain", "stamp": "コスト試算" }
+          ],
+          "ok": ["前提（センサー 10 点＋写真 100 枚/月）が表の見出しにある"],
+          "pit": ["DK-CONNECT の価格は第三者メディア情報。未確認と書く"],
+          "ref": ["iot-sensor-ai-guide\\index.html（12章〜15章）"]
+        },
+        {
+          "title": "セキュリティの注意点と実装手順を書く",
+          "aim": "上場企業前提の注意点を整理し、構築例 1〜5 に当てはめる 6 つの実装手順とチェックリストにする。",
+          "screen": { "type": "doc", "title": "16〜17章 情報セキュリティ" },
+          "ops": [
+            { "text": "AI API の契約条件を比べる", "columns": ["API", "学習利用", "保持"], "rows": [["Claude API（商用）", "+学習に不使用", "30 日以内に自動削除"]] },
+            { "text": "実装手順を 6 つ並べる", "lines": ["① AI API の選定と契約設定", "② デバイス側の堅牢化", "③ 通信の閉域化", "④ M365/Azure 側の統制", "⑤ 現場スマホの管理", "⑥ プロンプトインジェクション対策"] },
+            { "text": "構築例ごとのチェックリストを作る", "columns": ["構築例", "固有の主要リスク"], "rows": [["1 スマホ写真", "EXIF 位置情報・写り込み"], ["2 ESP32", "技適違反・偽データ注入"], ["3 ラズパイ", "SD カード持ち去り・SSH 侵入"]], "stamp": "対策 6 手順" }
+          ],
+          "ok": ["PoC 段階でも省略しないものが「段階別の最低ライン」にある"],
+          "pit": ["業務データを無料枠の AI に入れない"],
+          "ref": ["iot-sensor-ai-guide\\index.html（16章・17章）"]
+        }
+      ]
+    },
+    {
+      "title": "未確認をまとめて取り込む",
+      "steps": [
+        {
+          "title": "未確認事項を分野別にまとめる",
+          "aim": "一次ソースに届かなかった項目を分野別に並べ、導入判断の前に確認する一覧にする。",
+          "screen": { "type": "doc", "title": "18. 未確認事項一覧" },
+          "ops": [
+            { "text": "分野別に見出しを立てる", "lines": ["デバイス・部品価格", "通信・クラウド料金", "AI サービス料金・仕様", "業界事例", "セキュリティ（制度・技術）"] },
+            { "text": "例を書き込む", "lines": ["Raspberry Pi 5 16GB の 8 月時点の単体価格", "ESP32 電池駆動の実運用可能期間"], "style": "plain", "stamp": "未確認を明示" }
+          ],
+          "ok": ["本文の「未確認」ラベルがすべて 18 章に載っている"],
+          "pit": ["セキュリティの章は 8 月 10 日の追加調査。日付を分けて書く"],
+          "ref": ["iot-sensor-ai-guide\\index.html（18章）"]
+        },
+        {
+          "title": "README を付けて取り込む",
+          "aim": "1 本の HTML に README を添えてリポジトリに取り込む。",
+          "screen": { "type": "terminal", "title": "ターミナル - iot-sensor-ai-guide" },
+          "ops": [
+            { "text": "フォルダーの中身を確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\iot-sensor-ai-guide" }, "files": ["index.html", "README.md", ".gitignore", ".gitattributes"] },
+            { "text": "初期取り込みと README の 2 回でコミットする", "screen": { "type": "terminal", "title": "ターミナル - iot-sensor-ai-guide" }, "lines": ["> git log --oneline", "cd89ce3 README を追加（概要・収録ファイル・補足）", "6366eb6 初期取り込み"], "stamp": "取り込み" }
+          ],
+          "ok": ["README に「構築例 5 種とその手順」と書いてある"],
+          "pit": ["価格は変わりやすい。README にも 2026 年 8 月版と残す"],
+          "ref": ["iot-sensor-ai-guide\\README.md"]
+        }
+      ]
+    }
+  ]
+}

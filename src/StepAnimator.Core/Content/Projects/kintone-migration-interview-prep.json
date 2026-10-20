@@ -1,0 +1,179 @@
+{
+  "id": "kintone-migration-interview-prep",
+  "title": "M365 → kintone 移行案件 面談準備 調査報告書",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "面談先が示した業務概要 5 項目について、10 領域を並列に調べた主張 760 件を出典 633 URL 付きで JSON に記録し、別担当の反証検証と URL の疎通確認を経て「確定・推論・未確認」に区分した 16 章の HTML 報告書にまとめた流れ",
+  "tech": ["HTML", "CSS", "JSON", "CSV", "kintone", "Microsoft 365", "Power Platform"],
+  "chapters": [
+    {
+      "title": "目的と区分のルールを決める",
+      "steps": [
+        {
+          "title": "業務概要 5 項目と調査の範囲を決める",
+          "aim": "面談先が示した業務概要を原文のまま 5 項目に分け、調査基準日と、扱わないことを最初に決める。",
+          "screen": { "type": "doc", "title": "0-4 面談先が提示した業務概要（原文）" },
+          "ops": [
+            { "text": "業務概要を 5 項目に分ける", "lines": ["① M365 → kintone 等への移行に伴う開発対応", "② 業務アプリ・ワークフローの設計・構築", "③ ツール選定および設定対応", "④ Excel 関数によるデータ加工・移行データ整理", "⑤ RPA・Power Platform による業務自動化"] },
+            { "text": "日付を決める", "fields": [{ "label": "調査基準日", "value": "2026-09-09" }, { "label": "面談日", "value": "2026-09-10" }] },
+            { "text": "扱わないことを決める", "note": { "title": "対象外", "text": "面談での話し方・志望動機の助言、導入可否の推奨", "tone": "gray" }, "stamp": "範囲決定" }
+          ],
+          "ok": ["5 項目それぞれに主に参照する章が決まっている（1-4）"],
+          "pit": ["推奨や判断を書き始めると調査報告書の範囲を外れる"],
+          "ref": ["kintone-migration-interview-prep\\index.html（0-3・0-4・1-4）", "kintone-migration-interview-prep\\README.md"]
+        },
+        {
+          "title": "主張の区分バッジと出典の区分を決める",
+          "aim": "すべての主張文と表の行に「確定・推論・未確認」のどれかを付け、出典も 5 つの区分で見分けられるようにする。",
+          "screen": { "type": "doc", "title": "0-1 区分バッジ / 0-2 出典区分バッジ" },
+          "ops": [
+            { "text": "主張の確度を 3 つに分ける", "columns": ["バッジ", "定義"], "rows": [["+確定", "出典本文で直接裏付けた事実"], ["?推論", "確定事実から導いた内容（根拠を併記）"], ["!未確認", "二次情報のみ・疎通不可・現場依存"]] },
+            { "text": "出典を 5 つに分ける", "boxes": [{ "title": "公式", "text": "サイボウズ・対象企業", "tone": "blue" }, { "title": "MS公式", "text": "Microsoft", "tone": "blue" }, { "title": "ベンダー", "tone": "gray" }, { "title": "報道/調査", "tone": "gray" }, { "title": "コミュニティ", "text": "裏取りできねば未確認", "tone": "orange" }], "stamp": "区分ルール" }
+          ],
+          "ok": ["推論には必ず「根拠:」が付く決まりになっている"],
+          "pit": ["コミュニティの記事だけで「確定」にしない"],
+          "ref": ["kintone-migration-interview-prep\\index.html（0-1・0-2）"]
+        }
+      ]
+    },
+    {
+      "title": "10 領域を並列に調べて記録する",
+      "steps": [
+        {
+          "title": "10 領域に分けて主張を JSON に記録する",
+          "aim": "調べる範囲を 10 領域に分けて並列に調べ、主張 1 件ごとに出典と引用を付けて findings_verified.json に残す。",
+          "screen": { "type": "stage", "title": "0-3 調査方法 ① 並列調査" },
+          "ops": [
+            { "text": "10 の領域を並べる", "columns": ["領域", "件数"], "rows": [["kintone 仕様", "86"], ["M365 移行元", "85"], ["想定業務", "80"], ["ノーコード選定", "78"], ["Excel", "78"], ["移行方式", "76"], ["RPA", "75"], ["Power Platform", "72"]] },
+            { "text": "残り 2 領域を足す", "lines": ["派遣先候補 68 / 移行の文脈 62"], "style": "plain", "mark": "合計 760 件" },
+            { "text": "主張 1 件の形を決める", "screen": { "type": "editor", "title": "findings_verified.json" }, "lines": ["{ \"id\": \"AL-001\", \"topic\": \"kintone 料金\",", "  \"claim\": \"…ライト 1,000円、スタンダード 1,800円…\",", "  \"status\": \"confirmed\", \"relevance\": \"①③\",", "  \"sources\": [{ \"sid\": \"S-001\", \"quote\": \"…\" }],", "  \"verification\": \"supported\" }"], "style": "code", "stamp": "760 件" }
+          ],
+          "ok": ["すべての主張に出典と、業務概要のどれに効くか（relevance）がある"],
+          "pit": ["引用（quote）を残さないと、あとで検証担当が裏付けを探せない"],
+          "ref": ["kintone-migration-interview-prep\\findings_verified.json"]
+        },
+        {
+          "title": "出典を S-番号で登録する",
+          "aim": "出典 URL に S-001 からの番号を振り、区分・発行元・確認日と一緒に JSON と CSV の 2 形式で残す。",
+          "screen": { "type": "editor", "title": "sources.csv" },
+          "ops": [
+            { "text": "列を決めて 1 行ずつ登録する", "lines": ["ID,区分,タイトル,発行元,URL,確認日,疎通,HTTP", "S-001,official,料金 | kintone,サイボウズ,…/price/,2026-09-09,OK,200", "S-002,official,kintone(キントーン),サイボウズ,…,2026-09-09,OK,200"], "style": "code" },
+            { "text": "区分ごとの件数を確かめる", "columns": ["区分", "件数"], "rows": [["official", "314"], ["ms-official", "159"], ["vendor", "87"], ["media", "41"], ["other", "18"], ["community", "14"]], "clear": true },
+            { "text": "JSON と CSV の 2 つにする", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\kintone-migration-interview-prep" }, "files": ["sources.json", "sources.csv"], "stamp": "633 URL" }
+          ],
+          "ok": ["sources.json と sources.csv がどちらも 633 件"],
+          "pit": ["CSV は BOM 付き UTF-8 にしないと Excel で文字化けする"],
+          "ref": ["kintone-migration-interview-prep\\sources.json", "kintone-migration-interview-prep\\sources.csv"]
+        }
+      ]
+    },
+    {
+      "title": "反証検証と疎通確認をする",
+      "steps": [
+        {
+          "title": "別担当が出典を取り直して主張を検証する",
+          "aim": "調査とは別の担当が出典 URL を実際に取得し、裏付けがない・矛盾する主張を降格または訂正する。",
+          "screen": { "type": "editor", "title": "findings_verified.json（検証結果）" },
+          "ops": [
+            { "text": "検証結果を 5 種で付ける", "columns": ["verification", "件数"], "rows": [["supported", "+617"], ["partial", "?106"], ["not-required", "33"], ["refuted", "!3"], ["unreachable", "!1"]] },
+            { "text": "訂正した主張は元の文を残す", "lines": ["\"originalClaim\": \"…（訂正前の主張）\",", "\"verificationNote\": \"出典本文で訂正: …\""], "style": "code", "clear": true, "mark": "訂正の跡を残す" },
+            { "text": "確度の最終件数を出す", "boxes": [{ "title": "確定", "text": "676", "tone": "green" }, { "title": "推論", "text": "51", "tone": "blue" }, { "title": "未確認", "text": "33", "tone": "orange" }], "stamp": "検証済" }
+          ],
+          "ok": ["確定・推論・未確認の合計が 760 になる"],
+          "pit": ["価格など出典に無い数字が混じった推論は、推論の前提だけ残して数字を外す"],
+          "ref": ["kintone-migration-interview-prep\\findings_verified.json（verification・originalClaim）"]
+        },
+        {
+          "title": "出典 URL の疎通を機械的に確かめる",
+          "aim": "全出典 URL に同日アクセスして HTTP の状態を記録し、つながらなかった出典を本文で区別できるようにする。",
+          "screen": { "type": "terminal", "title": "URL 疎通確認（2026-09-09）" },
+          "ops": [
+            { "text": "全 URL の応答を記録する", "lines": ["U-000 https://kintone.cybozu.co.jp/price/ → 200", "U-087 doda.jp … → TimeoutError", "U-114 jp.indeed.com … → 403"] },
+            { "text": "結果を集計する", "columns": ["状態", "件数"], "rows": [["200", "+628"], ["403", "?2"], ["404", "!1"], ["応答なし", "!2"]] },
+            { "text": "url_check.json に保存する", "files": ["url_check.json"], "stamp": "628 / 633" }
+          ],
+          "ok": ["出典一覧の「疎通」列と url_check.json が一致する"],
+          "pit": ["求人媒体は 403 やタイムアウトになりやすい。疎通不可は未確認扱い"],
+          "ref": ["kintone-migration-interview-prep\\url_check.json"]
+        }
+      ]
+    },
+    {
+      "title": "本文の 16 章を書く",
+      "steps": [
+        {
+          "title": "サマリーと派遣先候補の章を書く",
+          "aim": "要点を先にまとめ、公開情報から派遣先候補を照合表で比べ、求人票の原文と突き合わせる。",
+          "screen": { "type": "doc", "title": "CHAPTER 1 サマリー / CHAPTER 2 派遣先候補" },
+          "ops": [
+            { "text": "技術領域の要点を表にする", "columns": ["領域", "要点", "区分"], "rows": [["kintone 料金", "1,000円/1,800円/3,000円", "+確定"], ["ファイル読み込み", "Excel 1MB・1,000 行", "+確定"]] },
+            { "text": "候補企業を照合表で比べる", "columns": ["属性", "候補 4 社"], "rows": [["創業/設立", "公式の会社概要で確認"], ["祖業・事業", "公式の会社概要で確認"]], "clear": true },
+            { "text": "求人票と原文を突き合わせる", "columns": ["項目", "一致"], "rows": [["①", "+一致"], ["②", "+一致"]] },
+            { "text": "断定できないことを章末に置く", "note": { "title": "この章で断定できない事項", "text": "派遣先の特定は推論。根拠を第13章に再掲", "tone": "orange" } }
+          ],
+          "ok": ["派遣先の特定が「推論」バッジになっている"],
+          "pit": ["候補の推定を確定のように書かない"],
+          "ref": ["kintone-migration-interview-prep\\index.html（CHAPTER 1・2）"]
+        },
+        {
+          "title": "想定業務と kintone・M365 の仕様の章を書く",
+          "aim": "業務を 5 項目ごとにタスク分解し、kintone 側の取り込み・API・ワークフローの仕様と、M365 側の取り出し方を並べる。",
+          "screen": { "type": "doc", "title": "CHAPTER 3〜5" },
+          "ops": [
+            { "text": "想定業務を SIGNPOST と資格で裏付ける", "lines": ["業務概要①〜⑤のタスク分解（推論）", "kintone SIGNPOST の STEP1〜", "認定資格: アソシエイト / アプリデザイン…"] },
+            { "text": "kintone の仕様を 8 節に分ける", "files": ["4-1 コース・料金", "4-2 CSV/Excel", "4-3 cli-kintone・REST", "4-4 プロセス管理", "4-5 制限値", "4-6 SAML/SCIM", "4-7 M365 連携", "4-8 AI・MCP"] },
+            { "text": "M365 から取り出す手段を書く", "lines": ["5-2 SharePoint リストのエクスポート", "5-3 Power Apps・Power Automate の棚卸し", "5-5 Microsoft Graph API", "5-6 Entra ID と cybozu.com の SSO"], "clear": true, "stamp": "仕様" }
+          ],
+          "ok": ["仕様の表の全行に [S-xxx] の出典がある"],
+          "pit": ["kintone のファイル読み込みは Excel 1MB・1,000 行まで。上限を必ず書く"],
+          "ref": ["kintone-migration-interview-prep\\index.html（CHAPTER 3〜5）"]
+        },
+        {
+          "title": "移行方式・選定・Excel・自動化・移行理由の章を書く",
+          "aim": "資産別のマッピングと移行ツールの比較、選定候補、Excel 関数の例、Power Platform と RPA、移行の文脈を章ごとに書く。",
+          "screen": { "type": "doc", "title": "CHAPTER 6〜11" },
+          "ops": [
+            { "text": "章の並びを決める", "lines": ["6 移行方式・ツール・前例・落とし穴", "7 ノーコードツールの選定候補と観点", "8 Excel 関数によるデータ加工", "9 Power Platform と kintone 連携", "10 RPA による業務自動化", "11 なぜ M365 から kintone 等へ移行するのか"] },
+            { "text": "Excel の変換例を「本書作成例」として載せる", "screen": { "type": "editor", "title": "8-4 変換タスク別の関数例" }, "lines": ["=TEXT(A2,\"yyyy-mm-dd\")", "=TEXTJOIN(CHAR(10),TRUE,範囲)", "=COUNTIFS($A:$A,A2)>1", "=TRIM(SUBSTITUTE(A2,CHAR(160),\" \"))"], "style": "code", "mark": "実機検証はしていない" },
+            { "text": "移行理由は価格を並べるだけにする", "note": { "title": "11 章の書き方", "text": "公式価格を並置し、優劣の判断はしない。当該企業の理由は「不明」", "tone": "gray" }, "stamp": "6 章" }
+          ],
+          "ok": ["関数例の区分が「推論」で、出典に関数の構文がある"],
+          "pit": ["kintone コネクタは Premium 区分。M365 同梱の権利では使えないと推論で書く"],
+          "ref": ["kintone-migration-interview-prep\\index.html（CHAPTER 6〜11）"]
+        },
+        {
+          "title": "実行可能性マップを書く",
+          "aim": "業務概要 5 項目ごとに、できること・実行手段・必要な権限・制約・確度を 1 つの表にそろえる。",
+          "screen": { "type": "doc", "title": "CHAPTER 12 実行可能性マップ" },
+          "ops": [
+            { "text": "業務概要①の表を書く", "columns": ["できること", "実行手段", "確度"], "rows": [["SharePoint リストを CSV へ", "CSV にエクスポート", "+確定"], ["大量リストを API で全件取得", "Graph／PnP", "+確定"], ["フロー定義の取得", "ソリューション エクスポート", "+確定"]] },
+            { "text": "②〜⑤も同じ列で書く", "lines": ["② アプリ・ワークフローの設計・構築", "③ ツール選定・設定", "④ Excel によるデータ加工", "⑤ RPA・Power Platform の自動化"] },
+            { "text": "横断の前提と面談の論点を添える", "lines": ["5 項目横断の前提条件", "現場環境に依存して断定できない事項", "面談で話題になりうる技術論点"], "style": "plain", "stamp": "5 × 実行手段" }
+          ],
+          "ok": ["5 項目すべてに「必要ライセンス/権限」と「制約」の列がある"],
+          "pit": ["現場の権限や環境で変わる行は、確定にせず未確認にする"],
+          "ref": ["kintone-migration-interview-prep\\index.html（CHAPTER 12）"]
+        }
+      ]
+    },
+    {
+      "title": "推論・未確認・出典で仕上げる",
+      "steps": [
+        {
+          "title": "推論と未確認を集め、出典一覧を付ける",
+          "aim": "推論 51 件を根拠付きで、未確認事項を一覧で再掲し、出典 633 URL を疎通結果と引用数付きで並べて仕上げる。",
+          "screen": { "type": "browser", "title": "kintone-migration-interview-prep/index.html" },
+          "ops": [
+            { "text": "推論を根拠付きで再掲する", "lines": ["CHAPTER 13 合理的な推論の一覧（根拠付き）"], "style": "plain" },
+            { "text": "断定不可の事項をまとめる", "lines": ["CHAPTER 14 断定不可・未確認事項の一覧"], "style": "plain" },
+            { "text": "出典一覧に疎通と引用数を入れる", "columns": ["ID", "タイトル", "疎通", "引用数"], "rows": [["S-001", "料金 | kintone", "+HTTP 200", "21"], ["S-002", "kintone（キントーン）", "+HTTP 200", "1"]] },
+            { "text": "表紙に件数を並べる", "lines": ["主張 760 件 確定 676 / 推論 51 / 未確認 33", "出典 633 URL（疎通 628）"], "style": "plain", "stamp": "面談前日" }
+          ],
+          "ok": ["表紙・1-5・0-3 の件数がすべて一致している"],
+          "pit": ["本文を直したら findings_verified.json と件数も直す"],
+          "ref": ["kintone-migration-interview-prep\\index.html（CHAPTER 13〜15）", "kintone-migration-interview-prep\\README.md"]
+        }
+      ]
+    }
+  ]
+}

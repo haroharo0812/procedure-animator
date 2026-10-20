@@ -1,0 +1,162 @@
+{
+  "id": "crowdstrike-vs-ms-security",
+  "title": "エンドポイントセキュリティ体制 比較調査報告書（CrowdStrike Falcon 導入 vs Microsoft サービス統一）",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "CrowdStrike Falcon を入れる案と Microsoft で統一する案を、製品・第三者評価・運用 MDR・資産管理・費用・リスクの 6 つの軸で比べ、2 択ではなく 7 つの組み合わせのシナリオとして 1,500 名の年額・3 年総額まで出した報告書を作った流れ",
+  "tech": ["HTML", "CSS", "CrowdStrike Falcon", "Microsoft Defender", "Intune"],
+  "chapters": [
+    {
+      "title": "前提と調べ方を決める",
+      "steps": [
+        {
+          "title": "貴社環境と価格の前提を決める",
+          "aim": "試算の台数・為替・価格の出どころを先に固定し、本書の立場（推奨しない）を明記する。",
+          "screen": { "type": "doc", "title": "0. 本書の前提条件と読み方" },
+          "ops": [
+            { "text": "貴社環境の前提を書く", "lines": ["従業員 約 1,000〜1,500 名の上場企業", "M365 E3 を全社利用・Copilot を全員に展開済み", "現行: トレンドマイクロ製＋OPTiM Biz Premium"] },
+            { "text": "試算の前提を固定する", "columns": ["項目", "前提"], "rows": [["台数", "1,500 ユーザー＝1,500 台"], ["Microsoft", "日本円定価（税抜）"], ["CrowdStrike", "米国ドル定価"], ["為替", "1 ドル＝150 円"]] },
+            { "text": "本書の立場を書く", "note": { "title": "本書の立場", "text": "特定製品の採用を推奨・断定しない", "tone": "orange" }, "stamp": "前提決定" }
+          ],
+          "ok": ["決裁用の数字は見積で確定すること、と前提に書いてある"],
+          "pit": ["CrowdStrike には日本円定価がない。ドル定価で比べる理由を書く"],
+          "ref": ["crowdstrike-vs-ms-security\\crowdstrike-vs-ms-security-report.html（0章）"]
+        },
+        {
+          "title": "8 系統で並列調査し 51 主張を検証する",
+          "aim": "8 系統を並列で調べ、結論を左右する主張を別の検証役が反証するつもりで確かめる。",
+          "screen": { "type": "stage", "title": "調査・検証プロセス" },
+          "ops": [
+            { "text": "8 つの調査系統を置く", "boxes": [ { "title": "① CrowdStrike", "tone": "red" }, { "title": "② Defender", "tone": "blue" }, { "title": "③ MS 円価格", "tone": "blue" }, { "title": "④ トレンドマイクロ", "tone": "gray" }, { "title": "⑤ OPTiM vs Intune", "tone": "purple" }, { "title": "⑥ 第三者評価", "tone": "green" }, { "title": "⑦ 運用・MDR", "tone": "orange" }, { "title": "⑧ リスク・信頼性", "tone": "orange" } ] },
+            { "text": "検証の結果を数える", "columns": ["結果", "件数"], "rows": [["+一次情報で確認", "44"], ["!訂正", "4"], ["?裏取り不能（不採用）", "3"]] },
+            { "text": "確度の表示を決める", "lines": ["ベンダー発表（検出率 100% 等）は「ベンダー発表」と明示", "確認できない事項は「未確認」→ 第13章"], "style": "plain", "stamp": "のべ 525 回" }
+          ],
+          "ok": ["本文の数値に一次情報かベンダー発表かの区別がある"],
+          "pit": ["ベンダー自身の検出率を第三者評価と同じ表に混ぜない"],
+          "ref": ["crowdstrike-vs-ms-security\\crowdstrike-vs-ms-security-report.html（0章 調査・検証プロセス）"]
+        }
+      ]
+    },
+    {
+      "title": "現行と 2 つの製品群を調べる",
+      "steps": [
+        {
+          "title": "現行製品を特定し時間軸を逆算する",
+          "aim": "社内呼称「ウイルスバスター」の正体を特定し、契約・販売終了の日付から意思決定の期限を逆算する。",
+          "screen": { "type": "doc", "title": "2. 現行環境の整理と契約タイムライン" },
+          "ops": [
+            { "text": "候補製品のライフサイクルを表にする", "columns": ["製品", "状況", "EDR"], "rows": [["VB ビジネスセキュリティ（オンプレ）", "!2026/3/31 サポート終了", "なし"]] },
+            { "text": "OPTiM Biz Premium の内容を整理する", "lines": ["資産管理／MDM の現行製品"] },
+            { "text": "意思決定の時間軸を並べる", "columns": ["時期", "イベント"], "rows": [["2026/3/31（済）", "従来型 TSSL ライセンス販売終了"]], "mark": "製品名の特定が最初", "stamp": "現行整理" }
+          ],
+          "ok": ["正確な製品名を確認事項の先頭に置いている"],
+          "pit": ["呼称のままだと、サポート終了済みの製品を比較の基準にしてしまう"],
+          "ref": ["crowdstrike-vs-ms-security\\crowdstrike-vs-ms-security-report.html（2章）"]
+        },
+        {
+          "title": "CrowdStrike と Microsoft の製品・価格を調べる",
+          "aim": "両社の製品体系と定価をそろえ、E3 に既に含まれる範囲と、EDR を持つための追加を分ける。",
+          "screen": { "type": "browser", "title": "https://www.crowdstrike.com/en-us/pricing/" },
+          "ops": [
+            { "text": "Falcon のエディションと米国定価を控える", "columns": ["エディション", "定価（年）"], "rows": [["Falcon Go", "$59.99/台（上限 100 台で対象外）"], ["Falcon Enterprise", "$184.99/台"]] },
+            { "text": "E3 で既に持っているものを確かめる", "screen": { "type": "browser", "title": "https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-plan-1" }, "lines": ["*E3 に含まれるのは Defender for Endpoint P1", "P1 には EDR がない"] },
+            { "text": "Microsoft の日本円定価を表にする", "columns": ["製品", "定価（税抜/月）"], "rows": [["Defender スイート", "1,799 円/人"], ["M365 E3 / E5", "5,847 円 / 8,995 円"], ["M365 E7", "14,842 円"]], "stamp": "価格部品" }
+          ],
+          "ok": ["2026 年 7 月の E3・E5 値上げ後の価格で書いている"],
+          "pit": ["Defender スイートは旧 E5 Security。名称変更に注意"],
+          "ref": ["crowdstrike-vs-ms-security\\crowdstrike-vs-ms-security-report.html（3章・4章）"]
+        }
+      ]
+    },
+    {
+      "title": "6 つの軸で比べる",
+      "steps": [
+        {
+          "title": "第三者評価を同じ物差しで並べる",
+          "aim": "MITRE・Gartner・Forrester・民間テスト機関の結果を並べ、言えること・言えないことを分ける。",
+          "screen": { "type": "doc", "title": "5. 第三者評価の比較" },
+          "ops": [
+            { "text": "MITRE ATT&CK Evaluations を並べる", "columns": ["ラウンド", "CrowdStrike", "Microsoft"], "rows": [["Round 6（2024/12）", "?不参加", "参加"]] },
+            { "text": "アナリスト評価を並べる", "columns": ["評価", "CS", "MS"], "rows": [["Gartner MQ EPP 2024", "Leader", "Leader"], ["Forrester XDR（2026/6）", "Leader", "Leader"]] },
+            { "text": "民間テスト機関の値を並べる", "columns": ["テスト", "CS", "MS"], "rows": [["AV-Comparatives Real-World", "98.5%", "98.8%"]] },
+            { "text": "言えないことを書く", "lines": ["3 社を同じ物差しで比べた最新の独立データはない"], "style": "plain", "stamp": "両社とも最上位" }
+          ],
+          "ok": ["トレンドマイクロの評価も同じ表に並んでいる"],
+          "pit": ["MITRE 不参加を「劣る」と読まない。理由の公式声明はない"],
+          "ref": ["crowdstrike-vs-ms-security\\crowdstrike-vs-ms-security-report.html（5章）"]
+        },
+        {
+          "title": "運用・MDR と資産管理を比べる",
+          "aim": "EDR は入れて終わりにならない点を示し、純正 MDR・国内 MDR と、OPTiM から Intune への代替可否を表にする。",
+          "screen": { "type": "doc", "title": "6. 運用・MDR / 7. 資産管理" },
+          "ops": [
+            { "text": "純正 MDR を比べる", "boxes": [ { "title": "Falcon Complete Next-Gen MDR", "text": "24 時間・対処代行まで", "tone": "red" }, { "title": "Defender Experts MDR", "text": "24 時間トリアージ・調査", "tone": "blue" } ] },
+            { "text": "国内 MDR ベンダーの対応を表にする", "columns": ["事業者", "CS", "MS"], "rows": [["NRIセキュア", "+○（2018 年〜）", "?要確認"]] },
+            { "text": "OPTiM と Intune の機能対応表を作る", "columns": ["機能領域", "代替可否"], "rows": [["HW/SW インベントリ", "+代替可"], ["PC 操作ログ", "!最大のギャップ"]] }
+          ],
+          "ok": ["機能対応表は公式ドキュメントで確認できた範囲に限っている"],
+          "pit": ["国内 MDR の価格はほぼ全社が個別見積。表に金額を書かない"],
+          "ref": ["crowdstrike-vs-ms-security\\crowdstrike-vs-ms-security-report.html（6章・7章）"]
+        },
+        {
+          "title": "7 つのシナリオで費用を試算する",
+          "aim": "エンドポイント保護と資産管理の組み合わせごとに、1,500 名の年額と 3 年総額を定価で出す。",
+          "screen": { "type": "doc", "title": "8. 費用試算（1,500ユーザー/台）" },
+          "ops": [
+            { "text": "単価から年額を計算する", "lines": ["Defender スイート 1,799円×1,500×12 = 3,238万", "Falcon Ent. $184.99×1,500×150円 = 4,162万", "OPTiM Premium 980円×1,500×12 = 1,764万"], "style": "plain" },
+            { "text": "シナリオ別の年額と 3 年総額を表にする", "columns": ["シナリオ", "年額", "3 年総額"], "rows": [["S0 現行路線の更新", "3,422万円", "1億266万円"], ["+S1 Microsoft 統一", "3,238万円", "9,715万円"], ["S1' MS 部分導入", "5,002万円", "1億5,007万円"], ["S2 CrowdStrike 導入", "5,926万円", "1億7,779万円"], ["S3 E5 フル統一", "5,666万円", "1億6,999万円"]] },
+            { "text": "読み取れる構図を書く", "note": { "title": "構図", "text": "S1 は S0 とほぼ同額で ID・メール保護まで含む", "tone": "green" }, "stamp": "定価ベース" }
+          ],
+          "ok": ["S0'・S2' を含む 7 シナリオすべてに計算式がある"],
+          "pit": ["移行 SI 費・並行稼働の二重契約などは試算の対象外と明記する"],
+          "ref": ["crowdstrike-vs-ms-security\\crowdstrike-vs-ms-security-report.html（8章）"]
+        },
+        {
+          "title": "障害・侵害の事実と集中リスク論を書く",
+          "aim": "両社の大きな障害・侵害を事実関係で並べ、単一ベンダー集中の賛否を両論で示す。",
+          "screen": { "type": "doc", "title": "9. リスクと信頼性" },
+          "ops": [
+            { "text": "CrowdStrike の世界的障害を事実で書く", "columns": ["項目", "事実関係"], "rows": [["日付", "2024 年 7 月 19 日"], ["原因", "Channel File 291 の更新"]] },
+            { "text": "Microsoft 側のインシデントを書く", "columns": ["事案", "概要"], "rows": [["Storm-0558（2023）", "MSA 署名鍵の悪用"]] },
+            { "text": "集中リスクを両論で並べる", "boxes": [ { "title": "集中リスク論", "text": "統一に慎重な立場", "tone": "orange" }, { "title": "集約擁護論", "text": "統一を支持する立場", "tone": "blue" } ], "stamp": "両論併記" }
+          ],
+          "ok": ["どちらの立場にも出典がある"],
+          "pit": ["障害の印象で結論を寄せない。事実関係の表に留める"],
+          "ref": ["crowdstrike-vs-ms-security\\crowdstrike-vs-ms-security-report.html（9章）"]
+        }
+      ]
+    },
+    {
+      "title": "判断材料にまとめて取り込む",
+      "steps": [
+        {
+          "title": "結論サマリと確認事項リストを作る",
+          "aim": "「2 択ではなく組合せ」を結論の先頭に置き、PoC の評価観点と見積時の確認事項を相手先別に並べる。",
+          "screen": { "type": "doc", "title": "1. 結論サマリ / 11〜13 章" },
+          "ops": [
+            { "text": "結論の構図を書く", "lines": ["*選択肢は「2 択」ではなく「組合せ」", "Falcon は MDM・資産管理を代替しない", "MS 統一でも EDR には Defender スイートが要る"] },
+            { "text": "技術・運用・費用以外の要点を 1-2〜1-4 に書く", "lines": ["1-2 技術面 / 1-3 運用面 / 1-4 費用以外"], "style": "plain" },
+            { "text": "見積時の確認事項を相手先別に分ける", "columns": ["確認先", "節"], "rows": [["CrowdStrike 代理店", "12-1"], ["Microsoft（EA/CSP）", "12-2"], ["国内 MDR ベンダー", "12-3"], ["トレンドマイクロ/オプティム", "12-4"]] },
+            { "text": "PoC の評価項目と未確認事項を添える", "lines": ["11-2 PoC 評価項目の例", "13 未確認事項一覧"], "style": "plain", "stamp": "判断材料" }
+          ],
+          "ok": ["結論から各章（第3〜第9章）へ参照がつながっている"],
+          "pit": ["定価比較で CrowdStrike を不利に見せる意図はない、と明記する"],
+          "ref": ["crowdstrike-vs-ms-security\\crowdstrike-vs-ms-security-report.html（1章・11〜13章）"]
+        },
+        {
+          "title": "出典を整えて取り込む",
+          "aim": "出典を発信元別に分けて一覧にし、README を付けてリポジトリに取り込む。",
+          "screen": { "type": "doc", "title": "14. 出典一覧" },
+          "ops": [
+            { "text": "出典を 5 つに分ける", "lines": ["Microsoft（公式）", "CrowdStrike（公式・IR）", "トレンドマイクロ/オプティム（公式）", "第三者評価・調査機関", "運用・MDR・リスク関連"] },
+            { "text": "リンクの数を確かめる", "columns": ["ドメイン", "件数"], "rows": [["learn.microsoft.com", "48"], ["www.microsoft.com", "24"], ["www.crowdstrike.com", "19"]] },
+            { "text": "初期取り込みと README の 2 回でコミットする", "screen": { "type": "terminal", "title": "ターミナル - crowdstrike-vs-ms-security" }, "lines": ["> git log --oneline", "f810aab README を追加（概要・収録ファイル・補足）", "fd6dd3c 初期取り込み"], "stamp": "2026年8月版" }
+          ],
+          "ok": ["本文の外部リンク 183 件が出典一覧の分類に収まっている"],
+          "pit": ["価格ページは変わる。確認日（2026 年 8 月 31 日）を残す"],
+          "ref": ["crowdstrike-vs-ms-security\\crowdstrike-vs-ms-security-report.html（14章）", "crowdstrike-vs-ms-security\\README.md"]
+        }
+      ]
+    }
+  ]
+}

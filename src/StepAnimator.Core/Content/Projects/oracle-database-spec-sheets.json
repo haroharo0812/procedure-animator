@@ -1,0 +1,208 @@
+{
+  "id": "oracle-database-spec-sheets",
+  "title": "Oracle AI Database 26ai 解説・技術仕様書・パラメータシート",
+  "category": "技術仕様書・パラメータシート",
+  "kind": "research",
+  "summary": "SQL Server 経験者向けに、Oracle 公式文書を主な根拠として Oracle AI Database 26ai の初心者向け解説 16 章・技術仕様書 26 章・パラメータ 22 区分 459 行・出典一覧表を HTML 4 編で作り、出典の付け替えまで行った流れ",
+  "tech": ["HTML", "CSS", "JavaScript"],
+  "chapters": [
+    {
+      "title": "目的と範囲を決める",
+      "steps": [
+        {
+          "title": "対象・読者・4 部構成を決める",
+          "aim": "何を・誰に向けて・どの文書番号で書くかを最初に決め、4 編の役割を分ける。",
+          "screen": { "type": "doc", "title": "調査計画.md - メモ帳" },
+          "ops": [
+            { "text": "調査対象を 26ai（23.26.x）に決める", "heading": "■ 対象", "lines": ["Oracle AI Database 26ai（内部版数 23.26.x）", "19c／21c／23ai との差分も併記する"] },
+            { "text": "読者を SQL Server 経験者に決める", "heading": "■ 読者", "lines": ["SQL Server 2012 世代までの設計・運用経験者", "全編で「SQL Server との違い」を対比で書く"], "mark": "対比が軸" },
+            { "text": "4 編と文書番号を割り当てる", "columns": ["編", "文書番号"], "rows": [["第0編 初心者向け解説", "ORA-INTRO-2026-01"], ["第I編 技術仕様書", "ORA-SPEC-2026-01"], ["第II編 パラメータシート", "ORA-PARAM-2026-01"], ["別冊 出典一覧表", "ORA-SRC-2026-01"]] },
+            { "text": "版と作成日を決める", "lines": ["v1.0／2026-09-19（参照日も同日）"], "stamp": "範囲決定" }
+          ],
+          "ok": ["対象・読者・4 編の文書番号・版がメモにある"],
+          "pit": ["SQL Server 2012 R2 という製品は無い。対比の基準を 2012／2008 R2 世代と読み替えて注記する"],
+          "ref": ["oracle-database-spec-sheets\\index.html（文書体系・SQL Server 経験者向けの読み方）"]
+        },
+        {
+          "title": "確度の区分と記載方針を決める",
+          "aim": "数値ごとに根拠の強さを示せるよう、公式・参考・未確認の 3 区分を決めて全編で使う。",
+          "screen": { "type": "doc", "title": "調査計画.md - メモ帳" },
+          "ops": [
+            { "text": "確度の 3 区分を決める", "boxes": [{ "title": "公式", "text": "Oracle 公式文書に明記", "tone": "green" }, { "title": "参考", "text": "ブログ・価格表・DBA 記事", "tone": "orange" }, { "title": "未確認", "text": "推測で埋めない", "tone": "red" }] },
+            { "text": "ライセンス記述の注意を決める", "heading": "■ ライセンス", "lines": ["公開情報の整理であり契約解釈を保証しない", "仮想化・コアファクターは正規窓口で確認"] },
+            { "text": "未確認として残す項目を書き出す", "lines": ["日本円のライセンス価格", "Linux x86-64 以外の GA 日", "エディション別の PDB ライセンス上限"], "stamp": "方針決定" }
+          ],
+          "ok": ["3 区分の意味と、未確認として残す主な項目が決まっている"],
+          "pit": ["確度を付けずに数値を並べると、参考値が公式値と同じ重さで読まれる"],
+          "ref": ["oracle-database-spec-sheets\\index.html（調査方針と確度の表記）"]
+        }
+      ]
+    },
+    {
+      "title": "出典を集める",
+      "steps": [
+        {
+          "title": "26ai の公式文書セットから出典を集める",
+          "aim": "docs.oracle.com の 26ai 文書セットを起点に、Concepts・Reference・Upgrade Guide などを出典として番号を振る。",
+          "screen": { "type": "browser", "title": "docs.oracle.com/en/database/oracle/oracle-database/26/" },
+          "ops": [
+            { "text": "文書セットの入口を開く", "lines": ["Oracle AI Database 26ai ドキュメントライブラリ", "Concepts／Reference／Licensing／Upgrade Guide"] },
+            { "text": "出典を 1 件ずつ番号で登録する", "columns": ["番号", "資料", "取得"], "rows": [["S01", "New Features, Release 26ai", "+取得"], ["S06", "Upgrade Guide（廃止・非推奨）", "+取得"], ["S09", "Physical Database Limits", "+取得"], ["S10", "Logical Database Limits", "+取得"], ["S13", "Licensing Information", "+取得"]] },
+            { "text": "初期化パラメータは個別ページの表から採る", "lines": ["型・既定値・変更可否・PDB 可否・値域", "採っていないものは「本書では未採取」と書く"], "mark": "1 件ずつ参照" },
+            { "text": "SQL Server 側は Microsoft Learn を出典にする", "lines": ["SQL Server 2016 以降の共通の公開値"], "stamp": "出典 66 件" }
+          ],
+          "ok": ["出典が S01 から番号で並び、取得状況が書かれている"],
+          "pit": ["/26/ 以外の版のページを混ぜると既定値が 19c のものになる"],
+          "ref": ["oracle-database-spec-sheets\\03_source_list.html（出典一覧・調査方法）"]
+        },
+        {
+          "title": "取得できなかった資料を区別する",
+          "aim": "HTTP 403 で本文を読めなかった一次資料を明示し、それに頼る記述を参考または未確認に下げる。",
+          "screen": { "type": "browser", "title": "oracle.com/us/assets/lifetime-support-technology-069183.pdf" },
+          "ops": [
+            { "text": "取得を試みて 403 を確かめる", "lines": ["!HTTP 403 Forbidden"], "mark": "本文を読めない" },
+            { "text": "未取得の資料と扱いを表にする", "screen": { "type": "doc", "title": "03_source_list.html（下書き）" }, "columns": ["番号", "資料", "扱い"], "rows": [["S03", "Lifetime Support Policy", "?S04 経由・参考"], ["S12", "SE2 FAQ", "?参考（S13 で裏付け）"], ["S60", "Global Price List", "?米ドルのみ参考"]] },
+            { "text": "MOS Note は解説記事を経由すると書く", "lines": ["MOS Note 742060.1 → S04（Mike Dietrich 氏の解説）"], "stamp": "区別した" }
+          ],
+          "ok": ["未取得 3 件と、MOS・Oracle Blogs の扱いが別表にある"],
+          "pit": ["取得できなかった資料の値を公式として書くと、根拠をたどれない"],
+          "ref": ["oracle-database-spec-sheets\\03_source_list.html（本調査で取得できなかった一次資料）"]
+        }
+      ]
+    },
+    {
+      "title": "4 編を書く",
+      "steps": [
+        {
+          "title": "第0編 初心者向け解説を 16 章で書く",
+          "aim": "「SQL Server ではこうだった」を起点に、Oracle の考え方を 16 章で説明する入門編を書く。",
+          "screen": { "type": "editor", "title": "00_beginner_guide.html" },
+          "ops": [
+            { "text": "章立てを並べる", "style": "plain", "lines": ["1. Oracle Database とは", "2. 版数の読み方とサポート期限", "4. 用語対応表", "5. インスタンスとデータベース、CDB と PDB", "9. トランザクションと読み取り一貫性", "15. 学習環境の作り方（Free 版）", "16. SQL Server 経験者が踏みやすい罠 12 選"] },
+            { "text": "用語対応表を先に読むよう書く", "columns": ["SQL Server", "Oracle"], "rows": [["データベース", "PDB（概念が一致しない）"], ["スキーマ", "ユーザー＝スキーマ"], ["NOLOCK", "不要（UNDO で読み取り一貫）"]], "mark": "ここを誤るとずれる" },
+            { "text": "最終章に罠 12 選をまとめる", "lines": ["版数を文字列解析する監視スクリプト", "1 インスタンス＝1 データベース"], "stamp": "16 章" }
+          ],
+          "ok": ["16 章がそろい、第4章の用語対応表が先に読むべき章として示されている"],
+          "pit": ["同じ名前の用語（データベース・スキーマ）を同じ意味だと思い込ませない"],
+          "ref": ["oracle-database-spec-sheets\\00_beginner_guide.html"]
+        },
+        {
+          "title": "第I編 技術仕様書を 26 章で書く",
+          "aim": "リリース体系からアーキテクチャ・HA・セキュリティ・廃止機能までを叙述で整理し、章末に制約を置く。",
+          "screen": { "type": "editor", "title": "01_technical_spec.html" },
+          "ops": [
+            { "text": "表紙の文書情報を書く", "columns": ["項目", "値"], "rows": [["文書番号", "ORA-SPEC-2026-01／v1.0"], ["対象", "26ai（19c／21c／23ai を併記）"], ["構成", "全 26 章"]] },
+            { "text": "章を領域ごとに並べる", "style": "plain", "lines": ["1-4 リリース・サポート・エディション・ライセンス", "5-12 アーキテクチャ・記憶域・同時実行", "13-19 データ型・SQL・性能・AI Vector Search", "20-25 バックアップ・HA・セキュリティ・廃止", "26 SQL Server 詳細対照"] },
+            { "text": "各章末に「制約事項・注意点」を置く", "lines": ["1.5 制約事項・注意点", "2.4 制約事項・注意点"], "mark": "全 26 章に付ける" },
+            { "text": "本文の数値に出典番号を付ける", "lines": ["VECTOR 型は最大 65,535 次元（S22）"], "stamp": "26 章" }
+          ],
+          "ok": ["26 章すべてに制約事項の節があり、数値に Sxx が付いている"],
+          "pit": ["23ai と 26ai は同じ 23 系。アップグレードではなく RU 適用で移ることを書き落とさない"],
+          "ref": ["oracle-database-spec-sheets\\01_technical_spec.html"]
+        },
+        {
+          "title": "第II編 パラメータシートを 22 区分で作る",
+          "aim": "既定値・範囲・上限を 7 列の表に 1 行ずつ埋め、区分記号付きの ID で引けるようにする。",
+          "screen": { "type": "editor", "title": "02_parameter_sheet.html" },
+          "ops": [
+            { "text": "7 列の見出しを決める", "columns": ["ID", "項目", "既定値", "範囲・上限", "単位・スコープ", "確度", "出典"], "rows": [["REL-001", "最新リリース名", "26ai", "23ai を置換", "製品名", "+公式", "S01,S05"]] },
+            { "text": "初期化パラメータの区分を作る", "columns": ["区分", "内容", "行数"], "rows": [["MEM", "初期化パラメータ（メモリ）", "31"], ["PRC", "プロセス・セッション", "23"], ["STO", "記憶域・UNDO・REDO", "32"], ["SEC", "セキュリティ・監査", "25"], ["NEW", "23ai／26ai 新規", "30"]] },
+            { "text": "上限・ベクトル・対比の区分を足す", "style": "plain", "lines": ["PHY 物理上限／LOG 論理上限／DTY データ型上限", "VEC ベクトル・AI／PDB マルチテナント", "DEP 非推奨・廃止／MSS SQL Server 対比", "FTR 26ai 主要新機能チェックリスト（38 行）"] },
+            { "text": "確度ごとの行数を数える", "columns": ["確度", "行数"], "rows": [["+公式", "399"], ["?参考", "28"], ["!未確認", "32"]], "stamp": "459 行" }
+          ],
+          "ok": ["22 区分・459 行で、すべての行に確度と出典がある"],
+          "pit": ["既定値は 26ai の値。Autonomous AI Database では異なるもの（RESULT_CACHE_MODE など）を注記する"],
+          "ref": ["oracle-database-spec-sheets\\02_parameter_sheet.html"]
+        },
+        {
+          "title": "キーワードと区分で絞り込めるようにする",
+          "aim": "459 行を画面で探せるよう、入力欄と区分の選択肢で行を絞り、表示件数を出す。",
+          "screen": { "type": "editor", "title": "02_parameter_sheet.html（script）" },
+          "ops": [
+            { "text": "検索欄と区分の選択肢を置く", "fields": [{ "label": "キーワード", "value": "VECTOR" }, { "label": "区分", "value": "VEC｜ベクトル・AI" }] },
+            { "text": "ID の接頭辞で区分を判定する", "style": "code", "lines": ["var prefix = id.split('-')[0];", "var ok = (!g || prefix === g) &&", "  (!kw || text.indexOf(kw) !== -1);", "r.style.display = ok ? '' : 'none';"] },
+            { "text": "表示件数を出す", "style": "code", "lines": ["count.textContent = shown + ' / ' +", "  dataRows.length + ' 件を表示';"], "stamp": "絞り込み" }
+          ],
+          "ok": ["区分を選ぶと、その区分の見出し行と該当行だけが残る"],
+          "pit": ["区分の見出し行も、該当行が 0 件なら隠す"],
+          "ref": ["oracle-database-spec-sheets\\02_parameter_sheet.html（末尾の script）"]
+        },
+        {
+          "title": "別冊 出典一覧表を作る",
+          "aim": "第I編・第II編の Sxx がすべて引けるよう、区分・発行元・URL・取得状況を 1 表にまとめる。",
+          "screen": { "type": "editor", "title": "03_source_list.html" },
+          "ops": [
+            { "text": "文書情報と参照日を書く", "columns": ["項目", "値"], "rows": [["文書番号", "ORA-SRC-2026-01／v1.0"], ["参照日", "すべて 2026-09-19"]] },
+            { "text": "収録件数の内訳を書く", "columns": ["区分", "件数"], "rows": [["Oracle 公式ドキュメント", "50"], ["Oracle 公式サイト・価格表", "3"], ["Microsoft Learn", "2"], ["DBA などの一次検証情報", "4"], ["その他", "7"]] },
+            { "text": "調査方法を書き添える", "lines": ["上限値は Physical／Logical／Datatype Limits から転記", "SQL Server 側は Learn の 2016 以降の値"], "stamp": "66 件" }
+          ],
+          "ok": ["本文とパラメータシートの Sxx がすべて表に存在する"],
+          "pit": ["URL は表示を短くしても、リンク先は完全な URL にする"],
+          "ref": ["oracle-database-spec-sheets\\03_source_list.html"]
+        }
+      ]
+    },
+    {
+      "title": "表紙と体裁を仕上げる",
+      "steps": [
+        {
+          "title": "表紙（index.html）と共通 CSS を作る",
+          "aim": "4 編へのリンク・文書体系・先に押さえる要点を表紙にまとめ、共通の見た目を 1 つの CSS にそろえる。",
+          "screen": { "type": "editor", "title": "index.html" },
+          "ops": [
+            { "text": "全ページ共通の上部メニューを置く", "lines": ["表紙・構成｜第0編｜第I編｜第II編｜別冊"] },
+            { "text": "先に押さえる要点 18 項目を表にする", "columns": ["#", "論点", "出典"], "rows": [["1", "最新版の呼称", "S01,S05"], ["6", "DBUA・手動アップグレード廃止", "S06"], ["14", "Free 版は 2 コア／2GB／12GB", "S11"], ["18", "MAX_STRING_SIZE は戻せない", "S24,S25"]] },
+            { "text": "共通 CSS をあてる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\oracle-database-spec-sheets" }, "files": ["assets/", "00_beginner_guide.html", "01_technical_spec.html", "02_parameter_sheet.html", "03_source_list.html", "index.html"], "stamp": "一式そろう" }
+          ],
+          "ok": ["表紙から 4 編すべてに移動でき、要点 18 項目に出典がある"],
+          "pit": ["表紙の件数（66 件・459 行）は本文を直すたびに合わせる"],
+          "ref": ["oracle-database-spec-sheets\\index.html", "oracle-database-spec-sheets\\assets\\style.css"]
+        }
+      ]
+    },
+    {
+      "title": "照合して直す",
+      "steps": [
+        {
+          "title": "値の照合で出た要確認を調べる",
+          "aim": "記録値と原典の照合で 111 件が要確認になった原因を調べ、出典の指し先の誤りを見つける。",
+          "screen": { "type": "doc", "title": "照合結果メモ.md - メモ帳" },
+          "ops": [
+            { "text": "要確認の件数を確かめる", "lines": ["!値の照合: 要確認 111 件"] },
+            { "text": "原因を突き止める", "lines": ["記載値はすべて正しい", "出典が「隣のパラメータのページ」を指していた"], "mark": "値ではなく出典の誤り" },
+            { "text": "誤っていた組み合わせを洗い出す", "columns": ["根拠にしていた頁", "行数"], "rows": [["LOG_BUFFER.html（S65）", "15"], ["DB_BLOCK_CHECKSUM（S49）", "5"], ["OPTIMIZER_MODE（S48）", "5"], ["PARALLEL_DEGREE_POLICY", "3"]], "stamp": "28 行" }
+          ],
+          "ok": ["付け替えが必要な 28 行と正しいページが特定できている"],
+          "pit": ["要確認を見て値を書き換えない。まず出典の指し先を疑う"],
+          "ref": ["oracle-database-spec-sheets\\02_parameter_sheet.html"]
+        },
+        {
+          "title": "出典を足して 28 行を付け替える",
+          "aim": "正しいリファレンス ページを S67〜S79 として足し、パラメータシートの出典列を直す。",
+          "screen": { "type": "editor", "title": "03_source_list.html" },
+          "ops": [
+            { "text": "個別ページを出典に足す", "columns": ["番号", "資料"], "rows": [["+S67", "DB_CACHE_SIZE"], ["+S70", "CPU_COUNT"], ["+S77", "RESULT_CACHE_MODE"], ["+S79", "PARALLEL_MAX_SERVERS"]] },
+            { "text": "パラメータシートの出典列を付け替える", "screen": { "type": "editor", "title": "02_parameter_sheet.html" }, "lines": ["- <td class=\"src\">S65</td>", "+ <td class=\"src\">S67</td>"], "style": "code" },
+            { "text": "未採取だった OPT-009 を原典どおり埋める", "lines": ["RESULT_CACHE_INTEGRITY", "Autonomous: ENFORCED／それ以外: TRUSTED"], "stamp": "13 頁を追加" }
+          ],
+          "ok": ["S67〜S79 の 13 件が加わり、28 行の出典が個別ページを指す"],
+          "pit": ["表紙・別冊の「66 件」の表記は追加分と合わせて見直す"],
+          "ref": ["oracle-database-spec-sheets\\03_source_list.html", "oracle-database-spec-sheets\\02_parameter_sheet.html"]
+        },
+        {
+          "title": "バックアップを除外して README を添える",
+          "aim": "更新確認ツールが書き戻し前に作るバックアップを管理対象から外し、成果物の説明を README にまとめる。",
+          "screen": { "type": "editor", "title": ".gitignore" },
+          "ops": [
+            { "text": "書き戻し前のバックアップを除外する", "style": "code", "lines": ["# 書き戻し前のバックアップ (更新確認ツールが作る)", "*.bak_*"] },
+            { "text": "README に収録ファイルと件数を書く", "screen": { "type": "doc", "title": "README.md" }, "lines": ["解説 16 章／技術仕様 26 章", "パラメータ 459 行（22 区分）／出典 66 件"] },
+            { "text": "最新の公式情報で確かめる旨を添える", "lines": ["記載は作成時点の内容です"], "stamp": "完成" }
+          ],
+          "ok": ["*.bak_20260929170500 が管理対象に出てこない"],
+          "pit": ["バックアップを消すと書き戻しの差分を確かめられなくなる。除外だけにする"],
+          "ref": ["oracle-database-spec-sheets\\.gitignore", "oracle-database-spec-sheets\\README.md"]
+        }
+      ]
+    }
+  ]
+}

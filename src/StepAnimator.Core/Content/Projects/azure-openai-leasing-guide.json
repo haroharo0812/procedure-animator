@@ -1,0 +1,175 @@
+{
+  "id": "azure-openai-leasing-guide",
+  "title": "Azure OpenAI × M365 Copilot × Power Platform 実践調査報告書（リース会社情シス編）",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "リース会社情シスの業務効率化案件に備え、並列調査と敵対的検証で裏取りした事実を、全 18 章の本編・確認依頼 4 項目編・請求書／見積／経費精算編の 3 冊の HTML にまとめた流れ",
+  "tech": ["HTML", "CSS", "Azure OpenAI", "Microsoft Foundry", "Power Platform", "Copilot Studio"],
+  "chapters": [
+    {
+      "title": "目的と調べ方を決める",
+      "steps": [
+        {
+          "title": "案件像とスキルのギャップを整理する",
+          "aim": "自習用の資料として、何を厚く調べるべきかを既存スキルとのギャップから決める。",
+          "screen": { "type": "doc", "title": "index.html - 第1章・第3章" },
+          "ops": [
+            { "text": "想定する案件を 1 文で書く", "lines": ["大手リース会社の情シスで、ヒアリング起点に", "AOAI・M365 Copilot・PP で業務効率化する"], "style": "plain" },
+            { "text": "既存スキルとのギャップマップを作る", "columns": ["領域", "現在", "ギャップ"], "rows": [["M365 Copilot", "◎ 全社導入の実績", "+ほぼなし"], ["Azure OpenAI", "△", "!大きい"], ["リース業ドメイン", "△", "!大きい"]] },
+            { "text": "用途を本人閲覧用に限ると決める", "note": { "title": "用途", "text": "社外提出物ではない自習用資料", "tone": "gray" }, "stamp": "範囲決定" }
+          ],
+          "ok": ["ギャップが大きい領域が調査の厚い章に対応している"],
+          "pit": ["得意な領域を厚く書きがち。ギャップ側に分量を寄せる"],
+          "ref": ["azure-openai-leasing-guide\\index.html（第1章・第3章）"]
+        },
+        {
+          "title": "並列調査と敵対的検証の方式を決める",
+          "aim": "8 次元を並列で調べ、主要な主張を別の検証役が反証しにいく形で裏取りする。",
+          "screen": { "type": "stage", "title": "調査方法（第1章）" },
+          "ops": [
+            { "text": "調査から補完までの流れを置く", "boxes": [ { "title": "8 次元を並列調査", "text": "AOAI・PP・RAG・リース業…", "tone": "blue" }, { "title": "敵対的検証", "text": "主要主張を一次情報で反証", "tone": "orange" }, { "title": "完全性批評", "text": "欠落を特定", "tone": "purple" }, { "title": "3 テーマ補完", "text": "ヒアリング・帳票・規制", "tone": "green" } ], "flow": true },
+            { "text": "信頼性ラベルを決める", "columns": ["ラベル", "意味"], "rows": [["公式", "Learn・公式発表・法令"], ["コミュニティ", "Qiita・Zenn・note"], ["検証済", "敵対的検証で confirmed"], ["訂正済", "refuted を訂正した箇所"]] },
+            { "text": "検証の結果件数を表紙に出す", "lines": ["主要主張 48 件を照合", "confirmed 41 / refuted 4 / unverified 3"], "style": "plain", "stamp": "20 エージェント" }
+          ],
+          "ok": ["本文の主張すべてにラベルが付いている"],
+          "pit": ["円表示は「1 ドル=150 円の概算」と注記しないと見積と混同される"],
+          "ref": ["azure-openai-leasing-guide\\index.html（第1章 調査方法と凡例）"]
+        }
+      ]
+    },
+    {
+      "title": "本編（全18章）を書く",
+      "steps": [
+        {
+          "title": "最初に押さえる 10 の事実を書く",
+          "aim": "2026 年 9 月時点の「今」を 10 点に圧縮し、各事実から詳しい章へ飛べるようにする。",
+          "screen": { "type": "doc", "title": "第2章 最初に押さえる10の事実" },
+          "ops": [
+            { "text": "名称と最新モデルの事実を書く", "lines": ["① Azure AI Foundry → Microsoft Foundry", "② 最新モデルは GPT-5.6 系（Sol/Terra/Luna）"] },
+            { "text": "廃止・統一の事実を書く", "lines": ["*③ On Your Data は 2026-10-14 に廃止", "*④ AI Builder クレジットは 2026-11-01 消滅", "⑤ Copilot Studio は Copilot Credits に統一"] },
+            { "text": "ライセンスと業界の事実を書く", "lines": ["⑥ E3 のみでは AOAI に届く経路がゼロ", "⑦ 新リース会計基準は 2027 年 4 月から", "⑩ 信用情報は AI 入力禁止が安全側"], "mark": "→ 各章へリンク", "stamp": "10 の事実" }
+          ],
+          "ok": ["10 点すべてに「→第n章」とラベルが付いている"],
+          "pit": ["この分野は変化が速い。着任時に Learn で再確認する前提を書く"],
+          "ref": ["azure-openai-leasing-guide\\index.html（第2章）"]
+        },
+        {
+          "title": "AOAI の現在地と PP 接続経路を表にする",
+          "aim": "モデルの価格・デプロイ方式と、Power Platform から AOAI へ届く 4 経路とライセンス境界を示す。",
+          "screen": { "type": "doc", "title": "第4章・第6章" },
+          "ops": [
+            { "text": "モデルの価格表を作る（100 万トークンあたり）", "columns": ["モデル", "入力$", "出力$"], "rows": [["gpt-5.6-sol", "5.00", "30.00"]] },
+            { "text": "デプロイ方式を 3 系統×3 範囲で整理する", "lines": ["課金: 標準（従量）ほか 3 系統", "範囲: Global / Data Zone / リージョン"], "style": "plain" },
+            { "text": "4 つの接続経路のライセンス境界を表にする", "columns": ["保有", "①コネクタ", "②HTTP", "④AI Builder"], "rows": [["E3 のみ", "!×", "!×", "!×"], ["E3＋PA Premium", "+○", "+○", "+○"], ["E3＋M365 Copilot", "!×", "!×", "?文脈次第"]] },
+            { "text": "Copilot Credits の単価を添える", "lines": ["25,000 クレジット = 月 $200", "PAYG $0.01/クレジット"], "style": "plain", "stamp": "経路と課金" }
+          ],
+          "ok": ["E3 のみの行がすべて × で、理由（Premium）が書いてある"],
+          "pit": ["公式 AOAI コネクタは function calling・画像入力ができない"],
+          "ref": ["azure-openai-leasing-guide\\index.html（第4章・第6章・第7章）"]
+        },
+        {
+          "title": "RAG と帳票 AI-OCR の方式を比べる",
+          "aim": "On Your Data 廃止後の RAG 5 方式と、不揃いなリース帳票を抽出する技術の選び方を示す。",
+          "screen": { "type": "doc", "title": "第8章・第9章" },
+          "ops": [
+            { "text": "RAG の 5 方式を並べる", "lines": ["① Copilot Studio＋SharePoint ナレッジ", "② 自前 AI Search＋Chat Completions", "③ Foundry IQ ナレッジベース", "④ リモート SharePoint ナレッジソース", "⑤ Foundry Agent Service File Search"] },
+            { "text": "小規模 PoC の月額を出す", "columns": ["構成要素", "月額目安"], "rows": [["AI Search Basic", "約$97（≒¥1.5万）"]], "note": { "title": "支配的コスト", "text": "文書 1,000 件・利用者 50 名の前提", "tone": "orange" } },
+            { "text": "帳票抽出の選択肢を比べる", "boxes": [ { "title": "DI v4.0", "text": "Document Intelligence・定型", "tone": "blue" }, { "title": "CU", "text": "Content Understanding・非定型", "tone": "green" }, { "title": "GPT 直", "text": "Structured Outputs・読解型", "tone": "purple" } ], "stamp": "方式比較" }
+          ],
+          "ok": ["権限制御（セキュリティトリミング）の 3 方式が別表になっている"],
+          "pit": ["AI Search L1 の月額は検証で訂正した（約$2,802/月）"],
+          "ref": ["azure-openai-leasing-guide\\index.html（第8章・第9章）"]
+        },
+        {
+          "title": "リース業ドメインと規制の線引きを書く",
+          "aim": "リース契約の流れと発生書類、金融庁 AIDP などの規制から、AI に渡してよいデータを 3 段に分ける。",
+          "screen": { "type": "doc", "title": "第10章・第11章" },
+          "ops": [
+            { "text": "契約の標準フローと書類を表にする", "columns": ["工程", "発生する書類"], "rows": [["①見積・申込", "見積書（様式不揃い）・申込書"]] },
+            { "text": "業界最大のイベントを書く", "lines": ["*新リース会計基準: 2027年4月から強制適用"], "style": "plain" },
+            { "text": "規制を 3 層で整理する", "boxes": [ { "title": "①金融庁の論点整理", "text": "AIDP 第1.1版（規制ではない）", "tone": "blue" }, { "title": "②FISC 安全対策基準", "text": "第14版（自主基準）", "tone": "gray" }, { "title": "③信用情報の目的外利用禁止", "text": "罰則付きの法律", "tone": "red" } ] },
+            { "text": "データ 3 段分類を作る", "columns": ["レベル", "データ"], "rows": [["!1: AI 入力禁止", "CIC/JICC 照会データ"], ["?2: 条件付き可", "顧客個人データ"], ["+3: 原則可", "社内規程・マニュアル"]], "stamp": "3 段分類" }
+          ],
+          "ok": ["レベル 1 に根拠条文（貸金業法 41 条の 38 など）がある"],
+          "pit": ["AIDP は規制ではない。「求める対応を示すものではない」と明記されている"],
+          "ref": ["azure-openai-leasing-guide\\index.html（第10章・第11章）"]
+        },
+        {
+          "title": "実践例・事例・コスト設計をまとめる",
+          "aim": "仕様・手順つきの実践例カード、公式事例、500 名の月額試算をそろえて、案件化の材料にする。",
+          "screen": { "type": "doc", "title": "第12章〜第16章" },
+          "ops": [
+            { "text": "実践例をグループ別のカードにする", "columns": ["群", "例"], "rows": [["A 入門", "A-1 最小セキュア構成"], ["B フロー", "B-1 メール自動トリアージ"], ["C RAG", "C-1 Foundry IQ"], ["E 帳票", "E-2 Content Understanding"], ["F 基盤", "F-1 APIM ゲートウェイ"]] },
+            { "text": "公式事例を定量効果つきで並べる", "lines": ["日清食品: 利用率 28% → 約 70%", "JCB: 月間利用率 半年平均 83%"] },
+            { "text": "500 名チャット利用の月額を試算する", "columns": ["モデル", "月額"], "rows": [["GPT-5-mini", "$75 ≒ ¥1.1万"], ["全量 GPT-5", "$375 ≒ ¥5.6万"]], "note": { "title": "結論", "text": "トークン費は小さく、固定費と統制が本丸", "tone": "green" }, "stamp": "18 章" }
+          ],
+          "ok": ["実践例カードに難易度（★）と出典の種類が付いている"],
+          "pit": ["試算は机上計算。実測前の目安と明記する"],
+          "ref": ["azure-openai-leasing-guide\\index.html（第12章〜第17章）"]
+        }
+      ]
+    },
+    {
+      "title": "姉妹編 2 冊を書く",
+      "steps": [
+        {
+          "title": "確認依頼 4 項目編を書く",
+          "aim": "SP リスト・PAD・クラウド＋PAD・Office Scripts の 4 項目から案件像を推定し、制限値と定石を即答できる形にする。",
+          "screen": { "type": "doc", "title": "sp-pad-officescripts.html" },
+          "ops": [
+            { "text": "4 項目から案件の仮説を立てる", "lines": ["*仮説A（本命）: レガシー基幹×Excel 帳票の転記", "仮説B: Excel/VBA 帳票資産のクラウド化", "仮説C: 既存フロー/RPA 資産の保守"] },
+            { "text": "面談で即答する制限値を表にする", "columns": ["制限", "値"], "rows": [["SP リストの格納上限", "3,000万項目/リスト"], ["PAD Premium", "¥2,248/人/月"], ["PAD Process", "¥22,488/ボット/月"], ["Office Scripts 同期", "120 秒"]] },
+            { "text": "4 技術の推奨アーキテクチャを描く", "boxes": [ { "title": "SP リスト", "text": "受付・台帳", "tone": "blue" }, { "title": "クラウドフロー", "text": "検証・キュー投入", "tone": "purple" }, { "title": "PAD（無人）", "text": "基幹画面へ入力", "tone": "orange" }, { "title": "書き戻し", "text": "状態列・Teams 通知", "tone": "green" } ], "flow": true, "stamp": "全 8 章" }
+          ],
+          "ok": ["作成日（2026-09-03）と検証件数（主要主張 30 件）が表紙にある"],
+          "pit": ["xlsm マクロはクラウドフローから実行できない（公式明記）"],
+          "ref": ["azure-openai-leasing-guide\\sp-pad-officescripts.html"]
+        },
+        {
+          "title": "請求書・見積・経費精算編を書く",
+          "aim": "3 業務を共通の型で整理し、制度の最新値とトラブル 7 類型まで実装の目線で書く。",
+          "screen": { "type": "doc", "title": "invoice-quote-expense.html" },
+          "ops": [
+            { "text": "3 業務に共通の型を置く", "boxes": [ { "title": "受付", "tone": "gray" }, { "title": "抽出", "tone": "blue" }, { "title": "照合・チェック", "tone": "purple" }, { "title": "承認", "tone": "orange" }, { "title": "後工程", "text": "仕訳・支払・帳票", "tone": "green" } ], "flow": true },
+            { "text": "インボイス経過措置を正しい値で書く", "columns": ["期間", "控除割合"], "rows": [["〜2026-09-30", "80%"], ["2026-10-01〜", "!70%（50% ではない）"]], "mark": "最重要訂正" },
+            { "text": "運用トラブルを 7 類型にまとめる", "lines": ["類型3 スロットリング「月末に 429」", "SharePoint コネクタ 600 呼/60 秒・接続単位"], "style": "plain", "stamp": "全 7 章" }
+          ],
+          "ok": ["検証結果（confirmed 22 / refuted 5 / unverified 3）が表紙にある"],
+          "pit": ["Web 上には改正前の「50%」情報が大量に残っている"],
+          "ref": ["azure-openai-leasing-guide\\invoice-quote-expense.html"]
+        }
+      ]
+    },
+    {
+      "title": "訂正をそろえて取り込む",
+      "steps": [
+        {
+          "title": "訂正・未確認・時限日付の章をそろえる",
+          "aim": "3 冊とも最終章に「訂正した事項」「未確認事項」「時限性のある日付」を同じ形で置く。",
+          "screen": { "type": "doc", "title": "第18章 未確認事項・訂正事項一覧" },
+          "ops": [
+            { "text": "敵対的検証で訂正した事項を表にする", "columns": ["#", "初期調査", "訂正内容"], "rows": [["1", "AI Search L1 約$519/月", "!約$2,802/月"]] },
+            { "text": "3 冊の訂正件数を比べる", "columns": ["冊", "refuted"], "rows": [["本編", "4 件"], ["4 項目編", "細部訂正"], ["3 業務編", "5 件"]] },
+            { "text": "カレンダー登録用の日付を並べる", "lines": ["2026-09-13 Foundry IQ サーバーレス課金開始", "2026-10-14 On Your Data 廃止", "2026-11-01 AI Builder クレジット消滅"], "stamp": "整合確認" }
+          ],
+          "ok": ["本文の「訂正済」ラベルが最終章の表とすべて対応している"],
+          "pit": ["訂正前の値が別の章に残りやすい。数値で全文検索する"],
+          "ref": ["azure-openai-leasing-guide\\index.html（第18章）", "azure-openai-leasing-guide\\invoice-quote-expense.html（第7章）"]
+        },
+        {
+          "title": "3 冊を相互に結んで取り込む",
+          "aim": "シリーズ番号で 3 冊を結び、README に収録ファイルを書いてリポジトリに取り込む。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\azure-openai-leasing-guide" },
+          "ops": [
+            { "text": "3 冊の表紙にシリーズの位置を書く", "lines": ["第1弾 index.html（全 18 章）", "第2弾 sp-pad-officescripts.html", "第3弾 invoice-quote-expense.html"] },
+            { "text": "フォルダーの中身を確かめる", "files": ["index.html", "sp-pad-officescripts.html", "invoice-quote-expense.html", "README.md", ".gitignore", ".gitattributes"] },
+            { "text": "初期取り込みと README の 2 回でコミットする", "screen": { "type": "terminal", "title": "ターミナル - azure-openai-leasing-guide" }, "lines": ["> git log --oneline", "971f912 README を追加（概要・収録ファイル・補足）", "67b49d4 初期取り込み"], "stamp": "取り込み" }
+          ],
+          "ok": ["README の表に 3 ファイルすべてがある"],
+          "pit": ["円価格の前提が冊ごとに違う。各表紙の注記を残す"],
+          "ref": ["azure-openai-leasing-guide\\README.md"]
+        }
+      ]
+    }
+  ]
+}

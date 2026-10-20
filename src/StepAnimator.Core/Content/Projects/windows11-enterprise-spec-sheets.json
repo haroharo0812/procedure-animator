@@ -1,0 +1,252 @@
+{
+  "id": "windows11-enterprise-spec-sheets",
+  "title": "Windows 11 Enterprise / レジストリ 技術仕様書・パラメータシート",
+  "category": "技術仕様書・パラメータシート",
+  "kind": "mixed",
+  "summary": "Microsoft 公式文書と実機の測定を根拠に、Windows 11 Enterprise 編とレジストリ編の 2 部 6 編（各 26 章・446 行／399 行・出典 26／21 件）を HTML・Word・Excel で作り、MS Learn と照合する WinForms のビューアーで定期的に最新化した流れ",
+  "tech": ["HTML", "Python", "Node.js（docx）", "Word", "Excel", "PowerShell", "C#", ".NET 10", "Windows フォーム", "xUnit"],
+  "chapters": [
+    {
+      "title": "範囲と確度を決める",
+      "steps": [
+        {
+          "title": "2 部 6 編の構成を決める",
+          "aim": "Windows 11 Enterprise とレジストリを別の部に分け、それぞれ技術仕様書・パラメータシート・出典一覧表をそろえる。",
+          "screen": { "type": "doc", "title": "調査計画.md - メモ帳" },
+          "ops": [
+            { "text": "第I部の 3 編に文書番号を振る", "columns": ["編", "文書番号"], "rows": [["第I編 技術仕様書", "W11E-SPEC-2026-01"], ["第II編 パラメータシート", "W11E-PARAM-2026-01"], ["別冊A 出典一覧表", "W11E-SRC-2026-01"]] },
+            { "text": "第II部の 3 編に文書番号を振る", "rows": [["第III編 レジストリ技術仕様書", "REG-SPEC-2026-01"], ["第IV編 レジストリ パラメータ", "REG-PARAM-2026-01"], ["別冊B レジストリ出典一覧表", "REG-SRC-2026-01"]] },
+            { "text": "調査基準日と対象を書く", "lines": ["調査基準日 2026-09-19（v1.0）", "対象: 21H2〜26H2・LTSC 2024・multi-session", "レジストリ: regedit.exe で見える階層の全体"], "stamp": "6 編" }
+          ],
+          "ok": ["6 編の文書番号と調査基準日が決まっている"],
+          "pit": ["2 部で ID の接頭辞（S-／R-、VER／RTK など）を分けないと出典を取り違える"],
+          "ref": ["windows11-enterprise-spec-sheets\\index.html（文書体系・調査基準日）"]
+        },
+        {
+          "title": "確度の 3 区分を決める",
+          "aim": "レジストリは仕様の全量が公開されていないため、公式・実機確認・推測を全行で書き分ける。",
+          "screen": { "type": "doc", "title": "調査計画.md - メモ帳" },
+          "ops": [
+            { "text": "確度の区分を決める", "boxes": [{ "title": "公式", "text": "公式文書に原文あり", "tone": "green" }, { "title": "実機確認", "text": "本機 1 台で実測", "tone": "blue" }, { "title": "推測", "text": "根拠にせず必ず検証", "tone": "orange" }] },
+            { "text": "原文を読めていない行は未確認にする", "lines": ["未確認 … 原文未確認（要約しか取れていない）"], "mark": "推測で埋めない" },
+            { "text": "実機の環境を記録する", "lines": ["Windows 11 Pro 26H2", "OS ビルド 10.0.26300.9457", "CompositionEditionID = Enterprise"], "stamp": "方針決定" }
+          ],
+          "ok": ["区分の意味と、実測に使った機械の版が書かれている"],
+          "pit": ["実機確認は 1 台の実測。エディション・ポリシー・OEM 設定で変わることを注記する"],
+          "ref": ["windows11-enterprise-spec-sheets\\index.html（確度の三区分・実機検証）"]
+        }
+      ]
+    },
+    {
+      "title": "出典と実測を集める",
+      "steps": [
+        {
+          "title": "公式文書から出典を集める",
+          "aim": "第I部 26 件・第II部 21 件の出典に ID を振り、本文を取れなかった出典は別冊に明示する。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/en-us/windows/release-health/windows11-release-information" },
+          "ops": [
+            { "text": "第I部の出典を登録する", "screen": { "type": "doc", "title": "03_source_list.html（下書き）" }, "columns": ["ID", "資料"], "rows": [["S-01", "Windows 11 release information"], ["S-08", "Deprecated features"], ["S-14", "Hotpatch updates"], ["S-20", "Administrator protection"]] },
+            { "text": "第II部の出典を登録する", "rows": [["R-15", "RegBack（KB 4509719）"]] },
+            { "text": "取得方法を出典ごとに書く", "lines": ["本文取得／検索結果の要約のみ／404"], "mark": "本文未取得 4 件を明示", "stamp": "26＋21 件" }
+          ],
+          "ok": ["別冊A 26 件・別冊B 21 件に取得方法が書かれている"],
+          "pit": ["要約しか取れなかった出典を「公式」の根拠にしない"],
+          "ref": ["windows11-enterprise-spec-sheets\\03_source_list.html", "windows11-enterprise-spec-sheets\\06_registry_source_list.html"]
+        },
+        {
+          "title": "実機でレジストリの値を測る",
+          "aim": "公式に書かれていない値や本機での実値を reg query と PowerShell で確かめ、実機確認として記録する。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（管理者ではない）" },
+          "ops": [
+            { "text": "CurrentVersion の値を読む", "lines": ["> reg query \"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\" /v ProductName", "    ProductName    REG_SZ    Windows 10 Pro"] },
+            { "text": "古い値のまま固定されている項目を確かめる", "columns": ["値", "本機の値"], "rows": [["ProductName", "!Windows 10 Pro"], ["CurrentVersion", "!6.3"], ["ReleaseId", "!2009"]], "mark": "当てにならない値" },
+            { "text": "非昇格で見えるキーを数える", "columns": ["ID", "本機の値"], "rows": [["RTK-010", "ルートキー 5（HKCR〜HKCC）"], ["RTK-018", "HKLM 直下 4（SECURITY なし）"], ["HIV-017", "hivelist に SOFTWARE の実体"]], "stamp": "実機確認" }
+          ],
+          "ok": ["実測した値に「実機確認」を付けて記録している"],
+          "pit": ["26H2 でも ProductName は「Windows 10 Pro」。版の判定に使わない"],
+          "ref": ["windows11-enterprise-spec-sheets\\04_registry_spec.html", "windows11-enterprise-spec-sheets\\index.html（第II部で特に注意すべき確定事実）"]
+        }
+      ]
+    },
+    {
+      "title": "6 編を書く",
+      "steps": [
+        {
+          "title": "第I編と第II編（Windows 11 Enterprise）を書く",
+          "aim": "製品体系からセキュリティ・AI 機能・非推奨まで 26 章で書き、値を 18 区分 8 列の表にする。",
+          "screen": { "type": "editor", "title": "01_technical_spec.html" },
+          "ops": [
+            { "text": "26 章を並べる", "style": "plain", "lines": ["2-4 製品体系・バージョン・ライフサイクル", "5-8 ハードウェア要件・Copilot+ PC・上限", "11-15 サービシング・Hotpatch・ESU", "16-22 VBS・UAC・BitLocker・Recall", "26 制約事項・落とし穴・未確認事項"] },
+            { "text": "パラメータを 8 列で書く", "screen": { "type": "editor", "title": "02_parameter_sheet.html" }, "columns": ["区分", "内容", "件数"], "rows": [["VER", "バージョン・ライフサイクル", "48"], ["UAC", "UAC・Administrator protection", "45"], ["AIF", "AI 機能・Recall", "38"], ["DEP", "非推奨・削除", "33"]] },
+            { "text": "確度と出典の列を全行に付ける", "lines": ["ID／パラメータ／既定値／範囲／単位／", "適用スコープ／確度／出典"], "stamp": "18 区分" }
+          ],
+          "ok": ["第I編 26 章、第II編 18 区分がそろい、全行に確度がある"],
+          "pit": ["AppLocker のエディション制限は撤廃済み。古い知識のまま書かない"],
+          "ref": ["windows11-enterprise-spec-sheets\\01_technical_spec.html", "windows11-enterprise-spec-sheets\\02_parameter_sheet.html"]
+        },
+        {
+          "title": "第III編と第IV編（レジストリ）を書く",
+          "aim": "regedit.exe で見える階層をそのまま辿れる 26 章にし、キー パスと値を 18 区分の表にする。",
+          "screen": { "type": "editor", "title": "04_registry_spec.html" },
+          "ops": [
+            { "text": "階層どおりに章を並べる", "style": "plain", "lines": ["3. ルートキー（7 種）／4. ハイブ", "6. 値の型（14 種）／7. サイズ上限", "9-11 WOW64 リダイレクト・仮想化", "13-22 SYSTEM・SOFTWARE・HKCU・自動起動", "25. バックアップと復元／推測箇所の一覧"] },
+            { "text": "キー パス単位で 8 列の表にする", "screen": { "type": "editor", "title": "05_registry_parameter_sheet.html" }, "columns": ["ID", "キー パス", "値の名前", "型", "確度"], "rows": [["RTK-001", "—", "HKEY_CLASSES_ROOT", "ルートキー", "+公式"], ["LIM-001", "—", "キー名の最大長", "—", "+公式"], ["RTK-010", "—", "表示ルートキー数", "—", "?実機"]] },
+            { "text": "推測した項目の根拠と検証方法を書く", "screen": { "type": "editor", "title": "06_registry_source_list.html" }, "lines": ["推測として扱った 31 項目", "公式に文書化されていない領域"], "stamp": "18 区分" }
+          ],
+          "ok": ["第IV編の全行にキー パスと確度があり、推測 31 項目の根拠が別冊B にある"],
+          "pit": ["値の変更を勧める表に見せない。仕様の説明である旨を表の前に書く"],
+          "ref": ["windows11-enterprise-spec-sheets\\04_registry_spec.html", "windows11-enterprise-spec-sheets\\05_registry_parameter_sheet.html", "windows11-enterprise-spec-sheets\\06_registry_source_list.html"]
+        },
+        {
+          "title": "表紙に 2 部の要点をまとめる",
+          "aim": "6 編への入口に、調査基準日時点の数値と、各部で特に注意すべき確定事実 10 件ずつを並べる。",
+          "screen": { "type": "editor", "title": "index.html" },
+          "ops": [
+            { "text": "基準日時点の数値を並べる", "columns": ["値", "意味"], "rows": [["25H2", "推奨版（Enterprise は 2028-10-10 まで）"], ["2026-11-10", "23H2 Enterprise サポート終了"], ["6 TB", "Enterprise の物理メモリ上限"], ["8+4", "Hotpatch の年間構成"]] },
+            { "text": "第II部の確定事実を書く", "lines": ["キー名 255 文字・値名 16,383 文字", "1 キーの値の合計に 64K 制限", "2,048 バイトを超える値はファイルへ"] },
+            { "text": "レジストリ編集の警告を添える", "lines": ["!誤って変更すると深刻な問題が発生する可能性"], "stamp": "表紙" }
+          ],
+          "ok": ["表紙から 6 編すべてに移動できる"],
+          "pit": ["24H2 の Home／Pro は 2026-10-13 終了と Enterprise（2027-10-12）を書き分ける"],
+          "ref": ["windows11-enterprise-spec-sheets\\index.html", "windows11-enterprise-spec-sheets\\assets\\style.css"]
+        }
+      ]
+    },
+    {
+      "title": "Word と Excel を生成する",
+      "steps": [
+        {
+          "title": "HTML を JSON にして Word 4 本を組む",
+          "aim": "6 編と表紙を構造化 JSON にし、docx（Node.js）で技術仕様書と出典一覧表の Word 4 本を作る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（windows11-enterprise-spec-sheets）" },
+          "ops": [
+            { "text": "HTML を 7 つの JSON にする", "lines": ["> python build\\parse_html.py"], "files": ["spec_w11.json", "param_w11.json", "src_w11.json", "spec_reg.json", "param_reg.json", "src_reg.json", "index.json"] },
+            { "text": "docx を入れて Word を組む", "lines": ["> cd build; npm install    # docx ^9.7.1", "> node build_docx.js"] },
+            { "text": "4 本ができたことを確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\windows11-enterprise-spec-sheets" }, "files": ["W11E-SPEC-2026-01_….docx", "W11E-SRC-2026-01_….docx", "REG-SPEC-2026-01_….docx", "REG-SRC-2026-01_….docx"], "stamp": "Word 4 本" }
+          ],
+          "ok": ["W11E・REG の技術仕様書と出典一覧表の 4 本がある"],
+          "pit": ["確度の色（公式・実機・推測）は parse_html.py の TAGCLASS で写す。HTML のクラス名を変えたら合わせる"],
+          "ref": ["windows11-enterprise-spec-sheets\\build\\parse_html.py", "windows11-enterprise-spec-sheets\\build\\build_docx.js", "windows11-enterprise-spec-sheets\\build\\package.json"]
+        },
+        {
+          "title": "Word を仕上げて Excel 2 本を作る",
+          "aim": "Word の目次を COM で更新し、落ちたときは状態を戻してやり直す。パラメータは Excel 2 本にする。",
+          "screen": { "type": "editor", "title": "build\\word_finalize.ps1" },
+          "ops": [
+            { "text": "Word が落ちたときの戻し方を入れる", "style": "code", "lines": ["# 一度クラッシュすると Resiliency キーが残り、", "# 以後の COM が 0x800706BE になる", "Get-Process WINWORD | Stop-Process -Force", "Remove-Item $ResKey -Recurse -Force"] },
+            { "text": "目次を更新する（最大 3 回試す）", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> powershell -ExecutionPolicy Bypass -File build\\word_finalize.ps1", "+OK pages=… tables=… (試行1)"] },
+            { "text": "Excel を 2 本作る", "lines": ["> python build\\build_xlsx.py"], "files": ["表紙", "凡例・使い方", "パラメータ一覧", "区分別集計", "出典一覧"] },
+            { "text": "PDF をページ画像にして見た目を確かめる", "lines": ["> powershell -File build\\pdf2png.ps1 -Pdf … -OutDir …"], "stamp": "Office 6 本" }
+          ],
+          "ok": ["Word 4 本の目次が更新され、Excel 2 本に 5 シートがある"],
+          "pit": ["大きい文書の PDF 出力は Word が落ちやすい。既定では行わず -Pdf のときだけにする"],
+          "ref": ["windows11-enterprise-spec-sheets\\build\\word_finalize.ps1", "windows11-enterprise-spec-sheets\\build\\build_xlsx.py", "windows11-enterprise-spec-sheets\\build\\pdf2png.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "調査結果ビューアーを作る",
+      "steps": [
+        {
+          "title": "SpecViewer を Core・App・Tests で作る",
+          "aim": "build の JSON を読む UI 非依存の Core と WinForms の App に分け、件数の整合を xUnit で確かめる。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\windows11-enterprise-spec-sheets\\viewer" },
+          "ops": [
+            { "text": "フォルダーの形を決める", "lines": ["viewer/", "  SpecViewer.slnx", "  src/SpecViewer.Core/   読み込み・検索・CSV", "  src/SpecViewer.App/    WinForms（Views 6 画面）", "  tests/SpecViewer.Tests/ xUnit", "  build/make_icon.py     app.ico（8 サイズ）"] },
+            { "text": "データの置き場を決める", "lines": ["..\\build\\*.json を実行ファイルの data へ複製", "見つからなければフォルダー選択を出す"] },
+            { "text": "整合のテストを書く", "lines": ["章数・行数・区分別件数・確度内訳・出典 ID"], "mark": "実データで検証", "stamp": "3 プロジェクト" }
+          ],
+          "ok": ["第 1 引数で build フォルダーを渡しても起動できる"],
+          "pit": ["Core に画面の部品を持ち込まない。テストから直接読み込めなくなる"],
+          "ref": ["windows11-enterprise-spec-sheets\\viewer\\SpecViewer.slnx", "windows11-enterprise-spec-sheets\\viewer\\src\\SpecViewer.Core\\SpecLoader.cs"]
+        },
+        {
+          "title": "6 画面と確度の絞り込みを作る",
+          "aim": "6 編を 1 つのアプリで見られるようにし、推測・未確認の行を 1 クリックで抜き出せるようにする。",
+          "screen": { "type": "viewer", "title": "調査結果ビューアー（SpecViewer）" },
+          "ops": [
+            { "text": "画面を並べる", "boxes": [{ "title": "ホーム", "text": "件数・確度の内訳", "tone": "blue" }, { "title": "技術仕様書", "text": "章単位・節へ移動", "tone": "blue" }, { "title": "パラメータシート", "text": "区分・確度・CSV", "tone": "green" }, { "title": "出典一覧表", "text": "URL を開く", "tone": "green" }, { "title": "横断検索", "text": "空白で AND", "tone": "orange" }, { "title": "最新情報の取得", "text": "MS Learn", "tone": "purple" }] },
+            { "text": "推測・未確認のみを押す", "button": "推測・未確認のみ", "click": "クリック" },
+            { "text": "抜き出された行数を確かめる", "columns": ["編", "行数"], "rows": [["第II編", "?29"], ["第IV編", "?75"], ["合計", "?104"]], "stamp": "要検証 104 行" }
+          ],
+          "ok": ["確度セルが色分けされ、推測・未確認の行だけを一覧にできる"],
+          "pit": ["推測・未確認の行は詳細欄に注意書きを出し、設計の根拠に使わせない"],
+          "ref": ["windows11-enterprise-spec-sheets\\viewer\\src\\SpecViewer.App\\Views\\ParamView.cs", "windows11-enterprise-spec-sheets\\viewer\\docs\\screens\\04_推測未確認のみ.png"]
+        },
+        {
+          "title": "MS Learn から最新版を取って照合する",
+          "aim": "出典 47 件（URL あり 45 件）を 4 並列で取得し、記事日付と本文ハッシュで更新を判定する。成果物は書き換えない。",
+          "screen": { "type": "viewer", "title": "調査結果ビューアー - 最新情報の取得" },
+          "ops": [
+            { "text": "MS Learn から取得する", "button": "MS Learn から取得", "progress": "45 件を取得（約 30 秒）" },
+            { "text": "状態を見分ける", "columns": ["状態", "意味"], "rows": [["!更新あり", "記事日付が記録より新しい"], ["?本文変更", "日付同じで本文が変化"], ["+変化なし", "日付も本文も同じ"], ["+反映済み", "その版を反映と記録"]] },
+            { "text": "updated_at は判定に使わない", "lines": ["updated_at だと 45 件中 41 件が更新扱い", "記事日付（ms.date）なら 3 件"], "mark": "表記修正でも動く" },
+            { "text": "見直す箇所を書き出す", "button": "チェックリスト(Markdown)", "lines": ["どの章・どの行を見直すかの一覧"], "stamp": "照合" }
+          ],
+          "ok": ["更新ありの出典から、根拠にしている行と引用している章を引ける"],
+          "pit": ["反映したら［反映済みとして記録］でメモを残す。次に Learn 側が動いたときだけ再び更新ありになる"],
+          "ref": ["windows11-enterprise-spec-sheets\\viewer\\src\\SpecViewer.Core\\Updates\\UpdateService.cs", "windows11-enterprise-spec-sheets\\viewer\\docs\\sample_出典更新チェックリスト.md"]
+        }
+      ]
+    },
+    {
+      "title": "照合結果で最新化する",
+      "steps": [
+        {
+          "title": "v1.1 として S-01・S-08・S-20 を反映する",
+          "aim": "再取得で記事日付が進んでいた 3 件を本編・パラメータ・出典に反映し、Word・Excel を作り直す。",
+          "screen": { "type": "doc", "title": "改訂メモ.md - メモ帳" },
+          "ops": [
+            { "text": "更新のあった出典と反映先を並べる", "columns": ["出典", "反映先"], "rows": [["S-01 release information", "第3章・VER-031〜034"], ["S-08 Deprecated features", "第17章"], ["S-20 Administrator protection", "UAC-034／041／045"]] },
+            { "text": "残りは変化なしと確かめる", "lines": ["+残り 42 件は記事日付・本文とも変化なし"] },
+            { "text": "Word・Excel を作り直す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> python build\\parse_html.py", "> node build\\build_docx.js", "> python build\\build_xlsx.py"], "stamp": "v1.1" }
+          ],
+          "ok": ["第II編が 442 → 443 件になり、表紙に v1.1 の改訂が書かれている"],
+          "pit": ["Word・Excel を作り直したら、ビューアーのテスト期待値（件数）も直す"],
+          "ref": ["windows11-enterprise-spec-sheets\\02_parameter_sheet.html（改訂の欄）", "windows11-enterprise-spec-sheets\\index.html"]
+        },
+        {
+          "title": "R-15 の原文を取り、照合の誤りを直す",
+          "aim": "レジストリ編で未取得だった R-15 を反映し、照合で見つかった判定の誤り 2 件を直す。",
+          "screen": { "type": "editor", "title": "05_registry_parameter_sheet.html" },
+          "ops": [
+            { "text": "BAK 区分を原文で確定する", "columns": ["ID", "変更"], "rows": [["BAK-006・007・009・010", "+未確認 → 公式"], ["BAK-008", "?原文の限界を明記"], ["BAK-013〜015", "+追加（399 行）"]] },
+            { "text": "比べる日付を記事日付に直す", "screen": { "type": "editor", "title": "viewer\\src\\SpecViewer.Core\\Updates\\UpdateService.cs" }, "lines": ["記録は「記事日付（更新 updated_at）」形式", "!最新の日付を採っていた → 先頭の記事日付と比べる"] },
+            { "text": "記録なしの状態を足す", "lines": ["日付の記録が無い出典を「記録なし」で区別"], "mark": "S-02・S-14・S-15 が浮上", "stamp": "115 件合格" }
+          ],
+          "ok": ["テスト 115 件がすべて通る"],
+          "pit": ["Win32 系のページを常に「変化なし」と判定していた。判定の誤りはテストに足して防ぐ"],
+          "ref": ["windows11-enterprise-spec-sheets\\05_registry_parameter_sheet.html", "windows11-enterprise-spec-sheets\\viewer\\tests\\SpecViewer.Tests\\UpdatesTests.cs"]
+        },
+        {
+          "title": "S-02・S-14・S-15 の原文で値を確定する",
+          "aim": "記録なしで浮上した 3 件の原文を取り、要約に頼っていた記述と既定値を原文で確定する。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-update" },
+          "ops": [
+            { "text": "Policy CSP の表と突き合わせる", "lines": ["Format／Allowed Values／Default Value"] },
+            { "text": "誤っていた既定値を直す", "screen": { "type": "editor", "title": "02_parameter_sheet.html" }, "columns": ["項目", "旧", "新"], "rows": [["ConfigureDeadlineForQualityUpdates", "!7", "+1"]] },
+            { "text": "足した行と消した記述を記録する", "lines": ["+WUP-019〜022（EngagedRestartDeadline 系）を追加", "!原文に根拠の無い推奨 2 件を削除"] },
+            { "text": "件数と確度の内訳を確かめる", "columns": ["項目", "前", "後"], "rows": [["第II編の行数", "443", "+446"], ["公式", "386", "+410"], ["未確認", "27", "+6"]], "stamp": "原文で確定" }
+          ],
+          "ok": ["再取得で 45 件すべて変化なし、記録なし 0 件になる"],
+          "pit": ["AllowRebootlessUpdates は Policy CSP に載っていない。見つからない値は未確認のまま残す"],
+          "ref": ["windows11-enterprise-spec-sheets\\02_parameter_sheet.html", "windows11-enterprise-spec-sheets\\03_source_list.html"]
+        },
+        {
+          "title": "定期取得をタスク スケジューラで回す",
+          "aim": "画面を出さずに取得だけ行う --check を毎日 09:00 に実行し、更新があれば次の起動時に知らせる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（viewer）" },
+          "ops": [
+            { "text": "発行して app フォルダーを作り直す", "lines": ["> dotnet publish src\\SpecViewer.App\\SpecViewer.App.csproj -c Release -o app"], "progress": "発行" },
+            { "text": "毎日 09:00 で登録する", "lines": ["> powershell -ExecutionPolicy Bypass -File schedule-check.ps1 -Register -Daily -At 09:00", "タスク名: SpecViewer 最新情報の取得"] },
+            { "text": "状態を確かめる", "lines": ["> powershell -ExecutionPolicy Bypass -File schedule-check.ps1 -Status"] },
+            { "text": "結果の残り方を決める", "lines": ["updates\\check-log.txt に 1 回 1 行", "更新ありは目次の「最新情報の取得（MS Learn）★n」"], "stamp": "定期取得" }
+          ],
+          "ok": ["次回実行が 09:00 で、check-log.txt に記録が残る"],
+          "pit": ["管理者権限は不要。スリープで逃した回は次のサインイン後に実行される（StartWhenAvailable）"],
+          "ref": ["windows11-enterprise-spec-sheets\\viewer\\schedule-check.ps1", "windows11-enterprise-spec-sheets\\viewer\\README.md"]
+        }
+      ]
+    }
+  ]
+}

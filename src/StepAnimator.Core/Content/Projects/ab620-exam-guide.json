@@ -1,0 +1,167 @@
+{
+  "id": "ab620-exam-guide",
+  "title": "AB-620 試験対策（解説編・出題編）",
+  "category": "学習ガイド・試験対策",
+  "kind": "research",
+  "summary": "AB-620（Copilot Studio の統合 AI ソリューション）の公式 Study Guide を準拠元に、全サブスキルを解説する解説編と、採点つきの模擬問題 39 問の出題編を 1 枚ずつの HTML で作った流れ",
+  "tech": ["HTML", "CSS", "JavaScript", "Microsoft Learn"],
+  "chapters": [
+    {
+      "title": "目的と範囲を決める",
+      "steps": [
+        {
+          "title": "試験と準拠元を確かめる",
+          "aim": "AB-620 の公式 Study Guide と認定ページを開き、試験の基本情報と出題比率を一次情報で押さえる。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/…/study-guides/ab-620" },
+          "ops": [
+            { "text": "公式 Study Guide の更新日を確かめる", "heading": "■ 準拠元", "lines": ["Exam AB-620 Study Guide（updated 2026-06-24）", "認定：AI Agent Builder Associate（中級）"] },
+            { "text": "試験の基本情報を表に控える", "columns": ["項目", "値"], "rows": [["試験時間", "120 分"], ["合格点", "700 / 1000 点"], ["提供言語", "英語のみ"], ["問題数", "?非公開"]] },
+            { "text": "3 つのドメインと配点を控える", "columns": ["ドメイン", "配点"], "rows": [["1 計画と構成", "30–35%"], ["2 統合と拡張", "+40–45%"], ["3 テストと管理", "20–25%"]], "mark": "最大配点はドメイン 2" },
+            { "text": "沿革と出題の原則を控える", "lines": ["2026-04-21 ベータ開始 → 2026-06 GA", "GA 機能が中心。広く使われるプレビューも出る"], "stamp": "範囲決定" }
+          ],
+          "ok": ["試験時間・合格点・言語・配点が公式ページの値と一致する"],
+          "pit": ["問題数は公式に非公開。推定値は「目安」と書き分ける"],
+          "ref": ["ab620-exam-guide\\ab620-kaisetsu.html（試験概要・受験情報）"]
+        },
+        {
+          "title": "解説編と出題編の 2 部構成にする",
+          "aim": "解説と問題をファイルで分け、出題編は依頼のたびに問題を足していく方式にすると決める。",
+          "screen": { "type": "doc", "title": "構成メモ.md - メモ帳" },
+          "ops": [
+            { "text": "2 つのファイルの役割を決める", "boxes": [ { "title": "ab620-kaisetsu.html", "text": "解説編（網羅的試験対策）", "tone": "blue" }, { "title": "ab620-mondai.html", "text": "出題編（追加方式）", "tone": "green" } ] },
+            { "text": "解説編の各項目に出題可能性を付けると決める", "heading": "■ 解説編", "lines": ["出題可能性レベル（高・中・低）を項目ごとに付ける", "長い詳細は Microsoft Learn へのリンクで補う"] },
+            { "text": "出題編は第 n 回ずつ足すと決める", "heading": "■ 出題編", "lines": ["本番の配点比率どおりに問題数を割り振る", "英語の設問に慣れるため英語キーワードを併記"], "stamp": "構成決定" }
+          ],
+          "ok": ["2 ファイルの役割と、出題編の追加方式が決まっている"],
+          "pit": ["解説と問題を 1 ファイルにすると、問題を足すたびに解説まで重くなる"],
+          "ref": ["ab620-exam-guide\\README.md"]
+        }
+      ]
+    },
+    {
+      "title": "解説編を書く",
+      "steps": [
+        {
+          "title": "ページの骨組みとスタイルを作る",
+          "aim": "外部ファイルなしの 1 枚の HTML に、見出し・バッジ・注意枠のスタイルをまとめて書く。",
+          "screen": { "type": "editor", "title": "ab620-kaisetsu.html" },
+          "ops": [
+            { "text": "色を CSS 変数にまとめる", "style": "code", "lines": [":root{", "  --navy:#2a1a4a; --purple:#6b3fa0;", "  --hi:#c62828; --mid:#e65100; --lo:#616161;", "}"] },
+            { "text": "ドメイン見出しと小見出しの形を決める", "style": "code", "lines": ["h2.domh{background:var(--navy);color:#fff}", "h2.domh .w{float:right} /* 配点 */", "h3.sub{border-left:5px solid var(--purple)}"] },
+            { "text": "出題可能性バッジと要点枠を用意する", "style": "code", "lines": [".lv.hi{background:var(--hi)}", ".lv.mid{background:var(--mid)}", ".point{background:#fff8e1}", ".warn{background:#fce4ec}"], "mark": "高・中・低を色で見分ける" },
+            { "text": "スマホ幅では目次を 1 段にする", "style": "code", "lines": ["@media (max-width:640px){ .toc{columns:1;} }"], "stamp": "骨組み完成" }
+          ],
+          "ok": ["ブラウザーで開くと見出し・バッジの色が出る"],
+          "pit": ["外部 CSS にすると、ファイル 1 枚で配れなくなる"],
+          "ref": ["ab620-exam-guide\\ab620-kaisetsu.html（<style>）"]
+        },
+        {
+          "title": "冒頭・目次・試験概要を書く",
+          "aim": "表紙の帯・2 段組みの目次・試験概要の表を置き、AB-900 との違いと傾向予測を添える。",
+          "screen": { "type": "browser", "title": "ab620-kaisetsu.html" },
+          "ops": [
+            { "text": "表紙の帯に試験名と取得資格を書く", "heading": "AB-620 解説編（網羅的試験対策）", "lines": ["Designing and Building Integrated AI Solutions", "取得資格：AI Agent Builder Associate"] },
+            { "text": "目次にドメインとサブスキルを並べる", "style": "tree", "lines": ["試験概要・受験情報", "ドメイン1（1-1〜1-3）", "ドメイン2（2-1〜2-4）", "ドメイン3（3-1〜3-2）", "公式学習リソース / 情報源と信頼度"] },
+            { "text": "試験概要を表にする", "columns": ["項目", "内容"], "rows": [["試験時間", "120 分（Pearson VUE）"], ["合格点", "700 / 1000"], ["出題形式", "対話型コンポーネントあり得る"]] },
+            { "text": "AB-900 との関係と傾向予測を書く", "note": { "title": "最重要の傾向予測", "text": "MCP・A2A・Foundry・computer use などの新機能が最も厚く出ると想定", "tone": "orange" } }
+          ],
+          "ok": ["目次の 9 つのサブスキルが本文の見出しにつながる"],
+          "pit": ["取得資格は Associate なので毎年の更新が要る。Fundamentals と混同しない"],
+          "ref": ["ab620-exam-guide\\ab620-kaisetsu.html（目次・試験概要）"]
+        },
+        {
+          "title": "3 ドメインの本文を書く",
+          "aim": "Study Guide の全サブスキルを 41 項目の小見出しに分け、出題可能性・判断軸・比較表・Learn リンクを付ける。",
+          "screen": { "type": "editor", "title": "ab620-kaisetsu.html" },
+          "ops": [
+            { "text": "サブスキルごとに項目を並べる", "columns": ["サブスキル", "主な項目"], "rows": [["1-1 計画", "統合計画・ID 戦略・チャネル"], ["1-2 フロー", "承認あり・コネクタ・監視"], ["1-3 トピック", "HTTP 要求・カード・変数"], ["2-2 ツール", "computer use・MCP・REST"], ["2-3 マルチ", "Foundry・Fabric・A2A"], ["3-2 ALM", "環境変数・パイプライン"]] },
+            { "text": "項目ごとに出題可能性バッジを付ける", "style": "code", "lines": ["<h4>MCPツールの構成", "  <span class=\"lv hi\">出題可能性：高</span></h4>"], "mark": "高 34・中 7" },
+            { "text": "統合方式などは比較表にまとめる", "columns": ["統合方式", "適する場面"], "rows": [["標準コネクタ", "主要 SaaS"], ["カスタムコネクタ", "社内 API"], ["MCP サーバー", "ツールを動的に共有"], ["computer use", "?最終手段（UI 操作）"]] },
+            { "text": "項目の終わりに Learn のリンクを置く", "lines": ["詳細：Power Platformパイプライン（MS Learn）"], "style": "plain", "stamp": "41 項目" }
+          ],
+          "ok": ["9 つのサブスキルすべてに項目がある", "どの項目にもバッジが付いている"],
+          "pit": ["出題可能性は公式情報ではない。推定であることを注記で明示する"],
+          "ref": ["ab620-exam-guide\\ab620-kaisetsu.html"]
+        },
+        {
+          "title": "学習リソースと信頼度の注記を書く",
+          "aim": "公式の学習リソースを並べ、どこまでが一次情報でどこからが推定かを巻末で書き分ける。",
+          "screen": { "type": "doc", "title": "ab620-kaisetsu.html（巻末）" },
+          "ops": [
+            { "text": "公式学習リソースを並べる", "heading": "■ 公式学習リソース", "lines": ["AB-620 公式 Study Guide（本書の準拠元）", "Copilot Studio / Power Platform ドキュメント", "Microsoft Foundry ドキュメント", "試験サンドボックス（出題 UI の体験）"] },
+            { "text": "情報源と信頼度を書き分ける", "boxes": [ { "title": "直接確認済み", "text": "ドメイン構成・受験情報", "tone": "green" }, { "title": "本書の推定", "text": "出題可能性レベル", "tone": "orange" }, { "title": "未確認", "text": "問題数・ケーススタディ", "tone": "red" } ] },
+            { "text": "フッターに作成日と準拠元を書く", "lines": ["2026年7月27日作成", "準拠：Study Guide（updated 2026-06-24）"], "stamp": "解説編完成" }
+          ],
+          "ok": ["一次情報と推定が混ざらずに書かれている"],
+          "pit": ["Learn の URL は変わりやすい。リンクテキストで検索できる書き方にする"],
+          "ref": ["ab620-exam-guide\\ab620-kaisetsu.html（情報源と信頼度に関する注記）"]
+        }
+      ]
+    },
+    {
+      "title": "出題編を作る",
+      "steps": [
+        {
+          "title": "第 1 回の問題データを書く",
+          "aim": "問題を JavaScript の配列 DAY1 に書き、本番の配点比率どおり 39 問をドメインに割り振る。",
+          "screen": { "type": "editor", "title": "ab620-mondai.html" },
+          "ops": [
+            { "text": "1 問を 1 つのオブジェクトで書く", "style": "code", "lines": ["const DAY1 = [", " {d:\"D1\", type:\"single\",", "  q:\"…設問…\", en:\"…English…\",", "  opts:[\"…\",\"…\",\"…\",\"…\"],", "  a:[2], exp:\"…解説…\"},"] },
+            { "text": "形式を 3 種類まぜる", "columns": ["type", "形式", "問数"], "rows": [["single", "択一", "34"], ["multi", "複数選択", "1"], ["yn", "はい / いいえ", "4"]] },
+            { "text": "ドメインごとの問題数を本番比率に合わせる", "columns": ["ドメイン", "問数"], "rows": [["D1 計画と構成", "13"], ["D2 統合と拡張", "+17"], ["D3 テストと管理", "9"]], "mark": "合計 39 問" },
+            { "text": "回の一覧 QUESTIONS に登録する", "style": "code", "lines": ["const QUESTIONS = [", "  {day:\"第1回\", list:DAY1, mount:\"quiz-day1\"}];"], "stamp": "第1回 39問" }
+          ],
+          "ok": ["D1・D2・D3 の問題数が 13・17・9 になっている"],
+          "pit": ["正解 a は 0 始まりの番号。表示の A・B・C とずれやすい"],
+          "ref": ["ab620-exam-guide\\ab620-mondai.html（DAY1・QUESTIONS）"]
+        },
+        {
+          "title": "描画と一括採点を作る",
+          "aim": "全回の問題を通し番号で描き、「採点する」で正答率・正誤・全解説を一度に出す。",
+          "screen": { "type": "editor", "title": "ab620-mondai.html" },
+          "ops": [
+            { "text": "回ごとに通し番号で問題を描く", "style": "code", "lines": ["QUESTIONS.forEach(set=>{", "  set.list.forEach(qd=>{", "    const g = GIDX++;", "    ALL.push(qd); …"] },
+            { "text": "択一はラジオ、複数選択はチェックボックスにする", "style": "code", "lines": ["const t = qd.type===\"multi\"", "  ? \"checkbox\" : \"radio\";"] },
+            { "text": "grade() で全問を採点する", "style": "code", "lines": ["function grade(){", "  …ok なら correct++…", "  const pct = Math.round(", "    correct/ALL.length*100);"] },
+            { "text": "70% を合格ラインとして表示する", "lines": ["pct>=70 → 合格ライン到達（70%以上）", "それ以外 → 合格ラインまであと n pt"], "style": "plain", "mark": "本番 700/1000 相当", "stamp": "採点完成" }
+          ],
+          "ok": ["問題を足しても grade() を直さずに採点できる"],
+          "pit": ["はい/いいえ問題は全記述に答えないと未回答になる"],
+          "ref": ["ab620-exam-guide\\ab620-mondai.html（描画・grade）"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "ブラウザーで解いて採点を確かめる",
+          "aim": "出題編を実際に解き、採点結果・正誤マーク・解説の表示を確かめる。",
+          "screen": { "type": "browser", "title": "ab620-mondai.html" },
+          "ops": [
+            { "text": "ページを開いて使い方を確かめる", "heading": "AB-620 出題編（模擬問題集）", "lines": ["現在の収録：第1回（2026年7月27日）全39問", "解説は別ファイル ab620-kaisetsu.html"] },
+            { "text": "問題に答える", "checks": ["A. 開始して承認を待機を追加する", "-B. メッセージノードで表示する"] },
+            { "text": "ページ下部の「採点する」を押す", "button": "採点する", "click": "クリック" },
+            { "text": "結果と解説を確かめる", "lines": ["+結果：n / 39 問正解（n%）", "誤答は赤枠、正答は緑枠で表示", "全問の「正解と解説」が開く"], "stamp": "採点確認" }
+          ],
+          "ok": ["正答率・回答済み数・全解説が表示される"],
+          "pit": ["問題は AI による想定問題。実問題の転載ではないとフッターに書く"],
+          "ref": ["ab620-exam-guide\\ab620-mondai.html"]
+        },
+        {
+          "title": "README を書いて取り込む",
+          "aim": "2 つの HTML の役割を README にまとめ、フォルダーを Git に取り込む。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\ab620-exam-guide" },
+          "ops": [
+            { "text": "フォルダーの中身を確かめる", "files": [".gitattributes", ".gitignore", "README.md", "ab620-kaisetsu.html", "ab620-mondai.html"] },
+            { "text": "README に収録ファイルと補足を書く", "screen": { "type": "doc", "title": "README.md" }, "columns": ["ファイル", "内容"], "rows": [["ab620-kaisetsu.html", "解説編"], ["ab620-mondai.html", "出題編（追加方式）"]] },
+            { "text": "コミットの履歴を確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> git log --oneline", "50c3f13 README を追加（概要・収録ファイル・補足）", "bcbe613 初期取り込み"], "stamp": "完了" }
+          ],
+          "ok": ["README の収録ファイルと実際のファイルが一致する"],
+          "pit": ["AB-900 の教材は別フォルダー（ab900-exam-guide）。README で案内する"],
+          "ref": ["ab620-exam-guide\\README.md", "ab620-exam-guide\\.gitignore"]
+        }
+      ]
+    }
+  ]
+}

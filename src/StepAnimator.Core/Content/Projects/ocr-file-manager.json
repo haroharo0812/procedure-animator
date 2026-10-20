@@ -1,0 +1,296 @@
+{
+  "id": "ocr-file-manager",
+  "title": "OCR ファイル管理システム",
+  "category": "業務システム（C# / .NET）",
+  "kind": "dev",
+  "summary": "Windows 標準 OCR でファイルを読み取り、履歴と結果を SQL Server に蓄積するシステムを、共通の Core の上にデスクトップ版・CLI 版・Web 版（React）の 3 つの入口で作った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "ASP.NET Core", "React", "TypeScript", "SQL Server", "Windows.Media.Ocr"],
+  "chapters": [
+    {
+      "title": "要件と構成を決める",
+      "steps": [
+        {
+          "title": "要件①②③と範囲外を決める",
+          "aim": "スキャンした PDF・TIFF・画像を OCR にかけ、本文と履歴を後から追える形で残す、という目的と範囲を決める。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md" },
+          "ops": [
+            { "text": "目的を 1 行で書く", "heading": "■ 1. 目的と範囲", "lines": ["読み取ったテキストと実行履歴を SQL Server に蓄積", "後から追跡・検索できるようにする"] },
+            { "text": "要件を 3 つに分けて表にする", "columns": ["要件", "入口の画面"], "rows": [["① ファイルを選択して手動実行", "① ファイル選択 OCR"], ["② 指定フォルダ配下を全件実行", "② フォルダ一括 OCR"], ["③ 履歴と結果を記録", "③ 履歴と結果"]] },
+            { "text": "今回作らないものを書き出す", "heading": "■ 範囲外", "lines": ["帳票項目の自動抽出（キーバリュー化）", "ファイル監視による自動起動", "複数端末からの同時実行制御"], "mark": "作らないものを先に決める" },
+            { "text": "対応するファイル形式を決める", "lines": ["PDF（複数ページ）／TIFF（複数フレーム）", "PNG／JPEG／BMP／GIF／HEIF／WebP"], "stamp": "要件決定" }
+          ],
+          "ok": ["要件①②③と範囲外が設計書の 1 章にある"],
+          "pit": ["範囲外を書かないと、帳票の項目抽出まで広がって終わらなくなる"],
+          "ref": ["ocr-file-manager\\docs\\設計書.md（1. 目的と範囲）", "ocr-file-manager\\README.md"]
+        },
+        {
+          "title": "技術と全体の構成を決める",
+          "aim": "OCR・DB・ジョブ制御を画面から独立した Core に集め、画面や CLI は Core を呼ぶだけの薄い入口にする。",
+          "screen": { "type": "stage", "title": "全体構成" },
+          "ops": [
+            { "text": "OCR エンジンを Windows 標準 OCR に決める", "columns": ["項目", "採用したもの"], "rows": [["OCR", "+Windows.Media.Ocr（追加導入なし）"], ["PDF の画像化", "PDFium（PDFtoImage）"], ["DB", "SQL Server 2019 以降（Express 可）"], ["基盤", "C# / .NET 10"]] },
+            { "text": "入口から DB までの層を決める", "clear": true, "boxes": [{ "title": "App / Cli", "text": "利用者の入口", "tone": "gray" }, { "title": "Core", "text": "OcrJobService が司令塔", "tone": "blue" }, { "title": "SQL Server", "text": "OcrFileManager", "tone": "green" }], "flow": true },
+            { "text": "Core の中を役割ごとのフォルダーに分ける", "boxes": [{ "title": "Ocr", "text": "OCR と文字の整形", "tone": "blue" }, { "title": "Imaging", "text": "PDF・画像 → ページ", "tone": "purple" }, { "title": "Files", "text": "走査・ハッシュ", "tone": "orange" }, { "title": "Data", "text": "各 Repository", "tone": "green" }], "mark": "画面はロジックを持たない" },
+            { "text": "画面からでも夜間バッチからでも同じ記録になることを確かめる", "note": { "title": "なぜ Core に集めるか", "text": "どの入口で実行しても記録が同じになる", "tone": "green" }, "stamp": "構成決定" }
+          ],
+          "ok": ["App・Cli（のちに Web）が Core だけを呼ぶ形になっている"],
+          "pit": ["画面にロジックを書くと、CLI 版と挙動が食い違う"],
+          "ref": ["ocr-file-manager\\docs\\設計書.md（2. 全体構成）"]
+        }
+      ]
+    },
+    {
+      "title": "ソリューションと DB を用意する",
+      "steps": [
+        {
+          "title": "ソリューションとプロジェクトを作る",
+          "aim": "Core・App・Cli・Tests の各プロジェクトを 1 つのソリューションにまとめ、Windows OCR を呼べる TFM を全体で共有する。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\ocr-file-manager" },
+          "ops": [
+            { "text": "ソリューションとプロジェクトのフォルダーを並べる", "lines": ["ocr-file-manager/", "  OcrFileManager.sln", "  Directory.Build.props", "  appsettings.json", "  src/", "    OcrFileManager.Core/", "    OcrFileManager.App/", "    OcrFileManager.Cli/", "  tests/", "    OcrFileManager.Tests/"] },
+            { "text": "TFM などの共通設定を Directory.Build.props に書く", "screen": { "type": "editor", "title": "Directory.Build.props" }, "lines": ["<TargetFramework>", "  net10.0-windows10.0.19041.0", "</TargetFramework>", "<Nullable>enable</Nullable>", "<PlatformTarget>x64</PlatformTarget>", "<RuntimeIdentifier>win-x64</RuntimeIdentifier>"], "mark": "WinRT の OCR を使う TFM" },
+            { "text": "Core に NuGet パッケージを足す", "screen": { "type": "editor", "title": "src\\OcrFileManager.Core\\OcrFileManager.Core.csproj" }, "lines": ["Microsoft.Data.SqlClient  7.1.0", "PDFtoImage  5.4.0", "<AllowUnsafeBlocks>true</AllowUnsafeBlocks>"] },
+            { "text": "接続文字列と既定値を appsettings.json に書く", "screen": { "type": "editor", "title": "appsettings.json" }, "lines": ["\"connectionString\": \"Server=.\\\\SQLEXPRESS;…\",", "\"uploadFolder\": \"\",", "\"webPort\": 5290,", "\"defaults\": { \"LanguageTag\": \"ja\", … }"], "stamp": "3 版で共有" }
+          ],
+          "ok": ["どのプロジェクトも net10.0-windows10.0.19041.0 になっている", "appsettings.json が各出力先へコピーされる"],
+          "pit": ["TFM が net10.0 のままだと Windows.Media.Ocr が見えない"],
+          "ref": ["ocr-file-manager\\Directory.Build.props", "ocr-file-manager\\OcrFileManager.sln", "ocr-file-manager\\appsettings.json"]
+        },
+        {
+          "title": "8 つのテーブルとビューを作る",
+          "aim": "ファイル 1 件 = 1 行の台帳と、実行 1 回 = 1 行の履歴を中心に、明細・本文・行座標・ログを残す表を作る。",
+          "screen": { "type": "editor", "title": "db\\02_create_tables.sql" },
+          "ops": [
+            { "text": "テーブルの役割を決める", "columns": ["テーブル", "役割"], "rows": [["mst_setting", "実行時パラメータ"], ["mst_watch_folder", "一括 OCR の登録フォルダ"], ["ocr_document", "+ファイル 1 件 = 1 行の台帳"], ["ocr_job", "+実行 1 回 = 1 行の履歴"], ["ocr_job_item", "ジョブ × ファイルの明細"], ["ocr_page_result", "ページ単位の本文"], ["ocr_text_line", "行のテキストと座標"], ["ocr_log", "実行ログ"]] },
+            { "text": "ocr_job に件数・条件・所要時間の列を持たせる", "clear": true, "lines": ["CREATE TABLE dbo.ocr_job (", "  job_id BIGINT IDENTITY(1,1),", "  job_type TINYINT NOT NULL,", "  options_json NVARCHAR(MAX) NULL,", "  success_count INT, failed_count INT,", "  skipped_count INT, elapsed_ms BIGINT,", "  …"], "mark": "どの条件で実行したか残す" },
+            { "text": "ジョブを消すと明細・本文・行も消えるようにつなぐ", "boxes": [{ "title": "ocr_job", "tone": "blue" }, { "title": "ocr_job_item", "tone": "blue" }, { "title": "ocr_page_result", "tone": "blue" }, { "title": "ocr_text_line", "tone": "blue" }], "flow": true, "note": { "title": "CASCADE", "text": "台帳 ocr_document は残る", "tone": "green" } },
+            { "text": "状態を日本語名で返すビューを 3 つ作る", "files": ["v_ocr_job_history", "v_ocr_job_item_detail", "v_ocr_document_latest"], "stamp": "8 表 + 3 ビュー" }
+          ],
+          "ok": ["8 テーブルと 3 ビューができる", "再実行しても既存データが消えない（IF OBJECT_ID … IS NULL）"],
+          "pit": ["path_key を計算列にすると QUOTED_IDENTIFIER ON が必須になり sqlcmd で失敗する"],
+          "ref": ["ocr-file-manager\\db\\02_create_tables.sql", "ocr-file-manager\\docs\\設計書.md（4. データベース設計）"]
+        },
+        {
+          "title": "ストアドと既定設定を用意する",
+          "aim": "台帳の登録と前回状態の取得を 1 往復で済ませるストアドを作り、既定の設定値を未登録のキーだけ投入する。",
+          "screen": { "type": "editor", "title": "db\\03_create_procedures.sql" },
+          "ops": [
+            { "text": "ストアドを 5 つ作る", "columns": ["名前", "役割"], "rows": [["sp_ocr_document_upsert", "台帳登録と前回状態の取得"], ["sp_ocr_document_apply_result", "結果を台帳へ反映"], ["sp_ocr_job_finish", "明細を集計して締める"], ["sp_ocr_search_text", "空白区切りの AND 検索"], ["sp_ocr_purge_history", "古い履歴を削除"]] },
+            { "text": "パスの大小を区別しないよう path_key を作る", "clear": true, "lines": ["DECLARE @path_key CHAR(64) = CONVERT(", "  CHAR(64), HASHBYTES('SHA2_256',", "  UPPER(@file_path)), 2);"] },
+            { "text": "並列で同じパスが登録されたら既存行を使う", "lines": ["BEGIN CATCH", "  IF ERROR_NUMBER() NOT IN (2601, 2627)", "    THROW;", "  SELECT @document_id = document_id …"], "mark": "一意制約違反を吸収" },
+            { "text": "既定の設定値を 13 件投入する", "screen": { "type": "editor", "title": "db\\04_seed_settings.sql" }, "columns": ["キー", "既定"], "rows": [["Ocr.LanguageTag", "ja"], ["Pdf.RenderDpi", "300"], ["Image.MaxDimension", "10000"], ["Image.MinDimension", "1200"], ["Run.MaxDegreeOfParallelism", "2"], ["History.RetentionDays", "365"]], "stamp": "13 キー" }
+          ],
+          "ok": ["mst_setting に 13 キーが入る", "2 回流しても重複しない（NOT EXISTS）"],
+          "pit": ["全文検索 90_optional_fulltext.sql は任意。無くても LIKE で検索できる"],
+          "ref": ["ocr-file-manager\\db\\03_create_procedures.sql", "ocr-file-manager\\db\\04_seed_settings.sql", "ocr-file-manager\\db\\90_optional_fulltext.sql"]
+        }
+      ]
+    },
+    {
+      "title": "OCR の中心を作る（Core）",
+      "steps": [
+        {
+          "title": "ファイルをページ画像にする",
+          "aim": "PDF は PDFium でページごとに画像化し、画像は WIC で読み、どちらも OCR に渡せる SoftwareBitmap にそろえる。",
+          "screen": { "type": "editor", "title": "src\\OcrFileManager.Core\\Imaging\\PdfPageImageSource.cs" },
+          "ops": [
+            { "text": "形式ごとの読み込みを IPageImageSource で抽象化する", "screen": { "type": "stage", "title": "ページ画像の作り方" }, "boxes": [{ "title": "振り分け", "text": "PageImageSourceFactory", "tone": "gray" }, { "title": "PDF", "text": "PdfPageImageSource", "tone": "blue" }, { "title": "画像・TIFF", "text": "ImageFilePageImageSource", "tone": "purple" }] },
+            { "text": "ページの物理サイズから収まる DPI を先に決める", "screen": { "type": "editor", "title": "src\\OcrFileManager.Core\\Imaging\\PdfPageImageSource.cs" }, "lines": ["double longSideInch =", "  Math.Max(widthPoints, heightPoints) / 72.0;", "if (longSideInch * dpi < minDimension)", "  dpi = (int)Math.Ceiling(min / longSideInch);", "if (longSideInch * dpi > maxDimension)", "  dpi = (int)Math.Floor(max / longSideInch);", "return Math.Clamp(dpi, 36, 900);"], "mark": "A0 の図面でも上限を超えない" },
+            { "text": "PDFium のラスタライズだけを直列にする", "lines": ["static readonly SemaphoreSlim PdfiumGate", "  = new(1, 1);"], "note": { "title": "スレッドセーフでない", "text": "OCR 自体は並列のまま", "tone": "orange" } },
+            { "text": "画素を SoftwareBitmap のバッファへ直接書き込む", "screen": { "type": "editor", "title": "src\\OcrFileManager.Core\\Imaging\\SoftwareBitmapConverter.cs" }, "lines": ["private static unsafe SoftwareBitmap", "  CopyPixels(SKBitmap source)", "new SoftwareBitmap(BitmapPixelFormat.Bgra8,", "  width, height, …Premultiplied);"], "stamp": "約 700ms/ページ短縮" }
+          ],
+          "ok": ["複数ページの PDF と複数フレームの TIFF がページ数どおりに出る"],
+          "pit": ["Windows 標準 OCR は 1 辺 10,000px が上限。小さすぎても認識率が落ちる"],
+          "ref": ["ocr-file-manager\\src\\OcrFileManager.Core\\Imaging\\PdfPageImageSource.cs", "ocr-file-manager\\src\\OcrFileManager.Core\\Imaging\\SoftwareBitmapConverter.cs", "ocr-file-manager\\src\\OcrFileManager.Core\\Imaging\\PageImageSourceFactory.cs"]
+        },
+        {
+          "title": "Windows 標準 OCR と文字の整形を作る",
+          "aim": "OCR エンジンを差し替えられる形で包み、1 文字ずつ空白が入る日本語の出力を検索に使える文に整える。",
+          "screen": { "type": "editor", "title": "src\\OcrFileManager.Core\\Ocr\\IOcrEngine.cs" },
+          "ops": [
+            { "text": "エンジンの窓口をインターフェースにする", "lines": ["public interface IOcrEngine : IDisposable", "{", "  string EngineName { get; }", "  string LanguageTag { get; }", "  Task<OcrPageOutcome> RecognizeAsync(", "    SoftwareBitmap bitmap, CancellationToken ct);", "}"] },
+            { "text": "言語が使えなければ利用者プロファイル既定へ落とす", "screen": { "type": "editor", "title": "src\\OcrFileManager.Core\\Ocr\\WindowsOcrEngine.cs" }, "lines": ["engine = OcrEngine.TryCreateFromLanguage(", "  new Language(languageTag));", "engine ??= OcrEngine", "  .TryCreateFromUserProfileLanguages();"] },
+            { "text": "日本語の余分な空白を詰める規則を決める", "screen": { "type": "editor", "title": "src\\OcrFileManager.Core\\Ocr\\TextNormalizer.cs" }, "columns": ["処理", "例"], "rows": [["和文どうしの空白", "株 式 会 社 → 株式会社"], ["桁区切りの復元", "1 , 234 , 567 → 1,234,567"], ["連結記号の復元", "INV - 2026 → INV-2026"], ["全角英数を半角へ", "Ｎｏ．１２３ → No.123"], ["英単語の空白", "?Invoice Total はそのまま"]] },
+            { "text": "桁区切りは後読み・先読みの正規表現で書く", "clear": true, "lines": ["[GeneratedRegex(", "  @\"(?<=\\d) ?, ?(?=\\d{3}(?!\\d))\")]", "private static partial Regex", "  DigitCommaRegex();"], "mark": "2 段目も取りこぼさない", "stamp": "整形完成" }
+          ],
+          "ok": ["「合 計 金 額 1 , 234 , 567 円」が「合計金額1,234,567円」になる"],
+          "pit": ["文字を消費する書き方だと「1,232, 000」の 2 段目を取りこぼす"],
+          "ref": ["ocr-file-manager\\src\\OcrFileManager.Core\\Ocr\\WindowsOcrEngine.cs", "ocr-file-manager\\src\\OcrFileManager.Core\\Ocr\\TextNormalizer.cs", "ocr-file-manager\\src\\OcrFileManager.Core\\Ocr\\IOcrEngine.cs"]
+        },
+        {
+          "title": "ジョブの司令塔 OcrJobService を作る",
+          "aim": "対象を集め、1 件ずつハッシュ・スキップ判定・OCR・保存を行い、破損ファイルがあっても次へ進むジョブを作る。",
+          "screen": { "type": "stage", "title": "ファイル 1 件の処理（ProcessOneAsync）" },
+          "ops": [
+            { "text": "1 件の処理の順番を決める", "boxes": [{ "title": "SHA-256", "text": "FileHasher", "tone": "gray" }, { "title": "台帳へ登録", "text": "前回状態も取得", "tone": "blue" }, { "title": "スキップ判定", "tone": "orange" }, { "title": "ページ画像", "tone": "purple" }, { "title": "OCR と整形", "tone": "blue" }, { "title": "結果を保存", "text": "本文・行座標", "tone": "green" }], "flow": true },
+            { "text": "前回成功かつ内容ハッシュ一致ならスキップする", "screen": { "type": "editor", "title": "src\\OcrFileManager.Core\\Services\\OcrJobService.cs" }, "lines": ["if (settings.SkipUnchangedFiles", "    && !force", "    && upsert.PreviousStatus == Success", "    && PreviousFileHash == hash)", "{  // 状態 = スキップ で終了  }"], "mark": "更新日時ではなく中身で判定" },
+            { "text": "共有キューから取り出すワーカーを同時処理数だけ起こす", "lines": ["var queue = new ConcurrentQueue<…>(targets);", "int workerCount = Math.Max(1,", "  Math.Min(settings.MaxDegreeOfParallelism,", "    total));", "using var engine = _engineFactory.Create(…);"] },
+            { "text": "例外は 1 行にまとめて明細を「失敗」にし、次へ進む", "lines": ["var message = Flatten(ex); // 4 段までたどる"], "note": { "title": "止めない", "text": "1 件の破損で一括全体を止めない", "tone": "red" } },
+            { "text": "入口を 2 つ用意する", "boxes": [{ "title": "RunFilesAsync", "text": "① ファイル選択", "tone": "blue" }, { "title": "RunFolderAsync", "text": "② フォルダ一括", "tone": "green" }], "stamp": "司令塔完成" }
+          ],
+          "ok": ["成功・失敗・スキップの件数が ocr_job に集計される"],
+          "pit": ["OCR エンジンはワーカーごとに 1 つ作る（共有しない）"],
+          "ref": ["ocr-file-manager\\src\\OcrFileManager.Core\\Services\\OcrJobService.cs", "ocr-file-manager\\src\\OcrFileManager.Core\\Files\\FileHasher.cs", "ocr-file-manager\\src\\OcrFileManager.Core\\Files\\FileScanner.cs"]
+        },
+        {
+          "title": "DB 初期化とリポジトリを作る",
+          "aim": "SQL スクリプトを実行ファイルに埋め込み、どの入口からでも DB を作れるようにし、表ごとの読み書きをリポジトリにまとめる。",
+          "screen": { "type": "editor", "title": "src\\OcrFileManager.Core\\OcrFileManager.Core.csproj" },
+          "ops": [
+            { "text": "db の 4 本を埋め込みリソースにする", "lines": ["<EmbeddedResource", "  Include=\"..\\..\\db\\01_create_database.sql\"", "  LogicalName=\"OcrFileManager.Core.Sql.…\" />", "<!-- 02 / 03 / 04 も同じ -->"] },
+            { "text": "GO で区切ってバッチごとに流す", "screen": { "type": "editor", "title": "src\\OcrFileManager.Core\\Data\\DatabaseInitializer.cs" }, "lines": ["var script = ApplyDatabaseName(", "  ReadScript(name), _database.DatabaseName);", "var batches = SplitBatches(script);", "var useMaster = name.StartsWith(\"01_\");"], "mark": "01 だけ master で実行" },
+            { "text": "表ごとのリポジトリを分ける", "files": ["Database.cs", "DatabaseInitializer.cs", "DocumentRepository.cs", "JobRepository.cs", "ResultRepository.cs", "SettingRepository.cs"] },
+            { "text": "行データは SqlBulkCopy でまとめて投入する", "note": { "title": "ocr_text_line", "text": "行数が多いので 1 件ずつ INSERT しない", "tone": "blue" }, "stamp": "DB 層完成" }
+          ],
+          "ok": ["接続文字列の Database= を変えると、その名前で DB が作られる"],
+          "pit": ["スクリプトは UTF-8。sqlcmd で手動実行するときは -f 65001 が要る"],
+          "ref": ["ocr-file-manager\\src\\OcrFileManager.Core\\Data\\DatabaseInitializer.cs", "ocr-file-manager\\src\\OcrFileManager.Core\\Data\\ResultRepository.cs"]
+        }
+      ]
+    },
+    {
+      "title": "デスクトップ版と CLI 版を作る",
+      "steps": [
+        {
+          "title": "WinForms の主画面を 6 タブで組む",
+          "aim": "①②③と管理台帳・全文検索・設定の 6 タブを並べ、起動時に DB への接続とテーブルの有無を確かめる。",
+          "screen": { "type": "editor", "title": "src\\OcrFileManager.App\\MainForm.cs" },
+          "ops": [
+            { "text": "6 つのタブを足す", "lines": ["AddTab(\"① ファイル選択 OCR\", _fileView);", "AddTab(\"② フォルダ一括 OCR\", _folderView);", "AddTab(\"③ 履歴と結果\", _historyView);", "AddTab(\"管理台帳\", _documentsView);", "AddTab(\"全文検索\", _searchView);", "AddTab(\"設定\", _settingsView);"] },
+            { "text": "起動時に接続できなければ DB を作るか尋ねる", "screen": { "type": "dialog", "title": "OCR ファイル管理システム" }, "lines": ["データベースに接続できませんでした。", "今すぐデータベースを作成しますか？"], "button": "OK", "click": "クリック" },
+            { "text": "「実行中」のまま残ったジョブを「中止」に整える", "screen": { "type": "editor", "title": "src\\OcrFileManager.App\\MainForm.cs" }, "lines": ["var recovered = await _services.Jobs", "  .RecoverStaleJobsAsync();"], "mark": "異常終了の後始末" },
+            { "text": "予期しない例外で黙って落ちないようにする", "screen": { "type": "editor", "title": "src\\OcrFileManager.App\\Program.cs" }, "lines": ["Application.ThreadException += (_, e) =>", "  UiHelpers.Error(null, \"予期しない…\", …);", "Application.Run(new MainForm(services, args));"], "stamp": "主画面" }
+          ],
+          "ok": ["DB が無い PC で起動すると作成の確認が出る"],
+          "pit": ["既定のフォントは Yu Gothic UI 9pt、HighDpi は PerMonitorV2 にそろえる"],
+          "ref": ["ocr-file-manager\\src\\OcrFileManager.App\\MainForm.cs", "ocr-file-manager\\src\\OcrFileManager.App\\Program.cs", "ocr-file-manager\\src\\OcrFileManager.App\\OcrFileManager.App.csproj"]
+        },
+        {
+          "title": "①②③と台帳・検索・設定の画面を作る",
+          "aim": "どの画面も OcrJobService とリポジトリを呼ぶだけにし、進捗・ログ・結果をその場で見られるようにする。",
+          "screen": { "type": "viewer", "title": "OCR ファイル管理システム - ① ファイル選択 OCR" },
+          "ops": [
+            { "text": "① ファイルを一覧に足して実行する", "files": ["01_請求書サンプル.png", "02_見積書サンプル.pdf", "03_台帳サンプル.tif"], "button": "OCR 実行", "click": "クリック" },
+            { "text": "② フォルダと条件を指定し、先に件数を数える", "screen": { "type": "viewer", "title": "OCR ファイル管理システム - ② フォルダ一括 OCR" }, "fields": [{ "label": "対象フォルダ", "value": "C:\\scan" }, { "label": "対象拡張子", "value": ".pdf;.tif;.png" }], "checks": ["サブフォルダも対象にする", "-前回と同じ内容でも実行する (スキップしない)"], "button": "対象を数える" },
+            { "text": "OCR 実行で始め、中止でいつでも止められるようにする", "progress": "フォルダ一括 OCR", "button": "中止" },
+            { "text": "③ 上段に履歴、中段に明細、下段に本文とログを置く", "screen": { "type": "viewer", "title": "OCR ファイル管理システム - ③ 履歴と結果" }, "columns": ["ジョブ", "種別", "状態", "成功", "失敗", "スキップ"], "rows": [["12", "フォルダ一括", "+完了", "3", "0", "0"]], "lines": ["履歴をCSV出力 / 明細をCSV出力 / テキスト一括出力", "選択を再OCR / 場所を開く"] },
+            { "text": "設定タブで値を変え、mst_setting に保存する", "screen": { "type": "viewer", "title": "OCR ファイル管理システム - 設定" }, "checks": ["日本語の余分な空白を詰める / 全角英数を半角に整える", "行単位のテキストと座標も保存する", "内容が前回と同じで成功済みのファイルはスキップする"], "button": "設定を保存", "stamp": "6 画面" }
+          ],
+          "ok": ["2 回目のフォルダ一括で、変わっていないファイルがスキップになる"],
+          "pit": ["設定は DB に保存されるので、変えると CLI 版・Web 版にも効く"],
+          "ref": ["ocr-file-manager\\src\\OcrFileManager.App\\Views\\FileOcrView.cs", "ocr-file-manager\\src\\OcrFileManager.App\\Views\\FolderOcrView.cs", "ocr-file-manager\\src\\OcrFileManager.App\\Views\\HistoryView.cs", "ocr-file-manager\\src\\OcrFileManager.App\\Views\\SettingsView.cs"]
+        },
+        {
+          "title": "夜間バッチ用の CLI（ocrcli）を作る",
+          "aim": "同じ Core を呼ぶコマンドを 11 個用意し、終了コードで結果が分かるようにしてタスク スケジューラから回せるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ocr-file-manager）" },
+          "ops": [
+            { "text": "DB を作り、使える OCR 言語を確かめる", "lines": ["> ocrcli init-db", "> ocrcli languages"] },
+            { "text": "① ファイル指定と ② フォルダ一括を実行する", "lines": ["> ocrcli file \"C:\\scan\\a.pdf\" \"C:\\scan\\b.tif\"", "> ocrcli folder \"C:\\scan\" --ext \".pdf;.tif\"", "> ocrcli folder \"C:\\scan\" --force --no-recursive"] },
+            { "text": "③ 履歴・明細・本文を取り出す", "lines": ["> ocrcli history --top 20 --out history.csv", "> ocrcli text 34 --out result.txt", "> ocrcli search \"請求書 合計\""] },
+            { "text": "終了コードを決める", "columns": ["コード", "意味"], "rows": [["0", "+成功"], ["3", "?一部失敗あり"], ["1", "!失敗"], ["130", "中止"], ["2", "引数エラー"]] },
+            { "text": "タスク スケジューラに夜間実行を登録する", "lines": ["> schtasks /Create /SC DAILY /ST 22:00 …", "    /TN \"OCR夜間バッチ\""], "stamp": "夜間バッチ" }
+          ],
+          "ok": ["CLI で実行したジョブが画面の③にも同じ形で出る"],
+          "pit": ["Ctrl+C で止めたときは 130 を返し、ジョブは「中止」で締める"],
+          "ref": ["ocr-file-manager\\src\\OcrFileManager.Cli\\Program.cs", "ocr-file-manager\\README.md（7. 使い方（CLI））"]
+        }
+      ]
+    },
+    {
+      "title": "Web 版を作る",
+      "steps": [
+        {
+          "title": "ASP.NET Core で Core を HTTP にする",
+          "aim": "OCR を WinRT のまま使うため ASP.NET Core の Minimal API で Core を包み、既定ではこの PC からだけ使えるようにする。",
+          "screen": { "type": "editor", "title": "src\\OcrFileManager.Web\\Program.cs" },
+          "ops": [
+            { "text": "既定はループバックだけで待ち受ける", "lines": ["builder.WebHost.UseUrls(allowRemote", "  ? $\"http://0.0.0.0:{port}\"", "  : $\"http://127.0.0.1:{port};\"", "  + $\"http://[::1]:{port}\");"] },
+            { "text": "ループバック以外からの接続は 403 で断る", "lines": ["if (remote is not null", "    && !IPAddress.IsLoopback(remote))", "  context.Response.StatusCode = 403;"], "mark": "任意のパスを読めるため" },
+            { "text": "アップロードの上限を 2GB にそろえる", "lines": ["MultipartBodyLengthLimit = 2L * 1024 * 1024 * 1024;", "Limits.MaxRequestBodySize = 2L * 1024 * …;"] },
+            { "text": "エンドポイントを 3 つのファイルに分ける", "files": ["SystemEndpoints.cs", "JobEndpoints.cs", "HistoryEndpoints.cs", "Contracts.cs", "OcrWebContext.cs"], "note": { "title": "なぜ Node.js でないか", "text": "Windows 標準 OCR は .NET からしか呼べない", "tone": "orange" }, "stamp": "API 完成" }
+          ],
+          "ok": ["/api/health が接続状態と OCR 言語を返す", "他の PC からは 403 になる"],
+          "pit": ["認証は持たない。--allow-remote は信頼できるネットワークだけで使う"],
+          "ref": ["ocr-file-manager\\src\\OcrFileManager.Web\\Program.cs", "ocr-file-manager\\src\\OcrFileManager.Web\\Endpoints\\SystemEndpoints.cs", "ocr-file-manager\\docs\\Web版設計書.md"]
+        },
+        {
+          "title": "実行を runId で管理し SSE で進捗を配る",
+          "aim": "ブラウザを閉じても処理が続くよう実行をサーバー側で持ち、途中から開いても最初からのログが見えるようにする。",
+          "screen": { "type": "stage", "title": "実行と進捗の流れ" },
+          "ops": [
+            { "text": "実行要求はすぐ runId を返し、処理は裏で回す", "columns": ["要求", "返すもの"], "rows": [["POST /api/jobs/folder", "{ runId }"], ["GET /api/runs/{runId}/events", "SSE で進捗"], ["GET /api/runs/{runId}", "スナップショット"], ["POST /api/runs/{runId}/cancel", "中止"]] },
+            { "text": "進捗をバッファに溜めつつ購読者へ配る", "screen": { "type": "editor", "title": "src\\OcrFileManager.Web\\Services\\JobRunRegistry.cs" }, "lines": ["private const int MaxBuffered = 3000;", "private const int MaxRetained = 50;", "var channel = Channel.CreateUnbounded<RunEvent>(…);"], "mark": "まずバッファを流してから実況" },
+            { "text": "ブラウザ側は EventSource で受け取る", "screen": { "type": "editor", "title": "web\\src\\useJobRun.ts" }, "lines": ["const source = new EventSource(", "  `/api/runs/${id}/events`)", "source.addEventListener('progress', …)", "source.addEventListener('done', finish)", "source.addEventListener('error', …)"] },
+            { "text": "切れたらスナップショットを取りに行く", "note": { "title": "固まらない", "text": "データの無い error なら /api/runs/{runId} で確定", "tone": "green" }, "stamp": "進捗の実況" }
+          ],
+          "ok": ["ブラウザを閉じて開き直しても、途中から進捗を追える"],
+          "pit": ["複数のブラウザから実行すると、その数だけジョブが並行して走る"],
+          "ref": ["ocr-file-manager\\src\\OcrFileManager.Web\\Services\\JobRunRegistry.cs", "ocr-file-manager\\src\\OcrFileManager.Web\\Endpoints\\JobEndpoints.cs", "ocr-file-manager\\web\\src\\useJobRun.ts"]
+        },
+        {
+          "title": "React の画面を Vite で作る",
+          "aim": "デスクトップ版と同じ 6 タブを React 19 + TypeScript で作り、ビルド結果を ASP.NET Core の wwwroot へ出す。",
+          "screen": { "type": "editor", "title": "web\\vite.config.ts" },
+          "ops": [
+            { "text": "ビルドの出力先を wwwroot にし、開発中は /api を転送する", "lines": ["build: {", "  outDir: '../src/OcrFileManager.Web/wwwroot',", "},", "server: { port: 5173, proxy: {", "  '/api': { target: 'http://127.0.0.1:5290' }", "} }"], "mark": "dotnet run 1 つで両方配信" },
+            { "text": "タブを URL のハッシュと連動させる", "screen": { "type": "editor", "title": "web\\src\\App.tsx" }, "lines": ["const TABS = [", "  { id: 'file', label: '① ファイル選択 OCR' },", "  { id: 'folder', label: '② フォルダ一括 OCR' },", "  { id: 'history', label: '③ 履歴と結果' },", "  …", "]"] },
+            { "text": "画面ごとの部品を分ける", "screen": { "type": "explorer", "title": "C:\\Users\\…\\ocr-file-manager\\web\\src" }, "files": ["api.ts", "App.tsx", "useJobRun.ts", "styles.css", "panels/", "components/"] },
+            { "text": "ファイルはアップロードかサーバーパス指定で渡す", "screen": { "type": "browser", "title": "http://localhost:5290/#file" }, "checks": ["この画面からアップロードする", "-サーバー上のパスを指定する"], "lines": ["uploadFolder/yyyyMM/ に保存して OCR", "同名は上書きせず _2, _3 と連番を付ける"], "stamp": "Web 画面" }
+          ],
+          "ok": ["npm run build で wwwroot に index.html が出る"],
+          "pit": ["ブラウザは絶対パスを渡せないので、② は /api/browse の簡易フォルダブラウザで選ぶ"],
+          "ref": ["ocr-file-manager\\web\\vite.config.ts", "ocr-file-manager\\web\\src\\App.tsx", "ocr-file-manager\\web\\package.json"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "単体・DB 結合・Web API のテストを流す",
+          "aim": "テスト用の OCR エンジンと検証用 DB を使い、整形・走査・記録・スキップ・API の応答までを自動で確かめる。",
+          "screen": { "type": "editor", "title": "tests\\OcrFileManager.Tests\\Fakes.cs" },
+          "ops": [
+            { "text": "OCR と画像の偽物を用意して結果を安定させる", "files": ["FakeOcrEngine", "FakeOcrEngineFactory", "FakePageImageSource", "FakePageImageSourceFactory"] },
+            { "text": "検証用 DB を自動で作る", "screen": { "type": "editor", "title": "tests\\OcrFileManager.Tests\\DatabaseFixture.cs" }, "lines": ["DatabaseName = \"OcrFileManagerTest\";", "Environment.GetEnvironmentVariable(", "  \"OCRTEST_CONNECTION\") ?? …"], "mark": "最後に削除する" },
+            { "text": "テストを流す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ocr-file-manager）" }, "lines": ["> dotnet test"], "progress": "テスト" },
+            { "text": "区分ごとの件数を確かめる", "columns": ["区分", "件数", "内容"], "rows": [["単体", "113", "整形・画像・走査・設定・CSV"], ["DB 結合", "21", "実際の SQL Server で記録"], ["Web API", "17", "HTTP 経由で ①②③"], ["合計", "+151", ""]], "stamp": "テスト合格" }
+          ],
+          "ok": ["151 件が通る", "SQL Server が無い環境でも DB 結合と Web API は失敗にならない"],
+          "pit": ["接続先を変えるときは環境変数 OCRTEST_CONNECTION を使う"],
+          "ref": ["ocr-file-manager\\tests\\OcrFileManager.Tests\\Fakes.cs", "ocr-file-manager\\tests\\OcrFileManager.Tests\\DatabaseFixture.cs", "ocr-file-manager\\tests\\OcrFileManager.Tests\\WebApiTests.cs"]
+        },
+        {
+          "title": "起動・停止スクリプトとショートカットを作る",
+          "aim": "start-web.cmd をダブルクリックするだけで画面のビルドと起動ができ、デスクトップの 3 つのショートカットから使えるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ocr-file-manager）" },
+          "ops": [
+            { "text": "Release でビルドする", "lines": ["> dotnet build OcrFileManager.sln -c Release"], "progress": "ビルド" },
+            { "text": "start-web.cmd で画面のビルドとサーバー起動を順に行う", "lines": ["> start-web.cmd", "[1/3] npm install を実行します (初回のみ)...", "[2/3] 画面 (React) をビルドします...", "[3/3] サーバーを起動します..."], "mark": "ソースが新しいときだけビルド" },
+            { "text": "起動オプションを用意する", "lines": ["> start-web.cmd -Force", "> start-web.cmd -SkipBuild", "> start-web.cmd -Port 5300 -NoOpen"] },
+            { "text": "デスクトップにショートカットを 3 つ作る", "lines": ["> powershell -NoProfile -ExecutionPolicy Bypass", "    -File create-shortcuts.ps1"], "files": ["OCR ファイル管理システム.lnk", "… Web版 起動.lnk", "… Web版 停止.lnk"] },
+            { "text": "アイコンを assets に置き、exe にも埋め込む", "screen": { "type": "explorer", "title": "C:\\Users\\…\\ocr-file-manager\\assets" }, "files": ["ocr-app.ico", "ocr-web-start.ico", "ocr-web-stop.ico", "preview-app.png"], "stamp": "配布準備" }
+          ],
+          "ok": ["start-web.cmd で http://localhost:5290/ が開く", "stop-web.cmd でポート 5290 が解放される"],
+          "pit": ["2 回目以降は画面が最新ならビルドを省くので、直したのに変わらないときは -Force"],
+          "ref": ["ocr-file-manager\\start-web.ps1", "ocr-file-manager\\stop-web.ps1", "ocr-file-manager\\create-shortcuts.ps1"]
+        },
+        {
+          "title": "設計書と README を仕上げ、依存を更新する",
+          "aim": "共通の設計書と Web 版の設計書、使い方の README をそろえ、脆弱性のある推移的依存を修正版で上書きする。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\ocr-file-manager\\docs" },
+          "ops": [
+            { "text": "設計書を共通と Web 版の 2 つに分ける", "files": ["設計書.md", "Web版設計書.md"] },
+            { "text": "README に入口・セットアップ・使い方・API・テストを書く", "screen": { "type": "doc", "title": "README.md" }, "lines": ["1. 技術構成 / 2. フォルダ構成 / 3. セットアップ", "4. ショートカット / 5. Web 版の起動", "6. 使い方（画面） / 7. 使い方（CLI）", "8. Web API / 9. テスト / 10. 補足"] },
+            { "text": "動作確認用のサンプルを置く", "screen": { "type": "explorer", "title": "C:\\Users\\…\\ocr-file-manager\\samples" }, "files": ["01_請求書サンプル.png", "02_見積書サンプル.pdf", "03_台帳サンプル.tif"] },
+            { "text": "推移的依存 Pkcs を修正版で上書きする", "screen": { "type": "editor", "title": "src\\OcrFileManager.Core\\OcrFileManager.Core.csproj" }, "lines": ["<PackageReference", "  Include=\"System.Security.Cryptography.Pkcs\"", "  Version=\"10.0.13\" />"], "mark": "SqlClient が引き込む 9.0.x を上書き", "stamp": "仕上げ" }
+          ],
+          "ok": ["README の手順だけで DB 作成・ビルド・起動までできる"],
+          "pit": ["原本ファイルは DB に取り込まない。原本の保全は別に要る"],
+          "ref": ["ocr-file-manager\\README.md", "ocr-file-manager\\docs\\設計書.md", "ocr-file-manager\\docs\\Web版設計書.md", "ocr-file-manager\\src\\OcrFileManager.Core\\OcrFileManager.Core.csproj"]
+        }
+      ]
+    }
+  ]
+}

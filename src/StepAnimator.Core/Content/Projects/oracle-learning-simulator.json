@@ -1,0 +1,239 @@
+{
+  "id": "oracle-learning-simulator",
+  "title": "Oracle AI Database 26ai 学習シミュレーター",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "mixed",
+  "summary": "Oracle 本体を入れずに SQL*Plus・RMAN・インスタンス・ロック・REDO/UNDO・障害復旧・AI Vector Search を体験できる WinForms アプリを、WSL の podman で動かした実機 26ai Free の出力を採取して自作エンジンの表示とエラーを合わせ、5 コース 20 レッスンの教材を載せて作った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "xUnit", "WSL2・podman", "Oracle AI Database 26ai Free", "PowerShell", "Python"],
+  "chapters": [
+    {
+      "title": "範囲を決めて実機を用意する",
+      "steps": [
+        {
+          "title": "何を再現するかを決める",
+          "aim": "Oracle を入れずに、操作と内部の動きを体験しながら学べるように、再現する版・画面・コースを決める。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "再現する版を 26ai Free 23.26.3 に決める", "heading": "■ 対象", "lines": ["Oracle AI Database 26ai Free（23.26.3）", "表示とエラー文は実機で採取した出力に合わせる"] },
+            { "text": "体験させる画面を並べる", "boxes": [ { "title": "SQL*Plus", "text": "セッション A・B", "tone": "blue" }, { "title": "RMAN", "tone": "purple" }, { "title": "アーキテクチャ", "text": "SGA・プロセス・ファイル", "tone": "green" }, { "title": "セッションとロック", "tone": "orange" } ] },
+            { "text": "学習コースを 5 つに分ける", "columns": ["#", "コース"], "rows": [["1", "はじめての Oracle"], ["2", "SQL とデータ操作"], ["3", "しくみを理解する"], ["4", "バックアップとリカバリ"], ["5", "26ai の新機能"]], "stamp": "範囲決定" }
+          ],
+          "ok": ["各レッスンに SQL Server 経験者向けの対比を付けると決めてある"],
+          "pit": ["SQL・PL/SQL は学習に要る範囲のサブセットにする（パッケージや Data Pump は対象外）"],
+          "ref": ["oracle-learning-simulator\\README.md（できること・学習コース）"]
+        },
+        {
+          "title": "WSL の podman で実機を起動する",
+          "aim": "表示を合わせる元として、本物の Oracle 26ai Free をコンテナで動かせるようにする。",
+          "screen": { "type": "terminal", "title": "WSL - Oracle Linux 9.1" },
+          "ops": [
+            { "text": "slim 版を起動するスクリプトを書く", "screen": { "type": "editor", "title": "tools\\ora-start.sh" }, "lines": ["podman run -d --name ora26 -p 1521:1521 \\", "  -e ORACLE_PASSWORD=OraLab2026 \\", "  -e APP_USER=hr -e APP_USER_PASSWORD=hr \\", "  docker.io/gvenzl/oracle-free:23.26.3-slim-faststart"] },
+            { "text": "起動して準備完了を待つ", "screen": { "type": "terminal", "title": "WSL - Oracle Linux 9.1" }, "lines": ["> bash tools/ora-start.sh", "DATABASE IS READY TO USE!"], "mark": "ログに出るまで待つ" },
+            { "text": "RMAN 入りの full 版に切り替える", "lines": ["> bash tools/ora-start-full.sh", "/opt/oracle/product/…/bin/rman"], "note": { "title": "slim 版には RMAN がない", "text": "RMAN の検証は full 版の ora26f で行う", "tone": "orange" }, "stamp": "実機あり" }
+          ],
+          "ok": ["バナーに Oracle AI Database 26ai Free Release 23.26.3.0.0 が出る"],
+          "pit": ["podman 5.8.2 / WSL2 の Oracle Linux 9.1 で動かした。ホストは Windows 11 Pro"],
+          "ref": ["oracle-learning-simulator\\tools\\ora-start.sh", "oracle-learning-simulator\\tools\\ora-start-full.sh", "oracle-learning-simulator\\docs\\実機検証記録.md（検証環境）"]
+        }
+      ]
+    },
+    {
+      "title": "実機の出力を採取する",
+      "steps": [
+        {
+          "title": "SQL*Plus の出力を採取する",
+          "aim": "誤りも含めた SQL を実機の SQL*Plus に流し、列幅・見出し・エラー表示をそのまま残す。",
+          "screen": { "type": "editor", "title": "tools\\verify\\t2.sql" },
+          "ops": [
+            { "text": "わざと誤りを混ぜた SQL を書く", "lines": ["create table t1 (id number primary key, …);", "create table if not exists t1 (id number);", "insert into t1 values ('abc','X',1,…);", "select nosuchcol from t1;", "select 10/0 from dual;"] },
+            { "text": "実機の SQL*Plus で流す", "screen": { "type": "terminal", "title": "WSL - Oracle Linux 9.1" }, "lines": ["> bash tools/ora-sql.sh tools/verify/t2.sql"] },
+            { "text": "分かった書式を記録にまとめる", "screen": { "type": "doc", "title": "docs\\実機検証記録.md" }, "columns": ["型", "列幅"], "rows": [["NUMBER", "NUMWIDTH 10"], ["DATE", "18"], ["TIMESTAMP", "75"], ["BOOLEAN", "11"]], "stamp": "書式を採取" }
+          ],
+          "ok": ["select 'Hello' from dual の見出しが 'HELL になると分かる"],
+          "pit": ["エラー文は 79 文字で折り返す（LINESIZE ちょうどでも折る）"],
+          "ref": ["oracle-learning-simulator\\tools\\ora-sql.sh", "oracle-learning-simulator\\tools\\verify\\t2.sql", "oracle-learning-simulator\\docs\\実機検証記録.md（SQL*Plus の表示）"]
+        },
+        {
+          "title": "RMAN とエラー文を採取する",
+          "aim": "RMAN の既定値・出力順と、23ai 以降で変わったエラー文を実機で確かめて記録する。",
+          "screen": { "type": "editor", "title": "tools\\verify\\r1.sh" },
+          "ops": [
+            { "text": "RMAN と SQL*Plus を続けて流すシェルを書く", "lines": ["show all;", "report schema;", "backup database;", "sqlplus -s / as sysdba <<'EOS'", "shutdown immediate", "startup mount"] },
+            { "text": "full 版のコンテナで流す", "screen": { "type": "terminal", "title": "WSL - Oracle Linux 9.1" }, "lines": ["> bash tools/ora-exec.sh tools/verify/r1.sh", "RMAN-06149: cannot BACKUP DATABASE", "  in NOARCHIVELOG mode"] },
+            { "text": "エラー文を一覧にする", "screen": { "type": "doc", "title": "docs\\実機検証記録.md" }, "columns": ["番号", "実機の文言（抜粋）"], "rows": [["ORA-00942", "table or view \"…\" does not exist"], ["ORA-01017", "invalid credential or not authorized"], ["ORA-51962", "vector memory area is out of space"]], "stamp": "出力を保存" }
+          ],
+          "ok": ["tools\\verify に SQL・シェルと主な出力（*.out）が残っている"],
+          "pit": ["26ai では LIST FAILURE は構文エラー（Data Recovery Advisor が廃止）"],
+          "ref": ["oracle-learning-simulator\\tools\\verify\\r1.sh", "oracle-learning-simulator\\tools\\verify\\r1.out", "oracle-learning-simulator\\tools\\ora-exec.sh"]
+        }
+      ]
+    },
+    {
+      "title": "エンジンを作る",
+      "steps": [
+        {
+          "title": "ソリューションを作る",
+          "aim": "画面に依存しない Engine、Windows フォームの App、xUnit の Tests の 3 つに分ける。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\oracle-learning-simulator" },
+          "ops": [
+            { "text": "slnx に 3 つのプロジェクトを入れる", "lines": ["OracleLearningSimulator.slnx", "  src/OracleSim.App/", "  src/OracleSim.Engine/", "  tests/OracleSim.Tests/"] },
+            { "text": "Engine は net10.0、App は net10.0-windows にする", "screen": { "type": "editor", "title": "src\\OracleSim.Engine\\OracleSim.Engine.csproj" }, "lines": ["<TargetFramework>net10.0</TargetFramework>", "<InternalsVisibleTo Include=\"OracleSim.Tests\" />"] },
+            { "text": "Engine の部品をファイルに分ける", "screen": { "type": "explorer", "title": "src\\OracleSim.Engine" }, "files": ["Lexer.cs", "Parser.cs", "Executor.Query.cs", "DbServer.cs", "Plsql.cs", "Rman.cs", "DictionaryViews.cs", "SqlPlusSession.cs", "Planner.cs", "VectorJson.cs"], "stamp": "3 プロジェクト" }
+          ],
+          "ok": ["Engine だけをテストから直接動かせる"],
+          "pit": ["Engine に画面の型を持ち込まない（WinForms は App だけ）"],
+          "ref": ["oracle-learning-simulator\\OracleLearningSimulator.slnx", "oracle-learning-simulator\\src\\OracleSim.Engine\\OracleSim.Engine.csproj"]
+        },
+        {
+          "title": "SQL・PL/SQL を解析する",
+          "aim": "字句解析と構文解析を自作し、Oracle のエラー番号と位置（* の印）を返せるようにする。",
+          "screen": { "type": "editor", "title": "src\\OracleSim.Engine\\Lexer.cs" },
+          "ops": [
+            { "text": "字句の種類を決める", "lines": ["public enum TokKind { Ident, QuotedIdent,", "  String, NString, Number, Symbol,", "  BindVar, EOF }"] },
+            { "text": "構文解析を文の種類ごとに分ける", "files": ["Parser.cs", "Parser.Query.cs", "Parser.Expr.cs", "Parser.Ddl.cs", "Parser.Plsql.cs", "Ast.cs"] },
+            { "text": "エラーの位置を実機と同じ形で出す", "lines": ["select * from nosuch", "              *", "ERROR at line 1:", "ORA-00942: table or view \"SYS\".\"NOSUCH\" …"], "style": "terminal", "stamp": "解析" }
+          ],
+          "ok": ["誤った SQL で問題の行と * と ERROR at line n: が出る"],
+          "pit": ["Help: https://docs.oracle.com/error-help/db/ora-nnnnn/ の行も忘れない"],
+          "ref": ["oracle-learning-simulator\\src\\OracleSim.Engine\\Lexer.cs", "oracle-learning-simulator\\src\\OracleSim.Engine\\Parser.cs", "oracle-learning-simulator\\src\\OracleSim.Engine\\OracleException.cs"]
+        },
+        {
+          "title": "インスタンスとトランザクションを作る",
+          "aim": "起動・停止の状態遷移、SCN、多版方式の行、ロック待ちとデッドロック、REDO・UNDO を DbServer に持たせる。",
+          "screen": { "type": "editor", "title": "src\\OracleSim.Engine\\DbServer.cs" },
+          "ops": [
+            { "text": "インスタンスの状態と版を持つ", "lines": ["public enum InstanceState", "  { Shutdown, NoMount, Mount, Open }", "public const string Version = \"23.26.3.0.0\";", "public long Scn = 2294292;", "public bool ArchiveLogMode;"] },
+            { "text": "行ごとに確定版と未コミットの変更を持つ", "screen": { "type": "stage", "title": "多版方式" }, "boxes": [ { "title": "確定済みの版", "text": "SCN 付き", "tone": "green" }, { "title": "未コミットの変更", "text": "持ち主のトランザクション", "tone": "orange" }, { "title": "読み取り一貫性", "text": "問合せ開始の SCN で読む", "tone": "blue" } ] },
+            { "text": "ロック待ちとデッドロックを検出する", "lines": ["enq: TX - row lock contention", "ORA-00060: deadlock detected"], "style": "plain" },
+            { "text": "ファイル構成を実機の値で持つ", "files": ["DbServer.Lifecycle.cs", "DbServer.Seed.cs", "DbServer.Extra.cs"], "stamp": "しくみ" }
+          ],
+          "ok": ["2 セッションでロック待ち・デッドロック・読み取り一貫性が起きる"],
+          "pit": ["データファイル番号とサイズ、REDO 200MB × 3 は実機の値に合わせる"],
+          "ref": ["oracle-learning-simulator\\src\\OracleSim.Engine\\DbServer.cs", "oracle-learning-simulator\\src\\OracleSim.Engine\\DbServer.Lifecycle.cs", "oracle-learning-simulator\\src\\OracleSim.Engine\\DbServer.Seed.cs"]
+        },
+        {
+          "title": "実行と SQL*Plus の表示を作る",
+          "aim": "問い合わせ・DML・DDL・管理文を実行し、ディクショナリ・ビューを返し、SQL*Plus と同じ書式で出す。",
+          "screen": { "type": "explorer", "title": "src\\OracleSim.Engine" },
+          "ops": [
+            { "text": "実行部を文の種類ごとに分ける", "files": ["Executor.Query.cs", "Executor.From.cs", "Executor.Dml.cs", "Executor.Ddl.cs", "Executor.Admin.cs", "Executor.Functions.cs"] },
+            { "text": "V$・DBA_ などのビューを用意する", "lines": ["V$ / DBA_ / USER_ / ALL_ / CDB_（135 種）"], "style": "plain", "mark": "DictionaryViews.cs" },
+            { "text": "数値と列幅を実機どおりに整える", "screen": { "type": "terminal", "title": "SQL*Plus（セッション A）" }, "lines": ["> select 1/2, 0.5, -0.25, 12345678901 from dual;", "       1/2        0.5      -0.25 12345678901", "---------- ---------- ---------- -----------", "        .5         .5       -.25  1.2346E+10"], "stamp": "実機と一致" }
+          ],
+          "ok": ["PAGESIZE 14 では 11 行ごとに見出しが出直す"],
+          "pit": ["全角文字は表示幅（全角 = 2 桁）で詰める。実機はバイト数で決める"],
+          "ref": ["oracle-learning-simulator\\src\\OracleSim.Engine\\SqlPlusFormatter.cs", "oracle-learning-simulator\\src\\OracleSim.Engine\\SqlPlusSession.cs", "oracle-learning-simulator\\src\\OracleSim.Engine\\DictionaryViews.cs"]
+        },
+        {
+          "title": "PL/SQL・RMAN・実行計画・ベクトルを作る",
+          "aim": "学習用の PL/SQL、RMAN のバックアップと復旧、簡易オプティマイザ、AI Vector Search を足す。",
+          "screen": { "type": "stage", "title": "残りの部品" },
+          "ops": [
+            { "text": "PL/SQL を実行し、簡易コンパイル・チェックをする", "boxes": [ { "title": "Plsql", "text": "学習用サブセット", "tone": "blue" }, { "title": "PlsqlChecker", "text": "SHOW ERRORS の書式", "tone": "gray" } ] },
+            { "text": "RMAN でバックアップ・リストア・リカバリを再現する", "boxes": [ { "title": "Rman", "text": "BACKUP / RESTORE / RECOVER / LIST", "tone": "purple" } ], "note": { "title": "REDO の連続性", "text": "未リストアなら RMAN-06094", "tone": "orange" } },
+            { "text": "実行計画とベクトル索引を足す", "boxes": [ { "title": "Planner", "text": "EXPLAIN PLAN / AUTOTRACE", "tone": "green" }, { "title": "VectorJson", "text": "8 次元の DEMO_MODEL", "tone": "blue" } ] },
+            { "text": "HNSW 索引の計画を実機の形にする", "lines": ["VECTOR INDEX HNSW SCAN", "TABLE ACCESS BY INDEX ROWID", "SORT ORDER BY STOPKEY"], "style": "plain", "stamp": "26ai" }
+          ],
+          "ok": ["vector_memory_size=0 のままでは HNSW 索引が ORA-51962 で作れない"],
+          "pit": ["コストと行数の見積もりは実機と一致しない（計画の形だけを再現する）"],
+          "ref": ["oracle-learning-simulator\\src\\OracleSim.Engine\\Rman.cs", "oracle-learning-simulator\\src\\OracleSim.Engine\\Plsql.cs", "oracle-learning-simulator\\src\\OracleSim.Engine\\Planner.cs", "oracle-learning-simulator\\src\\OracleSim.Engine\\VectorJson.cs"]
+        }
+      ]
+    },
+    {
+      "title": "教材を作る",
+      "steps": [
+        {
+          "title": "5 コース・20 レッスンの教材を書く",
+          "aim": "解説・SQL Server との違い・手順・ヒント・模範解答・採点条件を 1 レッスンずつ書き、操作のたびに自動で採点する。",
+          "screen": { "type": "editor", "title": "src\\OracleSim.Engine\\Curriculum.cs" },
+          "ops": [
+            { "text": "コースにレッスンを割り当てる", "lines": ["Id = \"C1\", Title = \"1. はじめての Oracle(基礎編)\",", "Lessons = { L01(), L02(), L03(), L04() }", "Id = \"C2\", …  Lessons = { L05() … L10() }", "Id = \"C5\", …  Lessons = { L18(), L19(), L20() }"] },
+            { "text": "手順を Step() で書き、採点の条件を付ける", "lines": ["Step(\"SYSDBA として接続してください。\",", "    \"conn / as sysdba\",", "    c => Ok(c.A.Session.IsSysdba, \"…\"),", "    \"「Connected.」と表示されれば成功です。\")"] },
+            { "text": "模範解答の書き方を決める", "columns": ["行頭", "送り先"], "rows": [["なし", "セッション A"], ["B>", "セッション B"], ["RMAN>", "RMAN"], ["!", "画面操作（障害の注入など）"]] },
+            { "text": "コース 3〜5 を別ファイルに分ける", "files": ["Curriculum.cs", "Curriculum2.cs", "Lab.cs"], "stamp": "115 手順" }
+          ],
+          "ok": ["5 コース・20 レッスン・115 手順がそろう"],
+          "pit": ["SQL Server の USE db に当たる操作など、対比は SqlServerNote に分けて書く"],
+          "ref": ["oracle-learning-simulator\\src\\OracleSim.Engine\\Curriculum.cs", "oracle-learning-simulator\\src\\OracleSim.Engine\\Curriculum2.cs", "oracle-learning-simulator\\src\\OracleSim.Engine\\Lab.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "主画面とタブを組み立てる",
+          "aim": "左に学習コース、右に SQL*Plus・RMAN・アーキテクチャなどのタブを並べ、操作に合わせて図を光らせる。",
+          "screen": { "type": "viewer", "title": "Oracle AI Database 26ai 学習シミュレーター" },
+          "ops": [
+            { "text": "左に学習コースのパネルを置く", "boxes": [ { "title": "LessonPanel", "text": "解説・手順・ヒント・模範解答", "tone": "blue" } ] },
+            { "text": "右にタブを 8 つ並べる", "columns": ["タブ", "中身"], "rows": [["SQL*Plus", "セッション A・B"], ["RMAN", "RMAN コンソール"], ["アーキテクチャ", "SGA・プロセス・ファイル"], ["セッションとロック", "待機関係"], ["データベース・ブラウザ", "コンテナ → オブジェクト"], ["アラートログ", "全文"], ["結果グリッド", "直前の結果"], ["リファレンス", "用語対応表"]] },
+            { "text": "「いま起きたこと」を新しい順に出す", "lines": ["操作するたびに、どのプロセスが何をしたかを表示"], "style": "plain", "stamp": "主画面" }
+          ],
+          "ok": ["操作に合わせてアーキテクチャ図の該当部分が光る"],
+          "pit": ["端末は自作の ConsoleControl。SQL*Plus と RMAN の両方で使い回す"],
+          "ref": ["oracle-learning-simulator\\src\\OracleSim.App\\MainForm.cs", "oracle-learning-simulator\\src\\OracleSim.App\\ArchitecturePanel.cs", "oracle-learning-simulator\\src\\OracleSim.App\\ConsoleControl.cs"]
+        },
+        {
+          "title": "障害の注入と進み具合の保存を付ける",
+          "aim": "メニューから障害を起こして復旧を練習でき、レッスンの進み具合が次の起動に残るようにする。",
+          "screen": { "type": "viewer", "title": "Oracle AI Database 26ai 学習シミュレーター" },
+          "ops": [
+            { "text": "［障害を発生させる］メニューを足す", "menu": { "items": ["データファイル消失", "制御ファイル消失", "インスタンス障害(停電・強制終了)"], "selected": 0 } },
+            { "text": "消えたファイルを図で見せる", "boxes": [ { "title": "データファイル", "text": "消失", "tone": "red" }, { "title": "RMAN", "text": "RESTORE → RECOVER", "tone": "purple" } ], "flow": true },
+            { "text": "進み具合を保存する", "files": ["ProgressStore.cs", "Theme.cs", "ReferenceText.cs"], "stamp": "続きから再開" }
+          ],
+          "ok": ["データファイル消失のあと RMAN で復旧すると問い合わせが通る"],
+          "pit": ["インスタンス障害のあとは起動時に自動のクラッシュ・リカバリが走る"],
+          "ref": ["oracle-learning-simulator\\src\\OracleSim.App\\MainForm.cs（障害を発生させる）", "oracle-learning-simulator\\src\\OracleSim.App\\ProgressStore.cs", "oracle-learning-simulator\\src\\OracleSim.App\\SessionsPanel.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "実機一致と教材のテストを流す",
+          "aim": "採取した実機の出力と全文で比べ、全レッスンの模範解答が合格し、誤入力でも内部例外が出ないことを確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（oracle-learning-simulator）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet test"], "progress": "テスト実行" },
+            { "text": "テストの中身を確かめる", "columns": ["テスト", "中身"], "rows": [["実機一致", "22 件（全文一致）"], ["教材", "全 20 レッスン × 模範解答"], ["頑健さ", "SQL*Plus 263 種・RMAN 41 種"], ["機能", "ロック・PL/SQL・RMAN・26ai"]] },
+            { "text": "実機一致テストの例を見る", "screen": { "type": "editor", "title": "tests\\OracleSim.Tests\\RealOutputTests.cs" }, "lines": ["[Fact]", "public void 文字列リテラルの見出しは", "    列幅で切り詰められる()", "  Assert.Equal(\"\\n'HELL\\n-----\\nHello\\n\\n\",", "    Norm(sim.Run(\"select 'Hello' from dual;\")));"], "stamp": "98 件" }
+          ],
+          "ok": ["単独実行と通し実行の両方で全レッスンが合格する"],
+          "pit": ["誤入力を含む多様な入力で内部例外が 0 件であることも確かめる"],
+          "ref": ["oracle-learning-simulator\\tests\\OracleSim.Tests\\RealOutputTests.cs", "oracle-learning-simulator\\tests\\OracleSim.Tests\\CurriculumTests.cs", "oracle-learning-simulator\\tests\\OracleSim.Tests\\RobustnessTests.cs"]
+        },
+        {
+          "title": "画面を自動で撮影する",
+          "aim": "--tour で代表的な操作を自動で行い、各場面を PNG に保存して docs\\screenshots に置く。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（oracle-learning-simulator）" },
+          "ops": [
+            { "text": "--tour を受け取ったら撮影して終わる", "screen": { "type": "editor", "title": "src\\OracleSim.App\\Program.cs" }, "lines": ["int t = Array.IndexOf(args, \"--tour\");", "form.Shown += async (_, _) =>", "    await Tour.Run(form, dir);"] },
+            { "text": "撮影を流す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（oracle-learning-simulator）" }, "lines": ["> dist\\OracleSim.App.exe --tour docs\\screenshots"] },
+            { "text": "撮れた画像を確かめる", "screen": { "type": "explorer", "title": "oracle-learning-simulator\\docs\\screenshots" }, "files": ["01_起動直後.png", "04_ロック待ち_SQLPlus.png", "10_RMAN_バックアップ.png", "13_RMAN_リストアとリカバリ.png", "14_ベクトル検索.png", "19_SQLServerとの違い.png"] },
+            { "text": "起動中の窓だけ撮るときは capture.ps1 を使う", "lines": ["PrintWindow で窓自身に描かせて PNG に保存"], "style": "plain", "stamp": "21 枚" }
+          ],
+          "ok": ["docs\\screenshots に 21 枚の PNG がそろう"],
+          "pit": ["--tour の進み具合は一時フォルダーの JSON に保存し、本来の進み具合を汚さない"],
+          "ref": ["oracle-learning-simulator\\src\\OracleSim.App\\Tour.cs", "oracle-learning-simulator\\src\\OracleSim.App\\Program.cs", "oracle-learning-simulator\\tools\\capture.ps1"]
+        },
+        {
+          "title": "アイコン・起動用ファイル・文書を仕上げる",
+          "aim": "アイコンを描いて EXE に埋め込み、起動.cmd だけで動くようにして、README と実機検証記録を書く。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（oracle-learning-simulator）" },
+          "ops": [
+            { "text": "アイコンを Python で描く", "lines": ["> python tools\\make_icon.py", "saved …\\src\\OracleSim.App\\app.ico"], "note": { "title": "図柄", "text": "赤い円柱 + SQL プロンプト", "tone": "red" } },
+            { "text": "dist が無ければ発行してから起動する", "screen": { "type": "editor", "title": "起動.cmd" }, "lines": ["if not exist \"dist\\OracleSim.App.exe\" (", "  dotnet publish src\\OracleSim.App -c Release -o dist", ")", "start \"\" \"dist\\OracleSim.App.exe\""] },
+            { "text": "README と実機検証記録を書く", "screen": { "type": "explorer", "title": "oracle-learning-simulator" }, "files": ["README.md", "docs/実機検証記録.md", "docs/screenshots/", "dist/", "tools/", "起動.cmd"], "click": "ダブルクリック", "stamp": "完成" }
+          ],
+          "ok": ["起動.cmd のダブルクリックでアプリが開く"],
+          "pit": ["実機と意図的に変えた点（C## の接頭辞・ホスト名）は記録に明記する"],
+          "ref": ["oracle-learning-simulator\\tools\\make_icon.py", "oracle-learning-simulator\\起動.cmd", "oracle-learning-simulator\\docs\\実機検証記録.md"]
+        }
+      ]
+    }
+  ]
+}

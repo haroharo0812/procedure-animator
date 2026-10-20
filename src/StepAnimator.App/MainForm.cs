@@ -2,6 +2,7 @@ using System.Diagnostics;
 using StepAnimator.App.Controls;
 using StepAnimator.App.Rendering;
 using StepAnimator.Core;
+using StepAnimator.Core.Content;
 using StepAnimator.Core.Model;
 
 namespace StepAnimator.App;
@@ -9,6 +10,7 @@ namespace StepAnimator.App;
 /// <summary>
 /// 主画面。上から「手順の流れの切替と設定」「章の帯」、左に章と手順の木、
 /// 中央に場面のアニメーション、その下に操作の一覧と確認事項、一番下に再生の操作を置く。
+/// ③ フォルダー別では、木の上に分類とフォルダーの選択を出す。
 /// </summary>
 public sealed class MainForm : Form
 {
@@ -23,11 +25,23 @@ public sealed class MainForm : Form
     private bool _wasMoving = true;
 
     private readonly RadioButton[] _trackButtons;
+    private readonly RadioButton _projectButton;
     private readonly ComboBox _speed = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 80 };
-    private readonly CheckBox _pauseEach = new() { Text = "1 操作ずつ止める", AutoSize = true };
-    private readonly CheckBox _autoNext = new() { Text = "次の手順へ自動で進む", AutoSize = true };
-    private readonly CheckBox _light = new() { Text = "軽量モード（低スペック PC 向け）", AutoSize = true };
-    private readonly CheckBox _big = new() { Text = "場面を大きく（F11）", AutoSize = true };
+    private readonly Button _settingsButton = new() { Text = "設定 ▼", Width = 84, Height = 32, FlatStyle = FlatStyle.Flat, BackColor = Color.White };
+    private readonly ContextMenuStrip _settingsMenu = new();
+    private readonly ToolStripMenuItem _pauseEach = new("1 操作ずつ止める") { CheckOnClick = true };
+    private readonly ToolStripMenuItem _autoNext = new("次の手順へ自動で進む") { CheckOnClick = true };
+    private readonly ToolStripMenuItem _light = new("軽量モード（低スペック PC 向け）") { CheckOnClick = true };
+    private readonly ToolStripMenuItem _big = new("場面を大きく（F11）") { CheckOnClick = true };
+    private readonly Label _settingsState = new() { AutoSize = true, ForeColor = Palette.SubText };
+
+    // ③ フォルダー別の選択
+    private readonly Panel _projectPanel = new() { Dock = DockStyle.Top, Height = 178, Padding = new Padding(8, 4, 8, 6), BackColor = Color.White };
+    private readonly ComboBox _category = new() { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly ComboBox _project = new() { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList, MaxDropDownItems = 30, DropDownWidth = 560 };
+    private readonly Label _projectInfo = new() { Dock = DockStyle.Fill, AutoEllipsis = true, Padding = new Padding(0, 4, 0, 0) };
+    private readonly Label _treeHead = new() { Text = "章と手順（全部を順番どおりに収録）", Dock = DockStyle.Top, Height = 26, ForeColor = Palette.SubText, Padding = new Padding(8, 6, 0, 0) };
+    private bool _syncingProject;
     private readonly SplitContainer _main = new() { Dock = DockStyle.Fill, Orientation = Orientation.Vertical, SplitterWidth = 6, BackColor = Color.FromArgb(226, 230, 236) };
     private readonly SplitContainer _center = new() { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterWidth = 6, BackColor = Color.FromArgb(226, 230, 236) };
 
@@ -60,7 +74,7 @@ public sealed class MainForm : Form
         _settings = settings;
         _settingsPath = settingsPath;
 
-        Text = "手順アニメーション ～開発手順と調査結果の構築手順～";
+        Text = $"手順アニメーション ～開発手順と調査結果の構築手順～（全 {ProjectCatalog.All.Count} フォルダー）";
         Font = new Font(StageRenderer.UiFamily, 9.5f);
         // 小さい画面 (1366×768 など) でも収まるよう、作業領域に合わせる
         var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1366, 768);
@@ -79,7 +93,7 @@ public sealed class MainForm : Form
             /* アイコンが無くても動かす */
         }
 
-        var track = tracks.FirstOrDefault(t => t.Id == settings.TrackId) ?? tracks[0];
+        var track = tracks.FirstOrDefault(t => t.Id == settings.TrackId) ?? ProjectCatalog.Find(settings.TrackId)?.Track ?? tracks[0];
         _player = new Player(track, settings.StepByTrack.GetValueOrDefault(track.Id))
         {
             Speed = settings.Speed,
@@ -87,18 +101,8 @@ public sealed class MainForm : Form
             AutoNext = settings.AutoNext,
         };
 
-        _trackButtons = tracks.Select((t, i) => new RadioButton
-        {
-            Text = $"{(char)('①' + i)} {t.Title}（{t.Steps.Count} 手順）",
-            Appearance = Appearance.Button,
-            AutoSize = false,
-            Size = new Size(250, 34),
-            TextAlign = ContentAlignment.MiddleCenter,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font(StageRenderer.UiFamily, 10.5f, FontStyle.Bold),
-            Tag = t,
-            Margin = new Padding(0, 0, 6, 0),
-        }).ToArray();
+        _trackButtons = tracks.Select((t, i) => TrackButton($"{(char)('①' + i)} {t.Title}（{t.Steps.Count} 手順）", t, i == 0 ? 200 : 260)).ToArray();
+        _projectButton = TrackButton($"{(char)('①' + tracks.Count)} フォルダー別（{ProjectCatalog.All.Count} 件）", null, 220);
 
         BuildLayout();
         WireEvents();
@@ -109,11 +113,29 @@ public sealed class MainForm : Form
         _autoNext.Checked = settings.AutoNext;
         _light.Checked = settings.Light;
         _stage.Light = settings.Light;
+        FillCategories();
+        var current = ProjectCatalog.Find(track.Id) ?? ProjectCatalog.Find("p:" + settings.ProjectId);
+        if (current is not null) SelectProject(current);
         foreach (var b in _trackButtons) b.Checked = b.Tag == track;
+        _projectButton.Checked = track.Id.StartsWith("p:", StringComparison.Ordinal);
+        UpdateSettingsState();
 
         LoadTrack(track);
         _player.GoTo(_player.StepIndex, play: false);
     }
+
+    private static RadioButton TrackButton(string text, Track? track, int width) => new()
+    {
+        Text = text,
+        Appearance = Appearance.Button,
+        AutoSize = false,
+        Size = new Size(width, 34),
+        TextAlign = ContentAlignment.MiddleCenter,
+        FlatStyle = FlatStyle.Flat,
+        Font = new Font(StageRenderer.UiFamily, 10.5f, FontStyle.Bold),
+        Tag = track,
+        Margin = new Padding(0, 0, 6, 0),
+    };
 
     private static Button Btn(string text, int width = 104) => new()
     {
@@ -141,14 +163,15 @@ public sealed class MainForm : Form
         // 上: 手順の流れの切替と設定
         var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48, Padding = new Padding(8, 7, 8, 0), BackColor = Color.White, WrapContents = false };
         top.Controls.AddRange(_trackButtons);
+        top.Controls.Add(_projectButton);
         top.Controls.Add(new Label { Text = "速さ", AutoSize = true, Margin = new Padding(24, 9, 4, 0) });
         _speed.Margin = new Padding(0, 5, 14, 0);
         top.Controls.Add(_speed);
-        foreach (var c in new[] { _pauseEach, _autoNext, _light, _big })
-        {
-            c.Margin = new Padding(0, 8, 14, 0);
-            top.Controls.Add(c);
-        }
+        _settingsMenu.Items.AddRange([_pauseEach, _autoNext, _light, _big]);
+        _settingsButton.Margin = new Padding(0, 1, 10, 0);
+        top.Controls.Add(_settingsButton);
+        _settingsState.Margin = new Padding(0, 9, 0, 0);
+        top.Controls.Add(_settingsState);
 
         // 下: 再生の操作
         var controls = new Panel { Dock = DockStyle.Bottom, Height = 84, Padding = new Padding(10, 6, 10, 8), BackColor = Color.White };
@@ -195,10 +218,17 @@ public sealed class MainForm : Form
 
         // 左: 章と手順の木
         var left = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
-        var treeHead = new Label { Text = "章と手順（全部を順番どおりに収録）", Dock = DockStyle.Top, Height = 26, ForeColor = Palette.SubText, Padding = new Padding(8, 6, 0, 0) };
         _tree.Font = new Font(StageRenderer.UiFamily, 9.5f);
+        _projectInfo.ForeColor = Palette.SubText;
+        _projectPanel.Controls.Add(_projectInfo);
+        _projectPanel.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 4 });
+        _projectPanel.Controls.Add(_project);
+        _projectPanel.Controls.Add(new Label { Text = "フォルダー（Desktop\\Calude の直下）", Dock = DockStyle.Top, Height = 20, ForeColor = Palette.SubText, Padding = new Padding(0, 4, 0, 0) });
+        _projectPanel.Controls.Add(_category);
+        _projectPanel.Controls.Add(new Label { Text = "分類", Dock = DockStyle.Top, Height = 18, ForeColor = Palette.SubText });
         left.Controls.Add(_tree);
-        left.Controls.Add(treeHead);
+        left.Controls.Add(_treeHead);
+        left.Controls.Add(_projectPanel);
 
         var main = _main;
         main.Panel1.Controls.Add(left);
@@ -223,32 +253,56 @@ public sealed class MainForm : Form
         _timer.Tick += (_, _) => Tick();
         _player.Changed += OnPlayerChanged;
 
-        foreach (var b in _trackButtons)
+        foreach (var b in _trackButtons.Append(_projectButton))
         {
             b.CheckedChanged += (_, _) =>
             {
                 b.BackColor = b.Checked ? Palette.Accent : Color.White;
                 b.ForeColor = b.Checked ? Color.White : Palette.Ink;
-                if (!b.Checked || b.Tag == _player.Track) return;
-                var t = (Track)b.Tag!;
-                _settings.TrackId = t.Id;
-                LoadTrack(t);
-                _player.SetTrack(t, _settings.StepByTrack.GetValueOrDefault(t.Id));
+                if (!b.Checked) return;
+                var t = b.Tag as Track ?? (_project.SelectedItem as ProjectItem)?.Entry.Track;
+                if (t is null || t == _player.Track) return;
+                SwitchTrack(t);
             };
         }
+        _settingsButton.Click += (_, _) => _settingsMenu.Show(_settingsButton, new Point(0, _settingsButton.Height));
+        _category.SelectedIndexChanged += (_, _) =>
+        {
+            if (_syncingProject) return;
+            FillProjects(keep: null);
+            // 絞り込みで今のフォルダーが一覧から外れたら、一覧の先頭のフォルダーへ移る
+            if (_projectButton.Checked && _project.SelectedItem is ProjectItem it && it.Entry.Track != _player.Track) SwitchTrack(it.Entry.Track);
+        };
+        _project.SelectedIndexChanged += (_, _) =>
+        {
+            if (_syncingProject || _project.SelectedItem is not ProjectItem item) return;
+            ShowProjectInfo(item.Entry);
+            _settings.ProjectId = item.Entry.Id;
+            if (_projectButton.Checked) SwitchTrack(item.Entry.Track);
+            else _projectButton.Checked = true;
+        };
 
         _speed.SelectedIndexChanged += (_, _) =>
         {
             _player.Speed = Speeds[Math.Max(0, _speed.SelectedIndex)];
             _settings.Speed = _player.Speed;
         };
-        _pauseEach.CheckedChanged += (_, _) => _settings.PauseEachBeat = _player.PauseEachBeat = _pauseEach.Checked;
-        _autoNext.CheckedChanged += (_, _) => _settings.AutoNext = _player.AutoNext = _autoNext.Checked;
+        _pauseEach.CheckedChanged += (_, _) =>
+        {
+            _settings.PauseEachBeat = _player.PauseEachBeat = _pauseEach.Checked;
+            UpdateSettingsState();
+        };
+        _autoNext.CheckedChanged += (_, _) =>
+        {
+            _settings.AutoNext = _player.AutoNext = _autoNext.Checked;
+            UpdateSettingsState();
+        };
         _big.CheckedChanged += (_, _) => SetBig(_big.Checked);
         _light.CheckedChanged += (_, _) =>
         {
             _settings.Light = _stage.Light = _light.Checked;
             UpdateTimer();
+            UpdateSettingsState();
         };
 
         _prevStep.Click += (_, _) => _player.PrevStep();
@@ -280,8 +334,84 @@ public sealed class MainForm : Form
 
     // ---- 手順の流れを読み込む ----------------------------------------------------
 
+    private void SwitchTrack(Track t)
+    {
+        _settings.StepByTrack[_player.Track.Id] = _player.StepIndex;
+        _settings.TrackId = t.Id;
+        LoadTrack(t);
+        _player.SetTrack(t, _settings.StepByTrack.GetValueOrDefault(t.Id));
+    }
+
+    // ---- ③ フォルダー別の選択 -------------------------------------------------------
+
+    /// <summary>フォルダーの一覧の 1 行。</summary>
+    private sealed record ProjectItem(ProjectEntry Entry)
+    {
+        public override string ToString() => $"{Entry.Id}　{Entry.Title}（{Entry.StepCount} 手順）";
+    }
+
+    private void FillCategories()
+    {
+        _syncingProject = true;
+        _category.Items.Clear();
+        _category.Items.Add($"すべての分類（{ProjectCatalog.All.Count} 件）");
+        foreach (var c in ProjectCatalog.Categories)
+        {
+            var n = ProjectCatalog.All.Count(p => p.Category == c);
+            if (n > 0) _category.Items.Add($"{c}（{n} 件）");
+        }
+        _category.SelectedIndex = 0;
+        _syncingProject = false;
+        FillProjects(keep: null);
+    }
+
+    private string? SelectedCategory =>
+        _category.SelectedIndex <= 0 || _category.SelectedItem is not string item ? null : ProjectCatalog.Categories.FirstOrDefault(c => item.StartsWith(c, StringComparison.Ordinal));
+
+    private void FillProjects(ProjectEntry? keep)
+    {
+        var cat = SelectedCategory;
+        var items = ProjectCatalog.All.Where(p => cat is null || p.Category == cat).Select(p => new ProjectItem(p)).ToList();
+        _syncingProject = true;
+        _project.BeginUpdate();
+        _project.Items.Clear();
+        _project.Items.AddRange(items.ToArray<object>());
+        _project.EndUpdate();
+        var target = keep ?? (_player is not null ? ProjectCatalog.Find(_player.Track.Id) : null);
+        var index = items.FindIndex(i => i.Entry == target);
+        _project.SelectedIndex = index >= 0 ? index : items.Count > 0 ? 0 : -1;
+        _syncingProject = false;
+        if (_project.SelectedItem is ProjectItem sel) ShowProjectInfo(sel.Entry);
+    }
+
+    /// <summary>一覧でそのフォルダーを選んだ状態にする (分類はそのフォルダーの分類に合わせる)。</summary>
+    private void SelectProject(ProjectEntry entry)
+    {
+        _syncingProject = true;
+        var cat = Array.IndexOf(ProjectCatalog.Categories, entry.Category);
+        _category.SelectedIndex = 0;
+        for (var i = 1; i < _category.Items.Count; i++)
+        {
+            if (cat >= 0 && _category.Items[i] is string c && c.StartsWith(entry.Category, StringComparison.Ordinal)) _category.SelectedIndex = i;
+        }
+        _syncingProject = false;
+        FillProjects(entry);
+    }
+
+    private void ShowProjectInfo(ProjectEntry e) =>
+        _projectInfo.Text = $"{e.KindLabel}｜{string.Join("・", e.Script.Tech)}\n{e.Script.Summary}";
+
+    private void UpdateSettingsState()
+    {
+        var on = new[] { (_pauseEach, "1 操作ずつ"), (_autoNext, "自動で次へ"), (_light, "軽量") }.Where(x => x.Item1.Checked).Select(x => x.Item2).ToList();
+        _settingsState.Text = on.Count == 0 ? "" : "（" + string.Join("・", on) + "）";
+    }
+
     private void LoadTrack(Track track)
     {
+        var isProject = track.Id.StartsWith("p:", StringComparison.Ordinal);
+        _projectPanel.Visible = isProject;
+        _treeHead.Text = isProject ? "章と手順（このフォルダーの成果物を作った順）" : "章と手順（全部を順番どおりに収録）";
         _flow.Track = track;
         _flow.ViewedCount = ch => ch.Steps.Count(s => _settings.IsViewed(track.Id, s.Number));
         _tree.BeginUpdate();
@@ -458,6 +588,9 @@ public sealed class MainForm : Form
             case Keys.Control | Keys.D2:
                 if (_trackButtons.Length > 1) _trackButtons[1].Checked = true;
                 return true;
+            case Keys.Control | Keys.D3:
+                _projectButton.Checked = true;
+                return true;
         }
         return base.ProcessCmdKey(ref msg, keyData);
     }
@@ -483,8 +616,18 @@ public sealed class MainForm : Form
     /// <summary>指定の手順・時刻の画面全体を画像にする。</summary>
     public Bitmap CaptureScreen(string trackId, int stepNumber, double? time)
     {
-        var t = _tracks.First(x => x.Id == trackId);
-        foreach (var b in _trackButtons) b.Checked = b.Tag == t;
+        var t = _tracks.FirstOrDefault(x => x.Id == trackId);
+        if (t is null)
+        {
+            var entry = ProjectCatalog.Find(trackId) ?? throw new ArgumentException($"流れ {trackId} はありません。");
+            SelectProject(entry);
+            _projectButton.Checked = true;
+            if (_player.Track != entry.Track) SwitchTrack(entry.Track);
+        }
+        else
+        {
+            foreach (var b in _trackButtons) b.Checked = b.Tag == t;
+        }
         _player.GoTo(stepNumber - 1, play: false);
         if (time is double tm) _player.Seek(tm);
         else _player.ShowAll();

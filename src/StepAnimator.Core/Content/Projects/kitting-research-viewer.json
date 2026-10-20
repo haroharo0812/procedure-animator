@@ -1,0 +1,215 @@
+{
+  "id": "kitting-research-viewer",
+  "title": "Windows 端末キッティング方式 調査結果ビューアー",
+  "category": "ビューアー・開発支援ツール",
+  "kind": "mixed",
+  "summary": "windows-kitting-spec-sheets の HTML 3 冊を Python で JSON にし、7 タブの WinForms で読む・探す・確認状況を残す・Microsoft Learn から取り直して値を照合する、までを Core・App・Tests・UiSmoke で作った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "Python", "xUnit", "JSON"],
+  "chapters": [
+    {
+      "title": "目的と構成を決める",
+      "steps": [
+        {
+          "title": "ビューアーで担う範囲を決める",
+          "aim": "通読向けの HTML・Word・Excel では追いにくい「出典・未確認・誰がどこまで確認したか」を担う、と範囲を決める。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md" },
+          "ops": [
+            { "text": "扱いを 4 つに分ける", "heading": "■ 1. 目的と範囲", "columns": ["範囲", "扱い"], "rows": [["原本（本文・パラメータ・出典）", "読み取り専用"], ["確認状況", "利用者が入力・端末ごと"], ["最新仕様の取込と値の更新", "原本に重ねて保存"], ["原本そのものの更新", "!対象外"]] },
+            { "text": "外へ出るのは利用者の操作が起点の 2 つだけにする", "heading": "■ 通信", "lines": ["③ 出典の URL をブラウザーで開く", "⑦ Microsoft Learn のページを GET する"], "mark": "取込しなければ ①〜⑥ は通信なし" },
+            { "text": "利用者の記録は %APPDATA% に分けて持つ", "files": ["review.json", "revisions.json", "fetch-state.json", "pages/"], "stamp": "範囲決定" }
+          ],
+          "ok": ["原本を書き換えない、という決めごとが設計書にある"],
+          "pit": ["成果物フォルダーに記録を書くと、配布したときに利用者の記録が混ざる"],
+          "ref": ["kitting-research-viewer\\docs\\設計書.md", "kitting-research-viewer\\README.md"]
+        },
+        {
+          "title": "全体構成と 4 つのプロジェクトを決める",
+          "aim": "HTML → JSON → Core → 画面の流れにし、間違えると気づきにくい処理を Core に寄せて画面なしで試験できるようにする。",
+          "screen": { "type": "stage", "title": "全体構成" },
+          "ops": [
+            { "text": "データの流れを決める", "boxes": [ { "title": "HTML 3 冊", "text": "調査結果の原本", "tone": "gray" }, { "title": "build_data.py", "tone": "orange" }, { "title": "research-data.json", "text": "読み取り専用", "tone": "blue" }, { "title": "Core", "tone": "green" }, { "title": "App", "text": "7 タブ", "tone": "purple" } ], "flow": true },
+            { "text": "ソリューションに 4 つのプロジェクトを作る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（kitting-research-viewer）" }, "lines": ["> dotnet new sln -n KittingViewer --format slnx", "> dotnet new classlib -n KittingViewer.Core -o src\\KittingViewer.Core", "> dotnet new winforms -n KittingViewer.App -o src\\KittingViewer.App", "> dotnet new xunit -n KittingViewer.Tests -o tests\\KittingViewer.Tests", "> dotnet new winforms -n KittingViewer.UiSmoke -o tools\\KittingViewer.UiSmoke"] },
+            { "text": "できた構成を確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\kitting-research-viewer" }, "lines": ["kitting-research-viewer/", "  KittingViewer.slnx", "  build/build_data.py", "  docs/設計書.md", "  src/KittingViewer.Core/", "  src/KittingViewer.App/", "  tests/KittingViewer.Tests/", "  tools/KittingViewer.UiSmoke/"], "stamp": "4 プロジェクト" }
+          ],
+          "ok": ["画面側にデータ処理を持たせない構成になっている"],
+          "pit": ["UiSmoke も WinForms（net10.0-windows）にしないと主画面を開けない"],
+          "ref": ["kitting-research-viewer\\KittingViewer.slnx", "kitting-research-viewer\\docs\\設計書.md"]
+        }
+      ]
+    },
+    {
+      "title": "調査結果を JSON にする",
+      "steps": [
+        {
+          "title": "HTML 3 冊から research-data.json を作る",
+          "aim": "整形済みの HTML の構造をそのまま JSON に写し、アプリ側では再解釈しないようにする。",
+          "screen": { "type": "editor", "title": "build\\build_data.py" },
+          "ops": [
+            { "text": "読み元と出力先を決める", "lines": ["SPEC = os.path.join(SRC_DIR, '01_technical_spec.html')", "PARAM = os.path.join(SRC_DIR, '02_parameter_sheet.html')", "SOURCE = os.path.join(SRC_DIR, '03_source_list.html')", "INDEX = os.path.join(SRC_DIR, 'index.html')"] },
+            { "text": "太字・等幅はランの配列で持ち、段落内改行は印を埋める", "lines": ["INLINE = {'strong', 'b', 'em', 'i', 'code', 'a', 'span', 'br'}", "BR = '\\u000b'   # 段落内改行のしるし"], "mark": "\\n と区別するため" },
+            { "text": "生成して件数を確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（kitting-research-viewer）" }, "lines": ["> python build\\build_data.py", "chapters=25 blocks=311 tables=39 params=477 groups=18 sources=51 flags=30", "+未解決の出典ID: なし"] },
+            { "text": "JSON を App に同梱し、出力先へコピーさせる", "screen": { "type": "editor", "title": "src\\KittingViewer.App\\KittingViewer.App.csproj" }, "lines": ["<None Update=\"Data\\research-data.json\">"], "stamp": "約 490 KB" }
+          ],
+          "ok": ["「未解決の出典ID: なし」と出る"],
+          "pit": ["HTML を直したら JSON を作り直す。⑦で書き換えた値は原本に戻らない"],
+          "ref": ["kitting-research-viewer\\build\\build_data.py", "kitting-research-viewer\\src\\KittingViewer.App\\Data\\research-data.json"]
+        }
+      ]
+    },
+    {
+      "title": "Core を作る",
+      "steps": [
+        {
+          "title": "データ模型と読み込み・検索を作る",
+          "aim": "JSON を型に読み込み、仕様書・パラメータ・出典をまとめて検索・絞り込みできるようにする。",
+          "screen": { "type": "editor", "title": "src\\KittingViewer.Core\\Models.cs" },
+          "ops": [
+            { "text": "JSON と同じ形のクラスを作る", "lines": ["public sealed class Run", "public sealed class Block", "public sealed class Chapter", "public sealed class ParamItem", "public sealed class SourceItem", "public sealed class ResearchData"] },
+            { "text": "ResearchStore で読み込み、Query で絞り込む", "files": ["ResearchStore.cs", "Query.cs"] },
+            { "text": "絞り込みの条件をそろえる", "boxes": [ { "title": "区分", "tone": "blue" }, { "title": "フラグ", "text": "未確認／非サポート／変更不可", "tone": "orange" }, { "title": "確認状況", "tone": "green" }, { "title": "キーワード", "tone": "gray" } ], "stamp": "画面なしで試せる" }
+          ],
+          "ok": ["別の JSON をパス指定でも読める（引数で渡す）"],
+          "pit": ["色や字間は模型に持たせない。表示側の責任にする"],
+          "ref": ["kitting-research-viewer\\src\\KittingViewer.Core\\Models.cs", "kitting-research-viewer\\src\\KittingViewer.Core\\ResearchStore.cs", "kitting-research-viewer\\src\\KittingViewer.Core\\Query.cs"]
+        },
+        {
+          "title": "確認状況・書き出し・集計を作る",
+          "aim": "パラメータごとの確認状況を端末に残し、CSV 書き出しと区分別の集計を Core で行う。",
+          "screen": { "type": "editor", "title": "src\\KittingViewer.Core\\ReviewStore.cs" },
+          "ops": [
+            { "text": "状況を 4 値に決める", "boxes": [ { "title": "未着手", "tone": "gray" }, { "title": "確認中", "tone": "orange" }, { "title": "確認済", "tone": "green" }, { "title": "対象外", "tone": "neutral" } ] },
+            { "text": "既定値のままの記録は保存しない", "lines": ["ReviewEntry: 状況・メモ・確認者・更新日時", "すべて既定値なら IsEmpty → 保存しない"], "style": "bullets" },
+            { "text": "CSV は BOM 付き UTF-8、セル内改行は空白にする", "screen": { "type": "editor", "title": "src\\KittingViewer.Core\\Exporter.cs" }, "lines": ["\\r\\n を先に置換し、空白 2 個にしない"], "style": "plain" },
+            { "text": "区分見出しの件数と実データの件数を並べる", "screen": { "type": "editor", "title": "src\\KittingViewer.Core\\Stats.cs" }, "lines": ["Stats.GroupCounts: Declared と Actual"], "style": "plain", "stamp": "記録と集計" }
+          ],
+          "ok": ["review.json に触った項目だけが残る"],
+          "pit": ["BOM を付けないと Excel で日本語が化ける"],
+          "ref": ["kitting-research-viewer\\src\\KittingViewer.Core\\ReviewStore.cs", "kitting-research-viewer\\src\\KittingViewer.Core\\Exporter.cs", "kitting-research-viewer\\src\\KittingViewer.Core\\Stats.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（7 タブ）",
+      "steps": [
+        {
+          "title": "本文を描く BlockView と棒グラフを作る",
+          "aim": "標準部品だけで HTML 版と同じ体裁を描き、範囲選択してコピーもできるようにする。",
+          "screen": { "type": "editor", "title": "src\\KittingViewer.App\\Controls\\BlockView.cs" },
+          "ops": [
+            { "text": "段落と箇条書きは枠なし・読み取り専用の RichTextBox にする", "lines": ["ContentsResized で高さを実測して詰める"], "style": "bullets" },
+            { "text": "表は DataGridView、注意枠は色帯付きの Panel にする", "boxes": [ { "title": "段落", "text": "RichTextBox", "tone": "blue" }, { "title": "表", "text": "DataGridView", "tone": "green" }, { "title": "注意枠", "text": "Panel＋色帯", "tone": "orange" } ] },
+            { "text": "キーワードを #FFF176 で塗る", "lines": ["SelectionBackColor = #FFF176"], "style": "plain" },
+            { "text": "BarChart は OnPaint で自前描画する", "screen": { "type": "editor", "title": "src\\KittingViewer.App\\Controls\\BarChart.cs" }, "lines": ["[DesignerSerializationVisibility(Hidden)]"], "style": "code", "mark": "付けないと WFO1000 で失敗", "stamp": "自作コントロール" }
+          ],
+          "ok": ["表と段落を選択してコピーできる"],
+          "pit": ["表の描画後に ClearSelection しないと先頭セルが選択色で塗られる"],
+          "ref": ["kitting-research-viewer\\src\\KittingViewer.App\\Controls\\BlockView.cs", "kitting-research-viewer\\src\\KittingViewer.App\\Controls\\BarChart.cs"]
+        },
+        {
+          "title": "① 〜 ⑥ のタブを組み立てる",
+          "aim": "技術仕様書・パラメータ一覧・出典一覧・横断検索・サマリ・確認状況の 6 タブで、読む・探す・記録するをそろえる。",
+          "screen": { "type": "viewer", "title": "Windows 端末キッティング方式 調査結果ビューアー" },
+          "ops": [
+            { "text": "タブを並べる", "boxes": [ { "title": "① 技術仕様書", "tone": "blue" }, { "title": "② パラメータ一覧", "tone": "green" }, { "title": "③ 出典一覧", "tone": "green" }, { "title": "④ 横断検索", "tone": "purple" }, { "title": "⑤ サマリ", "tone": "gray" }, { "title": "⑥ 確認状況", "tone": "orange" } ] },
+            { "text": "② で 1 件を選び、確認状況とメモを記録する", "screen": { "type": "viewer", "title": "② パラメータ一覧" }, "fields": [ { "label": "状況", "value": "確認済" }, { "label": "確認者", "value": "（入力者）" } ], "button": "保存" },
+            { "text": "④ の結果から該当タブの該当位置へ飛ぶ", "screen": { "type": "viewer", "title": "④ 横断検索" }, "lines": ["「Sysprep」: 54 件（仕様書 25／パラメータ 24／出典 5）"], "style": "plain", "click": "ダブルクリック" },
+            { "text": "状態バーを最初に作る", "screen": { "type": "editor", "title": "src\\KittingViewer.App\\MainForm.cs" }, "lines": ["// BuildUi() では状態バーを最初に作る", "// 各タブの初期表示が RefreshStatus() を呼ぶ"], "stamp": "6 タブ" }
+          ],
+          "ok": ["⑤ と ⑥ はタブを切り替えるたびに確認状況を読み直す"],
+          "pit": ["状態バーを後から作ると構築中に NullReferenceException で落ちる", "確認状況は自動保存しない（明示操作と終了時だけ）"],
+          "ref": ["kitting-research-viewer\\src\\KittingViewer.App\\MainForm.cs", "kitting-research-viewer\\src\\KittingViewer.App\\MainForm.Params.cs", "kitting-research-viewer\\src\\KittingViewer.App\\MainForm.Search.cs", "kitting-research-viewer\\src\\KittingViewer.App\\MainForm.Review.cs"]
+        }
+      ]
+    },
+    {
+      "title": "最新仕様の取込を足す（⑦）",
+      "steps": [
+        {
+          "title": "出典 51 件を Microsoft Learn から取り直す",
+          "aim": "同時 4 本で出典を取り直し、ページの更新日と本文を端末に保存して、以後は通信せずに照合できるようにする。",
+          "screen": { "type": "editor", "title": "src\\KittingViewer.Core\\LearnClient.cs" },
+          "ops": [
+            { "text": "User-Agent を必ず名乗る", "lines": ["// User-Agent を付けない要求を拒む配信元がある", "_http.DefaultRequestHeaders.Add(\"User-Agent\", UserAgent);"] },
+            { "text": "同時に取りに行く数を絞る", "screen": { "type": "editor", "title": "src\\KittingViewer.Core\\RefreshRunner.cs" }, "lines": ["using var gate = new SemaphoreSlim(Math.Max(1, Parallelism));"], "mark": "同時 4 本・失敗は 1 回だけ再試行" },
+            { "text": "出典の判定を決める", "columns": ["判定", "意味"], "rows": [["+変更なし", "ms.date／updated_at が同じ"], ["?ページ更新あり", "記録から Learn 側が変化"], ["更新日を反映済", "文書更新日を書き換えた"], ["!取得失敗", "HTTP エラー・本文なし"]] },
+            { "text": "取込結果と本文を保存する", "files": ["fetch-state.json", "pages/S-01.txt", "pages/S-51.txt"], "stamp": "51 件取込" }
+          ],
+          "ok": ["2 回目からは保存した本文で照合と抜粋ができる"],
+          "pit": ["利用者の入力は送らない。送るのは User-Agent だけ"],
+          "ref": ["kitting-research-viewer\\src\\KittingViewer.Core\\LearnClient.cs", "kitting-research-viewer\\src\\KittingViewer.Core\\LearnHtml.cs", "kitting-research-viewer\\src\\KittingViewer.Core\\RefreshRunner.cs", "kitting-research-viewer\\src\\KittingViewer.Core\\RefreshStore.cs"]
+        },
+        {
+          "title": "記録した値が本文に残っているかを照合する",
+          "aim": "値から数値と英字の語を取り出し、書き方の違いを吸収したうえで本文にあるかを見て、要確認を人に回す。",
+          "screen": { "type": "editor", "title": "src\\KittingViewer.Core\\ValueMatcher.cs" },
+          "ops": [
+            { "text": "照合語を作る（1 桁の数字は使わない）", "lines": ["全角→半角、桁区切りのカンマを外す", "「、」「・」は空白に置き換える", "数値が無ければ英字の語を最大 6 語"], "style": "bullets" },
+            { "text": "書き方の違いを吸収する", "columns": ["吸収するもの", "例"], "rows": [["日付", "2026-01-06 ↔ January 6, 2026"], ["略語", "ConfigMgr ↔ Configuration Manager"], ["ハイフン", "Wi-Fi ↔ Wi Fi"], ["概数", "（約 …）の括弧内は見ない"]] },
+            { "text": "値を判定する", "columns": ["判定", "扱い"], "rows": [["+一致", "全語あり"], ["?一部一致", "要確認"], ["!見当たらない", "要確認"], ["照合不能", "人の目に回す"]], "stamp": "照合" }
+          ],
+          "ok": ["実通信で 一致 361／照合不能 112／要確認 0 になる"],
+          "pit": ["空白まで詰めると「Windows Update」が 1 語に化けて当たらない"],
+          "ref": ["kitting-research-viewer\\src\\KittingViewer.Core\\ValueMatcher.cs", "kitting-research-viewer\\src\\KittingViewer.Core\\RefreshReport.cs"]
+        },
+        {
+          "title": "値を書き換え、出典の更新日を反映する",
+          "aim": "原本を残したまま更新後の値を重ねて持ち、② で両方を見比べ、いつでも原本へ戻せるようにする。",
+          "screen": { "type": "viewer", "title": "⑦ 最新仕様の取込" },
+          "ops": [
+            { "text": "［Microsoft Learn から取り込む］を押す", "button": "Microsoft Learn から取り込む", "click": "クリック" },
+            { "text": "要確認の値を選び、新しい値と理由を入れて保存する", "fields": [ { "label": "新しい値", "value": "（原典を読んで決める）" }, { "label": "理由", "value": "Learn の記載が変わったため" } ], "button": "更新を保存" },
+            { "text": "② では更新後の値と原本を両方見せる", "screen": { "type": "viewer", "title": "② パラメータ一覧" }, "lines": ["更新後の値（原本: …）", "［原本に戻す］でいつでも戻せる"], "style": "bullets" },
+            { "text": "ページ更新ありの出典の文書更新日をまとめて反映する", "screen": { "type": "editor", "title": "src\\KittingViewer.Core\\RevisionStore.cs" }, "lines": ["revisions.json: 書き換えた値", "　　　　　　　　出典の文書更新日"], "style": "plain", "stamp": "原本は残る" }
+          ],
+          "ok": ["照合は更新後の値に対して行われる"],
+          "pit": ["値は自動で書き換えない。抜粋（前後 70 字）を読んで人が決める"],
+          "ref": ["kitting-research-viewer\\src\\KittingViewer.Core\\RevisionStore.cs", "kitting-research-viewer\\src\\KittingViewer.App\\MainForm.Refresh.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "単体試験を流す",
+          "aim": "データの整合・検索・確認状況・CSV・⑦の解析と照合を、通信なしの xUnit 103 件で確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（kitting-research-viewer）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet test tests\\KittingViewer.Tests\\KittingViewer.Tests.csproj"], "progress": "テスト 103 件" },
+            { "text": "実データの件数を確かめる", "columns": ["項目", "期待値"], "rows": [["章", "25"], ["パラメータ", "477"], ["出典", "51"], ["出典 ID の未解決", "+0"]] },
+            { "text": "合格を確かめる", "lines": ["+成功! -失敗: 0、合格: 103"], "stamp": "テスト合格" }
+          ],
+          "ok": ["103 件すべて合格・通信なし"],
+          "pit": ["区分見出しの宣言件数と実データの件数のずれもテストで拾う"],
+          "ref": ["kitting-research-viewer\\tests\\KittingViewer.Tests\\ResearchStoreTests.cs", "kitting-research-viewer\\tests\\KittingViewer.Tests\\RefreshTests.cs", "kitting-research-viewer\\tests\\KittingViewer.Tests\\ReviewStoreTests.cs"]
+        },
+        {
+          "title": "UiSmoke で画面を実際に操作して確かめる",
+          "aim": "実データで主画面を開いて 20 項目を操作・判定し、スクリーンショットとレポートを残す。⑦は模擬と実通信の両方で流す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（kitting-research-viewer）" },
+          "ops": [
+            { "text": "模擬の取込で流す（ページ更新あり 2 件・失敗 1 件をわざと作る）", "lines": ["> KittingViewer.UiSmoke.exe build\\screenshots"] },
+            { "text": "⑦だけ実通信で流す", "lines": ["> KittingViewer.UiSmoke.exe build\\live-screenshots --live"] },
+            { "text": "レポートで 20 項目を確かめる", "screen": { "type": "doc", "title": "build\\live-screenshots\\ui-smoke-report.txt" }, "lines": ["*OK ① 全 25 章を続けて開く（表 39 個）", "*OK ② 全 477 件", "*OK ③ S-12 を根拠にするパラメータ 6 件", "*OK ④ 「Sysprep」54 件", "*OK ⑦ 変更なし 51／取得失敗 0"], "style": "plain", "stamp": "20 項目 OK" }
+          ],
+          "ok": ["20 項目すべて OK・PNG 19 枚が残る"],
+          "pit": ["記録は出力フォルダーの一時ファイルに書き、利用者の記録に触らない"],
+          "ref": ["kitting-research-viewer\\tools\\KittingViewer.UiSmoke\\Program.cs", "kitting-research-viewer\\tools\\KittingViewer.UiSmoke\\FakeLearnClient.cs", "kitting-research-viewer\\build\\live-screenshots\\ui-smoke-report.txt"]
+        },
+        {
+          "title": "start.cmd で起動できるようにする",
+          "aim": "ダブルクリックで Release ビルドしてから起動し、2 回目以降も差分ビルドだけで数秒で立ち上がるようにする。",
+          "screen": { "type": "editor", "title": "start.cmd" },
+          "ops": [
+            { "text": "ビルドしてから起動する", "lines": ["echo [1/2] ビルドしています...", "dotnet build KittingViewer.slnx -c Release -v q --nologo", "echo [2/2] 起動します...", "start \"\" \"%EXE%\""] },
+            { "text": "失敗したら SDK の確認を促して止める", "lines": ["ビルドに失敗しました。.NET 10 SDK が…"], "style": "plain" },
+            { "text": "start.cmd をダブルクリックして起動する", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\kitting-research-viewer" }, "files": ["build/", "docs/", "src/", "tests/", "tools/", "README.md", "start.cmd"], "click": "ダブルクリック", "stamp": "起動" }
+          ],
+          "ok": ["7 つのタブがそろった主画面が開く"],
+          "pit": [".NET 10 SDK が無い PC では起動できない"],
+          "ref": ["kitting-research-viewer\\start.cmd", "kitting-research-viewer\\README.md"]
+        }
+      ]
+    }
+  ]
+}

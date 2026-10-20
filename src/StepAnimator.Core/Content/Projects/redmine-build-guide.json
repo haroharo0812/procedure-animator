@@ -1,0 +1,226 @@
+{
+  "id": "redmine-build-guide",
+  "title": "Linux サーバー / Redmine 構築・設定・運用手順書",
+  "category": "構築手順書（サーバー・基盤・自動化）",
+  "kind": "mixed",
+  "summary": "本番想定の第I編（全26章）と WSL 学習環境の第II編（全20章）を Node.js の docx で生成し、WSL 上に Redmine 7.0.1 を実際に構築して検証結果を 1.4 版まで反映、起動用 PowerShell も添えた流れ",
+  "tech": ["JavaScript", "docx（npm）", "Word", "WSL2", "PowerShell", "Redmine", "PostgreSQL"],
+  "chapters": [
+    {
+      "title": "範囲と方針を決める",
+      "steps": [
+        {
+          "title": "2 編の構成を決める",
+          "aim": "本番サーバー向けの第I編と、WSL で試すための第II編に分けて書くと決める。",
+          "screen": { "type": "doc", "title": "構成メモ.md - メモ帳" },
+          "ops": [
+            { "text": "文書番号と章の数を決める", "columns": ["文書番号", "編", "章"], "rows": [["RM-LNX-2026-01", "第I編 Linux サーバー", "26"], ["RM-WSL-2026-01", "第II編 WSL 学習環境", "20"]] },
+            { "text": "第I編を構築・設定・運用・付録に割る", "boxes": [{ "title": "構築", "text": "8 章", "tone": "blue" }, { "title": "設定", "text": "8 章", "tone": "green" }, { "title": "運用", "text": "8 章", "tone": "orange" }, { "title": "付録", "text": "2 章", "tone": "gray" }], "flow": true },
+            { "text": "対象のソフトウェアを決める", "heading": "■ 対象", "lines": ["Redmine 7.0 系（7.0.1）", "Ubuntu 26.04 LTS・AlmaLinux 10", "PostgreSQL／Puma／nginx"] },
+            { "text": "記述の確かさを 3 つに分けて書くと決める", "columns": ["区分", "意味"], "rows": [["【公式】", "一次情報に記載あり"], ["【実測】", "作成時に実際に確認"], ["【推奨】", "明示がない本書の推奨"]], "stamp": "方針決定" }
+          ],
+          "ok": ["2 編の文書番号・章数・対象・確度の区分が決まっている"],
+          "pit": ["確度の区分がないと、推奨と公式の記載が読み手に区別できない"],
+          "ref": ["redmine-build-guide\\build\\build_docx.js（coverRows）", "redmine-build-guide\\README.md"]
+        },
+        {
+          "title": "出典を集める",
+          "aim": "Redmine 公式 Wiki・公式リポジトリなどの一次情報を、参照日をそろえて集める。",
+          "screen": { "type": "browser", "title": "https://www.redmine.org/" },
+          "ops": [
+            { "text": "最新の安定版と公開日を確かめる", "lines": ["Redmine 7.0.1（2026-08-26 リリース）"], "style": "plain", "mark": "版数は導入時点で読み替え" },
+            { "text": "出典を番号付きで記録する", "columns": ["#", "出典"], "rows": [["1", "Redmine 公式 Wiki"], ["14", "Redmine の Gemfile"], ["18", "WSL のインストール（Learn）"], ["20", "WSL のネットワーク（Learn）"]] },
+            { "text": "参照日を 2026-09-22 にそろえる", "lines": ["出典 28 件・参照日 2026-09-22", "番号は第I編と第II編で共通"], "style": "bullets", "stamp": "28 件" }
+          ],
+          "ok": ["第26章の出典一覧と本文の [n] の番号が対応している"],
+          "pit": ["編ごとに番号を振り直すと、相互参照で番号がずれる"],
+          "ref": ["redmine-build-guide\\build\\content_linux_3.js（出典一覧）"]
+        }
+      ]
+    },
+    {
+      "title": "生成の仕組みを作る",
+      "steps": [
+        {
+          "title": "Word の体裁を作る engine.js",
+          "aim": "表紙・改訂履歴・目次・ヘッダー・表・注記枠を、SIer の仕様書の体裁で出せるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - build" },
+          "ops": [
+            { "text": "docx パッケージを入れる", "lines": ["> npm install docx", "+added … packages"], "mark": "docx ^9.7.1" },
+            { "text": "体裁の定数を決める", "screen": { "type": "editor", "title": "build\\engine.js" }, "lines": ["const JP = \"Yu Gothic\";", "const MONO = \"Consolas\";", "const ACCENT = \"1F4E79\";", "const CONTENT_W = 9600; // A4 本文幅", "const SZ_BODY = 21;     // 10.5pt"] },
+            { "text": "表紙・改訂履歴・目次・本文の順に組む", "lines": ["const children = [", "  ...coverPage(cfg),", "  ...revisionPage(cfg),", "  ...tocPage(),", "  ...bodyFromBlocks(blocks, cfg),", "];"] },
+            { "text": "ヘッダーに文書名と文書番号、フッターに配布区分を出す", "boxes": [{ "title": "ヘッダー", "text": "文書名 … RM-LNX-2026-01", "tone": "blue" }, { "title": "フッター", "text": "社内限・ページ番号", "tone": "gray" }], "stamp": "体裁完成" }
+          ],
+          "ok": ["本文幅 9600 DXA の中に表が収まる"],
+          "pit": ["engine.js は体裁だけを持つ。本文の中身は書かない"],
+          "ref": ["redmine-build-guide\\build\\engine.js", "redmine-build-guide\\build\\package.json"]
+        },
+        {
+          "title": "本文を短く書く DSL を作る",
+          "aim": "見出し・段落・表・注記を 1 行の関数で書けるようにし、本文の量を書きやすくする。",
+          "screen": { "type": "editor", "title": "build\\dsl.js" },
+          "ops": [
+            { "text": "ブロックを作る関数をそろえる", "lines": ["const h2 = (text, num) => ({ type: \"h2\", text, num });", "const p = (s) => ({ type: \"p\", runs: inline(s) });", "const pre = (text) => ({ type: \"pre\", … });", "const note = (...lines) => ({ type: \"callout\" … });"] },
+            { "text": "文の中の記法を runs に分ける", "columns": ["記法", "出力"], "rows": [["**太字**", "太字"], ["`コード`", "等幅"], ["[表示](URL)", "リンク"]] },
+            { "text": "表は比率と見出しと行で書く", "lines": ["table({ cols: [30, 34, 36],", "  head: [\"項目\", \"実測値\", \"備考\"],", "  rows: [[\"WSL\", \"2.7.14.0\", \"…\"]] })"], "stamp": "DSL 完成" }
+          ],
+          "ok": ["content_*.js がブロックの配列だけを返す"],
+          "pit": ["閉じ忘れた ** や ` はそのまま本文に残る。あとで lint で拾う"],
+          "ref": ["redmine-build-guide\\build\\dsl.js"]
+        }
+      ]
+    },
+    {
+      "title": "本文を書く",
+      "steps": [
+        {
+          "title": "第I編（Linux サーバー）を書く",
+          "aim": "OS の初期設定から PostgreSQL・Ruby・Redmine・Puma・nginx、運用・障害対応までを 26 章で書く。",
+          "screen": { "type": "explorer", "title": "redmine-build-guide\\build" },
+          "ops": [
+            { "text": "第I編を 3 つのファイルに分ける", "files": ["content_linux_1.js", "content_linux_2.js", "content_linux_3.js"] },
+            { "text": "構築の章を並べる", "screen": { "type": "doc", "title": "第I編 目次" }, "lines": ["第6章 データベースの構築（PostgreSQL）", "第7章 Ruby 実行環境の準備", "第8章 Redmine 本体の導入", "第9章 Puma と systemd", "第10章 Web サーバー（nginx）と TLS"], "style": "plain" },
+            { "text": "設定・運用の章を並べる", "lines": ["第18章 REST API と Webhook", "第19章 バックアップとリストア", "第21章 バージョンアップ", "第24章 トラブルシューティング", "第26章 出典一覧"], "style": "plain", "stamp": "26 章" }
+          ],
+          "ok": ["h2 の数が 26 になる"],
+          "pit": ["Redmine 7.0 では puma が test グループにある。Gemfile.local が要る"],
+          "ref": ["redmine-build-guide\\build\\content_linux_1.js", "redmine-build-guide\\build\\content_linux_3.js"]
+        },
+        {
+          "title": "第II編（WSL 学習環境）を書く",
+          "aim": "Windows 端末 1 台に Linux と Redmine を作り、第I編を試せる環境の手順を 20 章で書く。",
+          "screen": { "type": "editor", "title": "build\\content_wsl_1.js" },
+          "ops": [
+            { "text": "WSL の導入と更新の章を書く", "lines": ["PS> wsl --update", "PS> wsl --install -d Ubuntu-26.04 --no-launch"], "style": "terminal" },
+            { "text": "Redmine の導入手順を書く", "lines": ["$ sudo useradd -r -m -d /opt/redmine -s /bin/bash redmine", "$ curl -LO https://www.redmine.org/releases/redmine-7.0.1.tar.gz", "$ sudo rsync -a /tmp/redmine-7.0.1/ /opt/redmine/"], "style": "terminal" },
+            { "text": "学習シナリオを 14 本用意する", "columns": ["#", "シナリオ", "第I編"], "rows": [["1", "チケットの基本操作", "第2章"], ["8", "Git 連携", "16.2・16.5"], ["9", "REST API", "第18章"], ["11", "バックアップとリストア", "第19章"], ["14", "性能の観察", "第22章"]], "stamp": "20 章" }
+          ],
+          "ok": ["各シナリオに第I編の該当章が書かれている"],
+          "pit": ["第II編だけで閉じず、第I編の章へ必ず戻れるようにする"],
+          "ref": ["redmine-build-guide\\build\\content_wsl_1.js", "redmine-build-guide\\build\\content_wsl_2.js（学習シナリオ集）"]
+        }
+      ]
+    },
+    {
+      "title": "WSL で実際に構築する",
+      "steps": [
+        {
+          "title": "WSL を更新して Ubuntu を入れる",
+          "aim": "第II編の手順どおりに対象端末で構築し、書いた手順が通るかを確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell" },
+          "ops": [
+            { "text": "WSL を最新に上げる", "lines": ["> wsl --update", "> wsl --version", "WSL バージョン: 2.7.14.0"], "mark": "更新しないと 26.04 が起動しない" },
+            { "text": "Ubuntu 26.04 を入れる", "lines": ["> wsl --install -d Ubuntu-26.04 --no-launch"], "progress": "インストール" },
+            { "text": "wsl.conf で systemd とユーザーを設定する", "lines": ["[boot]", "systemd=true"], "style": "code" },
+            { "text": "PostgreSQL のクラスタのポートを確かめる", "lines": ["$ pg_lsclusters", "18  main  5433  online"], "mark": "5432 は他が使用中", "stamp": "下地完成" }
+          ],
+          "ok": ["systemd が running、PostgreSQL 18.6 が 5433 で動く"],
+          "pit": ["他のディストリビューションが 5432 を使っていると 5433 になる"],
+          "ref": ["redmine-build-guide\\build\\content_wsl_2.js（20.4 構築実績）"]
+        },
+        {
+          "title": "Redmine 7.0.1 を入れて起動する",
+          "aim": "gem を入れて DB を初期化し、Windows のブラウザからログイン画面が出るまで確かめる。",
+          "screen": { "type": "terminal", "title": "redmine@redmine-lab: /opt/redmine" },
+          "ops": [
+            { "text": "Gemfile.local に puma を足す", "lines": ["redmine$ cat > Gemfile.local <<'EOF'", "gem \"puma\"", "EOF"], "mark": "版は指定しない" },
+            { "text": "gem の置き場所を決めてから入れる", "lines": ["redmine$ bundle config set --local path vendor/bundle", "redmine$ bundle install"], "progress": "bundle install" },
+            { "text": "DB を作り、既定のデータを入れる", "lines": ["redmine$ RAILS_ENV=production bundle exec rake db:migrate", "redmine$ RAILS_ENV=production REDMINE_LANG=ja \\", "  bundle exec rake redmine:load_default_data"] },
+            { "text": "起動して Windows から開く", "lines": ["redmine$ RAILS_ENV=production bundle exec \\", "  rails server -b 0.0.0.0 -p 3000"], "screen": { "type": "browser", "title": "http://localhost:3000/" }, "fields": [{ "label": "ログイン", "value": "admin" }], "stamp": "HTTP 200" }
+          ],
+          "ok": ["http://localhost:3000/ が HTTP 200 で、admin でログインできる"],
+          "pit": ["path vendor/bundle を省くと Bundler::PermissionError で止まる", "Gemfile.local で版を指定すると Bundler が停止する"],
+          "ref": ["redmine-build-guide\\build\\content_wsl_1.js（Redmine の導入）"]
+        },
+        {
+          "title": "実機で分かったことを版に反映する",
+          "aim": "構築と学習シナリオ 8・9・11 を実機で通し、手順との違いを 1.1〜1.4 版に順に反映する。",
+          "screen": { "type": "editor", "title": "build\\build_docx.js（REV）" },
+          "ops": [
+            { "text": "版ごとの変更を改訂履歴に書く", "columns": ["版", "反映した内容"], "rows": [["1.0", "初版作成"], ["1.1", "実機構築の相違点"], ["1.2", "シナリオ8 Git 連携"], ["1.3", "シナリオ9 REST API"], ["1.4", "シナリオ11 バックアップ"]] },
+            { "text": "構築実績の表を第II編 20.4 節に足す", "columns": ["項目", "実測値"], "rows": [["Ruby", "3.3.8"], ["Bundler", "4.0.21"], ["Redmine", "7.0.1"], ["アセット", "167 ファイル"], ["占有容量", "約 212 MB"]] },
+            { "text": "各記述に【実測】を付ける", "lines": ["所要時間は全体で概ね 1 時間【実測】"], "style": "bullets", "stamp": "1.4 版" }
+          ],
+          "ok": ["改訂履歴に 1.0〜1.4 の 5 行があり、表紙の版数が 1.4"],
+          "pit": ["pg_dump/pg_restore もポートを明示しないと 5432 に向かう"],
+          "ref": ["redmine-build-guide\\build\\build_docx.js", "redmine-build-guide\\build\\content_wsl_2.js"]
+        }
+      ]
+    },
+    {
+      "title": "生成して仕上げる",
+      "steps": [
+        {
+          "title": "本文を検査してから生成する",
+          "aim": "列数の食い違いや記法の残りを lint で拾い、2 つの docx を書き出す。",
+          "screen": { "type": "terminal", "title": "ターミナル - build" },
+          "ops": [
+            { "text": "本文ブロックを検査する", "lines": ["> node lint.js", "+issues 0"], "mark": "列数・未処理の記法・空セル" },
+            { "text": "2 つの Word を生成する", "lines": ["> node build_docx.js", "OK RM-LNX-2026-01_… KB  章=26 表=…", "OK RM-WSL-2026-01_… KB  章=20 表=…"] },
+            { "text": "片方だけ作り直すときは ONLY を使う", "lines": ["> $env:ONLY=\"RM-WSL\"; node build_docx.js"], "stamp": "生成完了" }
+          ],
+          "ok": ["issues 0 で、章=26 と 章=20 が出る"],
+          "pit": ["出力先は DOCX_OUT で変えられる。既定はフォルダー直下"],
+          "ref": ["redmine-build-guide\\build\\lint.js", "redmine-build-guide\\build\\build_docx.js"]
+        },
+        {
+          "title": "ZIP を詰め直し、Word で目次を更新する",
+          "aim": "Word が開けない事象を避けて目次とフィールドを確定させ、必要なら PDF も出す。",
+          "screen": { "type": "terminal", "title": "ターミナル - redmine-build-guide" },
+          "ops": [
+            { "text": "ディレクトリ項目を除いて詰め直す", "lines": ["> python build\\repack.py", "repacked (… dir entries removed): RM-LNX-…"] },
+            { "text": "Word を裏で動かして目次を更新する", "lines": ["> powershell -ExecutionPolicy Bypass -File build\\word_finalize.ps1", "RM-LNX-2026-01_…  OK pages=… (試行1)"] },
+            { "text": "Word が落ちたときの立て直しを入れておく", "screen": { "type": "editor", "title": "build\\word_finalize.ps1" }, "lines": ["# Resiliency キーが残ると COM が 0x800706BE", "Get-Process WINWORD | Stop-Process -Force", "Remove-Item $ResKey -Recurse -Force"], "note": { "title": "3 回まで試す", "text": "失敗したら Word を落として作り直す", "tone": "orange" }, "stamp": "仕上げ完了" }
+          ],
+          "ok": ["2 つとも OK pages= と出て、目次にページ番号が入る"],
+          "pit": ["大きい文書の PDF 出力は Word が落ちやすい。-Pdf は必要なときだけ"],
+          "ref": ["redmine-build-guide\\build\\repack.py", "redmine-build-guide\\build\\word_finalize.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "起動用スクリプトを添える",
+      "steps": [
+        {
+          "title": "設定と共通処理を作る",
+          "aim": "ディストリビューション名・配置先・ポートを 1 か所にまとめ、見つからなければ自動で探す。",
+          "screen": { "type": "editor", "title": "launcher\\config.ps1" },
+          "ops": [
+            { "text": "第II編の構成に合わせた設定を書く", "lines": ["Distro      = 'Ubuntu-26.04'", "RedmineRoot = '/opt/redmine'", "Port        = 3000", "Url         = 'http://localhost:3000/'", "WaitSeconds = 120"] },
+            { "text": "/opt/redmine を持つものを探す処理を書く", "screen": { "type": "editor", "title": "launcher\\common.ps1" }, "lines": ["function Resolve-RedmineDistro {", "  if ($all -contains $Cfg.Distro) { return … }", "  # 無ければ /opt/redmine を持つものを探す", "}"], "mark": "docker-desktop は除く" },
+            { "text": "OK・NG の表示をそろえる", "lines": ["Write-Ok  → 緑の OK", "Write-Ng  → 赤の NG"], "style": "bullets", "stamp": "共通化" }
+          ],
+          "ok": ["名前を変えて入れても /opt/redmine から自動で見つかる"],
+          "pit": ["nginx を前段に置いたら Port を 8080 に変える"],
+          "ref": ["redmine-build-guide\\launcher\\config.ps1", "redmine-build-guide\\launcher\\common.ps1"]
+        },
+        {
+          "title": "起動・停止・状態確認をそろえる",
+          "aim": "WSL 起動 → Redmine 起動 → ブラウザ表示を 1 回で行い、止めるときは他を巻き込まない。",
+          "screen": { "type": "explorer", "title": "redmine-build-guide\\launcher" },
+          "ops": [
+            { "text": "スクリプトを役割ごとに分ける", "files": ["1_start_wsl.ps1", "2_start_redmine.ps1", "3_open_browser.ps1", "start_all.ps1", "status.ps1", "stop_all.ps1"] },
+            { "text": "一括起動を実行する", "screen": { "type": "terminal", "title": "Redmine 学習環境 一括起動" }, "lines": ["== ① ディストリビューション 'Ubuntu-26.04' を起動", "   OK  起動済み", "== ② PostgreSQL と Redmine を起動", "   OK  応答あり", "== ③ ブラウザで http://localhost:3000/ を開く"] },
+            { "text": "停止は wsl -t で対象だけ止める", "lines": ["== ディストリビューション 'Ubuntu-26.04' を終了（wsl -t）", "   OK  'Ubuntu-26.04' を停止しました。"], "mark": "wsl --shutdown は使わない", "stamp": "起動・停止 OK" }
+          ],
+          "ok": ["start_all でブラウザにログイン画面が出る", "stop_all のあとも Docker Desktop は動いたまま"],
+          "pit": ["応答しないときは待ち受け状況とログ末尾 20 行を出して止める"],
+          "ref": ["redmine-build-guide\\launcher\\start_all.ps1", "redmine-build-guide\\launcher\\stop_all.ps1", "redmine-build-guide\\launcher\\status.ps1"]
+        },
+        {
+          "title": "README をまとめる",
+          "aim": "収録ファイルと同梱物、生成方法を README に書き、フォルダーを見ただけで分かるようにする。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "収録ファイルを表にする", "columns": ["ファイル", "形式"], "rows": [["RM-LNX-2026-01_…手順書.docx", "Word"], ["RM-WSL-2026-01_…手順書.docx", "Word"]] },
+            { "text": "同梱物を種類ごとに数える", "lines": ["JavaScript 9 件 / PowerShell 9 件", "Python 1 件 / JSON 2 件 / アイコン 1 件"], "style": "bullets" },
+            { "text": "記載は作成時点の内容だと書き添える", "lines": ["利用時は最新の公式情報で確認する"], "style": "bullets", "stamp": "完成" }
+          ],
+          "ok": ["README の件数がフォルダーの中身と合っている"],
+          "pit": ["node_modules は README の件数に数えない"],
+          "ref": ["redmine-build-guide\\README.md"]
+        }
+      ]
+    }
+  ]
+}

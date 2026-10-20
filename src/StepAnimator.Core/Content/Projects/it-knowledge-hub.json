@@ -1,0 +1,226 @@
+{
+  "id": "it-knowledge-hub",
+  "title": "IT Knowledge Hub",
+  "category": "業務システム（C# / .NET）",
+  "kind": "dev",
+  "summary": "IT の情報共有とお仕事依頼の受付を 1 つにまとめた Web サイトを ASP.NET Core MVC と EF Core で作り、公開範囲の判定を 1 か所に集め、受付番号と照会キーでチケットを追えるようにし、110 件のテストと設計書・操作手順書まで仕上げた流れ",
+  "tech": ["C#", ".NET 10", "ASP.NET Core MVC", "EF Core 10", "ASP.NET Core Identity", "SQL Server LocalDB", "Markdig", "xUnit"],
+  "chapters": [
+    {
+      "title": "要件と環境を決める",
+      "steps": [
+        {
+          "title": "サイトの役割と画面を決める",
+          "aim": "情報共有（ナレッジ）と依頼受付（チケット）を 1 つのサイトにまとめ、公開側と管理コンソールの画面を決める。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "サイトの 2 つの役割を決める", "boxes": [ { "title": "ナレッジ", "text": "IT 全般の記事を公開", "tone": "blue" }, { "title": "依頼受付", "text": "チケット発行と進捗照会", "tone": "green" } ] },
+            { "text": "公開側の URL を決める", "columns": ["URL", "内容"], "rows": [["/knowledge", "ナレッジ一覧"], ["/knowledge/{スラッグ}", "記事本文"], ["/s/{トークン}", "リンク限定記事"], ["/request", "依頼チケットの発行"], ["/track", "受付番号と照会キーで照会"]] },
+            { "text": "管理コンソールを Admin ロール限定にする", "heading": "■ /Admin", "lines": ["ダッシュボード・依頼チケット・ナレッジ記事", "カテゴリ / タグ・提供メニュー・実績・スキル", "サイト設定・メンバー・操作履歴"] },
+            { "text": "将来は IaaS に載せ、まずはローカルで動かすと決める", "note": { "title": "外部 CDN なし", "text": "CSS / JS はすべて同梱。閉じたネットワークでも動く", "tone": "orange" }, "stamp": "要件決定" }
+          ],
+          "ok": ["公開側と管理コンソールの画面一覧がそろっている"],
+          "pit": ["依頼の本文や依頼者の情報が公開側に出ない作りを最初から前提にする"],
+          "ref": ["it-knowledge-hub\\README.md", "it-knowledge-hub\\docs\\IT_Knowledge_Hub_設計書.html"]
+        },
+        {
+          "title": "プロジェクトと専用 DB を用意する",
+          "aim": "Web と Tests の 2 プロジェクトを作り、このアプリだけの LocalDB インスタンス ItHub を使う。",
+          "screen": { "type": "editor", "title": "ItHub.slnx" },
+          "ops": [
+            { "text": "src と tests に分けてソリューションに入れる", "lines": ["<Folder Name=\"/src/\">", "  <Project Path=\"src/ItHub.Web/ItHub.Web.csproj\" />", "<Folder Name=\"/tests/\">", "  <Project Path=\"tests/ItHub.Tests/ItHub.Tests.csproj\" />"] },
+            { "text": "Web に EF Core・Identity・Markdig を入れる", "screen": { "type": "editor", "title": "src\\ItHub.Web\\ItHub.Web.csproj" }, "lines": ["<PackageReference Include=\"Markdig\" Version=\"1.3.2\" />", "<PackageReference Include=\"Microsoft.AspNetCore.Identity", "                  .EntityFrameworkCore\" Version=\"10.0.12\" />", "<PackageReference Include=\"Microsoft.EntityFrameworkCore", "                  .SqlServer\" Version=\"10.0.12\" />"] },
+            { "text": "専用のインスタンスを作る", "screen": { "type": "terminal", "title": "ターミナル - コマンド プロンプト（it-knowledge-hub）" }, "lines": ["> sqllocaldb create ItHub -s"] },
+            { "text": "接続先と制限値を appsettings.json に書く", "screen": { "type": "editor", "title": "src\\ItHub.Web\\appsettings.json" }, "lines": ["\"Default\": \"Server=(localdb)\\\\ItHub;Database=ItHubDb;…\"", "\"AttachmentPath\": \"App_Data/attachments\"", "\"TicketSubmitPerWindow\": 5,", "\"TrackLookupPerWindow\": 20,", "\"WindowMinutes\": 10"], "stamp": "環境準備" }
+          ],
+          "ok": ["接続文字列が (localdb)\\ItHub を指している"],
+          "pit": ["既存の SQL Server インスタンスを使わず、アプリ専用のものを作る"],
+          "ref": ["it-knowledge-hub\\ItHub.slnx", "it-knowledge-hub\\src\\ItHub.Web\\ItHub.Web.csproj", "it-knowledge-hub\\src\\ItHub.Web\\appsettings.json"]
+        }
+      ]
+    },
+    {
+      "title": "データを作る",
+      "steps": [
+        {
+          "title": "モデルと DbContext を作る",
+          "aim": "記事・分類・チケット・実績・設定・監査ログのエンティティを作り、利用者は Identity で管理する。",
+          "screen": { "type": "editor", "title": "src\\ItHub.Web\\Data\\AppDbContext.cs" },
+          "ops": [
+            { "text": "テーブルを用途ごとに用意する", "columns": ["用途", "DbSet"], "rows": [["ナレッジ", "Articles・Categories・Tags・ArticleTags"], ["チケット", "Tickets・TicketComments・TicketEvents"], ["チケット", "TicketAttachments・TicketSequences"], ["サイト", "ServiceOfferings・WorkItems・Skills"], ["設定・監査", "SiteSettings・AuditLogs"]] },
+            { "text": "利用者は IdentityUser を広げる", "screen": { "type": "editor", "title": "src\\ItHub.Web\\Models\\AppUser.cs" }, "lines": ["public class AppUser : IdentityUser"] },
+            { "text": "公開範囲を 4 段階、公開状態を 3 つにする", "screen": { "type": "editor", "title": "src\\ItHub.Web\\Models\\Enums.cs" }, "columns": ["公開範囲", "見える人"], "rows": [["Public", "誰でも"], ["Unlisted", "共有 URL を知る人"], ["Members", "ログイン済みメンバー"], ["Private", "管理者のみ"]], "mark": "下書き / 公開中 / アーカイブ", "stamp": "モデル完成" }
+          ],
+          "ok": ["公開範囲（Visibility）と公開状態（Status）が別の列になっている"],
+          "pit": ["利用者とチケットの外部キーは NO ACTION。利用者は削除せず無効化で運用する"],
+          "ref": ["it-knowledge-hub\\src\\ItHub.Web\\Data\\AppDbContext.cs", "it-knowledge-hub\\src\\ItHub.Web\\Models\\Content.cs", "it-knowledge-hub\\src\\ItHub.Web\\Models\\Ticket.cs"]
+        },
+        {
+          "title": "マイグレーションと初期データを用意する",
+          "aim": "マイグレーションでスキーマを作り、初回起動時に適用と初期データの投入が自動で行われるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（it-knowledge-hub）" },
+          "ops": [
+            { "text": "最初のマイグレーションを作る", "lines": ["> dotnet ef migrations add InitialCreate", "    --project src\\ItHub.Web -o Data\\Migrations"], "files": ["20260909234730_InitialCreate.cs", "AppDbContextModelSnapshot.cs"] },
+            { "text": "起動時にスキーマを適用し、初期データを入れる", "screen": { "type": "editor", "title": "src\\ItHub.Web\\Data\\DbSeeder.cs" }, "boxes": [ { "title": "マイグレーション適用", "tone": "blue" }, { "title": "管理者とメンバー", "text": "appsettings の Seed", "tone": "green" }, { "title": "記事・分類・提供メニュー", "tone": "gray" } ], "flow": true },
+            { "text": "初期アカウントは Seed セクションで変えられるようにする", "lines": ["\"AdminEmail\": \"admin@localhost\",", "\"MemberEmail\": \"member@localhost\","], "style": "code", "mark": "公開前に必ず変更", "stamp": "初期データ" }
+          ],
+          "ok": ["空の ItHubDb で起動するとテーブルと初期データができる"],
+          "pit": ["初期パスワードを appsettings.json に平文で置くのはローカルだけにする"],
+          "ref": ["it-knowledge-hub\\src\\ItHub.Web\\Data\\Migrations\\20260909234730_InitialCreate.cs", "it-knowledge-hub\\src\\ItHub.Web\\Data\\DbSeeder.cs"]
+        }
+      ]
+    },
+    {
+      "title": "公開範囲とチケットの仕組みを作る",
+      "steps": [
+        {
+          "title": "公開範囲の判定を 1 か所に集める",
+          "aim": "一覧に載せてよいかと、直接開いてよいかを VisibilityPolicy だけで判定し、判定の直し忘れによる漏えいを防ぐ。",
+          "screen": { "type": "editor", "title": "src\\ItHub.Web\\Services\\VisibilityPolicy.cs" },
+          "ops": [
+            { "text": "一覧・検索に出してよいものへ絞り込む", "lines": ["public static IQueryable<Article> ListVisibleTo(", "    this IQueryable<Article> q, ViewerContext v)", "{", "    if (v.IsAdmin) return q;", "    if (v.IsMember) return q.Where(… Public || Members);", "    return q.Where(… Visibility == Visibility.Public);", "}"] },
+            { "text": "1 件を直接開いてよいかを判定する", "lines": ["Visibility.Public   => true,", "Visibility.Members  => v.IsMember,", "Visibility.Unlisted => … FixedTimeEquals(a.ShareToken, shareToken),", "Visibility.Private  => false,"], "mark": "リンク限定はトークンで開く" },
+            { "text": "見せられない記事は 404 を返して存在を伏せる", "boxes": [ { "title": "403", "text": "あることが分かってしまう", "tone": "red" }, { "title": "404", "text": "存在自体を伏せる", "tone": "green" } ], "stamp": "判定は 1 か所" }
+          ],
+          "ok": ["Controller や View に公開範囲の条件分岐が無い"],
+          "pit": ["公開範囲が「公開」でも、公開状態が「公開中」でなければ見せない"],
+          "ref": ["it-knowledge-hub\\src\\ItHub.Web\\Services\\VisibilityPolicy.cs", "it-knowledge-hub\\src\\ItHub.Web\\Services\\ViewerContext.cs"]
+        },
+        {
+          "title": "受付番号と照会キーを作る",
+          "aim": "月ごとに振り直す受付番号を重複なく採番し、照会キーはハッシュだけを保存して誰も復元できないようにする。",
+          "screen": { "type": "editor", "title": "src\\ItHub.Web\\Services\\TicketService.cs" },
+          "ops": [
+            { "text": "採番カウンタを Serializable のトランザクションで更新する", "lines": ["/// REQ-yyyyMM-0001 形式で月ごとに 1 から振り直す。", "await using var tx = await db.Database", "    .BeginTransactionAsync(IsolationLevel.Serializable, ct);", "return $\"REQ-{ym}-{seq.LastNumber:D4}\";"] },
+            { "text": "紛らわしい文字を除いた 16 文字のキーを作る", "screen": { "type": "editor", "title": "src\\ItHub.Web\\Services\\TokenGenerator.cs" }, "lines": ["private const string Alphabet =", "    \"23456789ABCDEFGHJKMNPQRSTUVWXYZ\";", "// XXXX-XXXX-XXXX-XXXX の形で表示"], "mark": "0 O 1 I L を除く" },
+            { "text": "保存するのは SHA-256 のハッシュだけにする", "lines": ["var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));"] },
+            { "text": "発行の流れを確かめる", "screen": { "type": "stage", "title": "チケット発行の流れ" }, "boxes": [ { "title": "フォーム送信", "tone": "gray" }, { "title": "受付番号を採番", "tone": "blue" }, { "title": "照会キーを一度だけ表示", "tone": "orange" }, { "title": "受付・非公開で保存", "tone": "green" } ], "flow": true, "stamp": "チケット発行" }
+          ],
+          "ok": ["同時に届いても受付番号が重複しない"],
+          "pit": ["EnableRetryOnFailure と BeginTransaction は同時に使えない。自動リトライは使わない"],
+          "ref": ["it-knowledge-hub\\src\\ItHub.Web\\Services\\TicketService.cs", "it-knowledge-hub\\src\\ItHub.Web\\Services\\TokenGenerator.cs"]
+        },
+        {
+          "title": "チケットの状態遷移と公開の手順を作る",
+          "aim": "許される状態の組み合わせを 1 つの表にし、実績として公開するときは個人情報のない要約を必須にする。",
+          "screen": { "type": "editor", "title": "src\\ItHub.Web\\Services\\TicketService.cs" },
+          "ops": [
+            { "text": "許される遷移を 1 つの表にまとめる", "lines": ["[New]        = [Triage, InProgress, Rejected],", "[Triage]     = [InProgress, Waiting, Rejected],", "[InProgress] = [Waiting, Resolved, Rejected],", "[Waiting]    = [InProgress, Resolved, Rejected],", "[Resolved]   = [Closed, InProgress],", "[Closed]     = [InProgress],", "[Rejected]   = [Triage],"], "mark": "プルダウンと検証が同じ表を見る" },
+            { "text": "主な流れを確かめる", "screen": { "type": "stage", "title": "状態遷移" }, "boxes": [ { "title": "受付", "tone": "gray" }, { "title": "内容確認中", "tone": "blue" }, { "title": "対応中 ⇄ 返信待ち", "tone": "blue" }, { "title": "完了", "tone": "green" }, { "title": "クローズ", "tone": "green" } ], "flow": true },
+            { "text": "公開するときは「公開用の要約」を必須にする", "boxes": [ { "title": "依頼本文", "text": "公開側に出さない", "tone": "red" }, { "title": "公開用の要約", "text": "個人情報なしで入力必須", "tone": "green" } ] },
+            { "text": "社内メモは依頼者の照会画面に出さない", "checks": ["社内メモ"], "stamp": "遷移と公開" }
+          ],
+          "ok": ["公開範囲の変更が操作履歴（監査ログ）に残る"],
+          "pit": ["依頼者名・メール・電話・送信元 IP・添付は、どの公開範囲でも出さない"],
+          "ref": ["it-knowledge-hub\\src\\ItHub.Web\\Services\\TicketService.cs", "it-knowledge-hub\\src\\ItHub.Web\\Services\\AuditService.cs"]
+        },
+        {
+          "title": "Markdown と添付ファイルを安全に扱う",
+          "aim": "外部からの入力は生 HTML を禁止して描画し、添付は種類とサイズを絞って wwwroot の外に保存する。",
+          "screen": { "type": "editor", "title": "src\\ItHub.Web\\Services\\MarkdownService.cs" },
+          "ops": [
+            { "text": "管理者の記事と外部からの入力で描画の設定を分ける", "lines": ["private readonly MarkdownPipeline _trusted =", "    new MarkdownPipelineBuilder().UseAdvancedExtensions()…", "private readonly MarkdownPipeline _untrusted =", "    new MarkdownPipelineBuilder()….DisableHtml().Build();"], "mark": "依頼本文は生 HTML 禁止" },
+            { "text": "見出しから目次を作り、外部リンクに rel を付ける", "lines": ["target=\"_blank\" rel=\"noopener noreferrer\""], "style": "plain" },
+            { "text": "添付は 20MB まで・許可した拡張子だけにする", "screen": { "type": "editor", "title": "src\\ItHub.Web\\Services\\AttachmentStore.cs" }, "lines": ["public const long MaxBytes = 20L * 1024 * 1024;", "public static bool IsAllowed(string fileName, long size) =>", "    size > 0 && size <= MaxBytes", "    && AllowedExtensions.Contains(…);"] },
+            { "text": "App_Data に GUID の名前で保存し、直リンクできなくする", "note": { "title": "保存先", "text": "App_Data/attachments（バックアップ対象）", "tone": "blue" }, "stamp": "安全に描画" }
+          ],
+          "ok": ["依頼本文に <script> を書いても、そのまま描画されない"],
+          "pit": ["添付を wwwroot に置くと URL を知る人が誰でも取れてしまう"],
+          "ref": ["it-knowledge-hub\\src\\ItHub.Web\\Services\\MarkdownService.cs", "it-knowledge-hub\\src\\ItHub.Web\\Services\\AttachmentStore.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面と守りを作る",
+      "steps": [
+        {
+          "title": "公開側の画面を作る",
+          "aim": "トップ・ナレッジ・依頼フォーム・進捗照会の画面を作り、依頼の発行から照会までを訪問者だけで行えるようにする。",
+          "screen": { "type": "browser", "title": "http://localhost:5285/request" },
+          "ops": [
+            { "text": "依頼フォームに入力欄を並べる", "fields": [ { "label": "件名", "value": "（件名）" }, { "label": "ご相談内容", "value": "（依頼の本文）" }, { "label": "お名前", "value": "（依頼者名）" }, { "label": "メールアドレス", "value": "（メールアドレス）" } ], "button": "この内容で依頼チケットを発行する" },
+            { "text": "完了画面で受付番号と照会キーを一度だけ見せる", "screen": { "type": "browser", "title": "http://localhost:5285/request/complete" }, "lines": ["受付番号: REQ-YYYYMM-0001", "照会キー: XXXX-XXXX-XXXX-XXXX"], "style": "plain", "mark": "再表示できない" },
+            { "text": "照会画面で状態の履歴を見せる", "screen": { "type": "browser", "title": "http://localhost:5285/track" }, "fields": [ { "label": "受付番号", "value": "REQ-YYYYMM-0001" }, { "label": "照会キー", "value": "XXXX-XXXX-XXXX-XXXX" } ], "button": "照会する" },
+            { "text": "照会に失敗しても、どちらが違うかは伝えない", "stamp": "公開側" }
+          ],
+          "ok": ["照会キーの大文字小文字やハイフンの違いを吸収して照会できる"],
+          "pit": ["入力検証はサーバー側で行う（外部 CDN の検証スクリプトは使わない）"],
+          "ref": ["it-knowledge-hub\\src\\ItHub.Web\\Controllers\\RequestController.cs", "it-knowledge-hub\\src\\ItHub.Web\\Controllers\\TrackController.cs", "it-knowledge-hub\\src\\ItHub.Web\\Controllers\\KnowledgeController.cs"]
+        },
+        {
+          "title": "管理コンソールを作る",
+          "aim": "Admin ロールだけが入れるエリアに、チケット対応・記事・分類・実績・メンバー・操作履歴の画面を作る。",
+          "screen": { "type": "browser", "title": "http://localhost:5285/Admin" },
+          "ops": [
+            { "text": "管理エリアを AdminOnly ポリシーで守る", "screen": { "type": "editor", "title": "src\\ItHub.Web\\Program.cs" }, "lines": ["o.AddPolicy(\"AdminOnly\", p => p.RequireRole(Roles.Admin));"] },
+            { "text": "ダッシュボードに件数と内訳を出す", "screen": { "type": "browser", "title": "http://localhost:5285/Admin" }, "boxes": [ { "title": "未対応件数", "tone": "orange" }, { "title": "状態内訳", "tone": "blue" }, { "title": "公開範囲の内訳", "tone": "purple" }, { "title": "最近の動き", "tone": "gray" } ] },
+            { "text": "チケット詳細で対応する", "boxes": [ { "title": "状態変更", "tone": "blue" }, { "title": "公開範囲切替", "tone": "purple" }, { "title": "返信と社内メモ", "tone": "green" }, { "title": "照会キー再発行", "tone": "orange" } ] },
+            { "text": "記事では共有 URL を発行し、再発行で古い URL を失効させる", "button": "共有URLを再発行", "stamp": "管理コンソール" }
+          ],
+          "ok": ["メンバーでログインしても管理コンソールには入れない"],
+          "pit": ["照会キーを再発行したら、以前のキーは無効にする"],
+          "ref": ["it-knowledge-hub\\src\\ItHub.Web\\Areas\\Admin\\Controllers\\TicketsController.cs", "it-knowledge-hub\\src\\ItHub.Web\\Areas\\Admin\\Controllers\\ArticlesController.cs", "it-knowledge-hub\\src\\ItHub.Web\\Areas\\Admin\\Views\\Dashboard\\Index.cshtml"]
+        },
+        {
+          "title": "連投制限とレスポンスヘッダーを入れる",
+          "aim": "依頼フォームと照会に回数制限をかけ、自動投稿よけと安全なヘッダーを入れる。",
+          "screen": { "type": "editor", "title": "src\\ItHub.Web\\Program.cs" },
+          "ops": [
+            { "text": "依頼と照会に固定ウィンドウの制限をかける", "lines": ["builder.Services.AddRateLimiter(o =>", "{", "    o.AddPolicy(\"ticket-submit\", … GetFixedWindowLimiter(…));", "    o.AddPolicy(\"track-lookup\", … GetFixedWindowLimiter(…));", "});"] },
+            { "text": "制限値を表にする", "columns": ["対象", "回数"], "rows": [["依頼フォーム", "5 回 / 10 分"], ["照会", "20 回 / 10 分"]] },
+            { "text": "安全なヘッダーを付ける", "lines": ["X-Content-Type-Options", "Referrer-Policy: strict-origin-when-cross-origin", "X-Frame-Options: SAMEORIGIN"], "style": "plain" },
+            { "text": "画面に出さない入力欄が埋まっていたら保存しない", "note": { "title": "自動投稿よけ", "text": "受け流して、ボットに失敗と気づかせない", "tone": "blue" }, "stamp": "守りを追加" }
+          ],
+          "ok": ["CSRF トークンなしの POST が拒否される"],
+          "pit": ["Development では HTTPS へリダイレクトしない。Production で有効にする"],
+          "ref": ["it-knowledge-hub\\src\\ItHub.Web\\Program.cs", "it-knowledge-hub\\src\\ItHub.Web\\appsettings.json"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "単体テストと統合テストを流す",
+          "aim": "SQLite のインメモリ DB で判定と採番を確かめ、アプリ全体を起動して HTTP 経由で公開範囲と依頼の流れを確かめる。",
+          "screen": { "type": "explorer", "title": "tests\\ItHub.Tests" },
+          "ops": [
+            { "text": "テストのファイルを分ける", "columns": ["ファイル", "確かめること"], "rows": [["VisibilityPolicyTests.cs", "4 段階 × 閲覧者 3 種"], ["TicketServiceTests.cs", "採番・照会キー・遷移"], ["SupportingServiceTests.cs", "Markdown・スラッグ・書式"], ["AccessControlTests.cs", "非公開は 404・管理は要ログイン"], ["TicketFlowTests.cs", "発行 → 照会・社内メモ"]] },
+            { "text": "統合テストは ItHubDb_Test に分けて起動する", "lines": ["Microsoft.AspNetCore.Mvc.Testing（WebAppFixture）", "Microsoft.EntityFrameworkCore.Sqlite（TestDb）"], "style": "plain", "mark": "本番 DB に触れない" },
+            { "text": "test.cmd で流す", "screen": { "type": "terminal", "title": "ターミナル - コマンド プロンプト（it-knowledge-hub）" }, "lines": ["> test.cmd", "> dotnet test tests\\ItHub.Tests\\ItHub.Tests.csproj --nologo"], "progress": "テスト", "stamp": "110 件" }
+          ],
+          "ok": ["110 件がすべて成功する"],
+          "pit": ["統合テストの前に専用インスタンス ItHub を起動しておく"],
+          "ref": ["it-knowledge-hub\\test.cmd", "it-knowledge-hub\\tests\\ItHub.Tests\\AccessControlTests.cs", "it-knowledge-hub\\tests\\ItHub.Tests\\VisibilityPolicyTests.cs"]
+        },
+        {
+          "title": "起動・停止・初期化のスクリプトを用意する",
+          "aim": "ダブルクリックで起動できる start.cmd と、DB の停止・作り直しのスクリプトを用意する。",
+          "screen": { "type": "terminal", "title": "IT Knowledge Hub - start.cmd" },
+          "ops": [
+            { "text": "start.cmd はインスタンス確認・ビルド・起動の 3 段", "lines": ["[1/3] 専用 SQL Server インスタンス (localdb)\\ItHub を確認します...", "[2/3] アプリをビルドします...", "> dotnet build src\\ItHub.Web\\ItHub.Web.csproj -v q --nologo", "[3/3] http://localhost:5285 で起動します。停止は Ctrl+C です。"] },
+            { "text": "reset-db.cmd は確認してから DB を消す", "lines": ["続行しますか [Y,N]?", "> dotnet ef database drop -f --project src\\ItHub.Web\\…"], "mark": "次の起動で作り直す" },
+            { "text": "4 つのスクリプトがそろう", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\it-knowledge-hub" }, "files": ["start.cmd", "stop-db.cmd", "reset-db.cmd", "test.cmd", "docs/", "src/", "tests/", "ItHub.slnx", "README.md"], "stamp": "スクリプト" }
+          ],
+          "ok": ["start.cmd をダブルクリックするとブラウザでサイトが開く"],
+          "pit": ["PowerShell から実行するときは .\\start.cmd と書く"],
+          "ref": ["it-knowledge-hub\\start.cmd", "it-knowledge-hub\\reset-db.cmd", "it-knowledge-hub\\stop-db.cmd"]
+        },
+        {
+          "title": "設計書・操作手順書と IaaS のメモを書く",
+          "aim": "設計書と操作手順書を HTML で作り、ローカルと IaaS で変える点を README にまとめる。",
+          "screen": { "type": "browser", "title": "docs/IT_Knowledge_Hub_設計書.html" },
+          "ops": [
+            { "text": "設計書の章立てを決める", "lines": ["1. 本書について  2. システム概要  3. 技術構成", "4. データベース設計  5. 公開範囲の設計", "6. チケット設計  7. 画面設計  8. 認証・認可", "9. セキュリティ設計  10. 共通処理  11. テスト設計", "12. IaaS 配置設計  13. 制約と未実装事項  14. 付録"] },
+            { "text": "操作手順書を訪問者・管理者・運用に分ける", "screen": { "type": "browser", "title": "docs/IT_Knowledge_Hub_操作手順書.html" }, "lines": ["2. 起動と停止  3. サイト訪問者の操作", "4. 管理者の操作 — 依頼対応", "5. 管理者の操作 — 記事  6. 管理者の操作 — サイト", "7. 運用  8. 困ったときは  9. 付録：早見表"] },
+            { "text": "IaaS に載せるときに変える点を表にする", "screen": { "type": "doc", "title": "README.md（8. IaaS へ載せるときのメモ）" }, "columns": ["項目", "ローカル", "IaaS"], "rows": [["DB", "(localdb)\\ItHub", "名前付きインスタンス"], ["HTTPS", "リダイレクトしない", "Production で HSTS"], ["初期パスワード", "appsettings.json", "環境変数・シークレット"]], "stamp": "文書完成" },
+            { "text": "推移的な依存の Pkcs を修正版 10.0.13 で上書きする", "screen": { "type": "editor", "title": "src\\ItHub.Web\\ItHub.Web.csproj" }, "lines": ["<PackageReference", "  Include=\"System.Security.Cryptography.Pkcs\"", "  Version=\"10.0.13\" />"] }
+          ],
+          "ok": ["既知の制限（メール未送信・LIKE 検索）が README と設計書にある"],
+          "pit": ["公開前に初期パスワードを必ず変える"],
+          "ref": ["it-knowledge-hub\\docs\\IT_Knowledge_Hub_設計書.html", "it-knowledge-hub\\docs\\IT_Knowledge_Hub_操作手順書.html", "it-knowledge-hub\\README.md"]
+        }
+      ]
+    }
+  ]
+}

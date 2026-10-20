@@ -1,0 +1,783 @@
+{
+  "id": "windows-kitting-spec-sheets",
+  "title": "Windows 端末キッティング方式 技術仕様書・パラメータシート",
+  "category": "技術仕様書・パラメータシート",
+  "kind": "mixed",
+  "summary": "Microsoft Learn の 51 出典だけを根拠に、Windows 端末のキッティング方式を技術仕様書 25 章・パラメータ 18 区分 477 件・出典一覧表の HTML にまとめ、Python と Node.js で Word・Excel を生成し、出典の更新に合わせて第 1.4 版まで改訂した流れ",
+  "tech": [
+    "HTML",
+    "Python",
+    "Node.js（docx）",
+    "Word",
+    "Excel",
+    "PowerShell"
+  ],
+  "chapters": [
+    {
+      "title": "範囲を決める",
+      "steps": [
+        {
+          "title": "対象の OS と 3 編の構成を決める",
+          "aim": "どの Windows を対象に、どの文書番号の 3 編で書くかを決め、扱うキッティング方式を洗い出す。",
+          "screen": {
+            "type": "doc",
+            "title": "調査計画.md - メモ帳"
+          },
+          "ops": [
+            {
+              "text": "対象の OS を決める",
+              "heading": "■ 対象",
+              "lines": [
+                "Windows 11（22H2〜25H2、Enterprise LTSC 2024）",
+                "Windows 10 22H2（サポート終了後の扱い）"
+              ]
+            },
+            {
+              "text": "3 編と文書番号を割り当てる",
+              "columns": [
+                "編",
+                "文書番号"
+              ],
+              "rows": [
+                [
+                  "第I編 技術仕様書",
+                  "WKT-SPEC-2026-01"
+                ],
+                [
+                  "第II編 パラメータシート",
+                  "WKT-PARAM-2026-01"
+                ],
+                [
+                  "別冊 出典一覧表",
+                  "WKT-SRC-2026-01"
+                ]
+              ]
+            },
+            {
+              "text": "扱う方式を洗い出す",
+              "lines": [
+                "イメージ（WIM／FFU）・応答ファイル・PPKG",
+                "MDT・ConfigMgr OSD・WDS",
+                "Autopilot（従来型・device preparation）"
+              ],
+              "stamp": "v1.0／2026-09-19"
+            }
+          ],
+          "ok": [
+            "対象 OS・3 編の文書番号・扱う方式がメモにある"
+          ],
+          "pit": [
+            "提供終了の方式（MDT）も外さずに載せ、移行先と合わせて書く"
+          ],
+          "ref": [
+            "windows-kitting-spec-sheets\\index.html（文書体系・調査対象）"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "出典を集める",
+      "steps": [
+        {
+          "title": "Microsoft Learn から 51 件を集める",
+          "aim": "Learn の記載だけを根拠として、分野ごとに出典 ID を振り、記事の日付とリダイレクトの扱いを記録する。",
+          "screen": {
+            "type": "browser",
+            "title": "learn.microsoft.com/en-us/windows/deployment/"
+          },
+          "ops": [
+            {
+              "text": "分野ごとに ID の範囲を割り当てる",
+              "columns": [
+                "範囲",
+                "分野"
+              ],
+              "rows": [
+                [
+                  "S-01〜S-05",
+                  "ハードウェア要件・ディスク"
+                ],
+                [
+                  "S-06〜S-17",
+                  "ADK・WinPE・イメージング"
+                ],
+                [
+                  "S-18〜S-25",
+                  "PPKG・MDT・ConfigMgr・WDS"
+                ],
+                [
+                  "S-26〜S-33",
+                  "Windows Autopilot"
+                ],
+                [
+                  "S-34〜S-41",
+                  "device preparation・Intune"
+                ],
+                [
+                  "S-42〜S-51",
+                  "セキュリティ・移行・更新"
+                ]
+              ]
+            },
+            {
+              "text": "記事の日付を 2 つ確かめる",
+              "lines": [
+                "ms.date（著者による日付）",
+                "updated_at（ページ更新日）→ 異なれば併記"
+              ]
+            },
+            {
+              "text": "リダイレクトされた URL を注記する",
+              "lines": [
+                "S-38 登録ステータスページ／S-39 登録制限"
+              ],
+              "mark": "Intune 文書の再編",
+              "stamp": "51 件"
+            }
+          ],
+          "ok": [
+            "51 件が 6 分野に分かれ、全件に文書更新日と取得方法がある"
+          ],
+          "pit": [
+            "ベンダーブログや Q&A の回答は値の根拠にしない"
+          ],
+          "ref": [
+            "windows-kitting-spec-sheets\\03_source_list.html（1. 出典の採用方針／2. 出典一覧）"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "HTML の 3 編を書く",
+      "steps": [
+        {
+          "title": "第I編 技術仕様書を 25 章で書く",
+          "aim": "工程モデルと 11 方式の分類・選択基準から、各方式の構造・受入検査・ライフサイクルまでを章立てする。",
+          "screen": {
+            "type": "editor",
+            "title": "01_technical_spec.html"
+          },
+          "ops": [
+            {
+              "text": "章立てを並べる",
+              "style": "plain",
+              "lines": [
+                "第2章 工程モデルと用語",
+                "第3章 方式の全体分類と選択基準",
+                "第6-10章 ADK・DISM・Sysprep・応答ファイル",
+                "第12章 MDT — 提供終了",
+                "第15-17章 Autopilot・ESP",
+                "第22章 命名規則・資産管理・受入検査",
+                "第25章 制約事項・未確認事項"
+              ]
+            },
+            {
+              "text": "第3章に 11 方式の支援状況を表にする",
+              "columns": [
+                "方式",
+                "支援状況"
+              ],
+              "rows": [
+                [
+                  "ディスク複製（Sysprep なし）",
+                  "!非サポート"
+                ],
+                [
+                  "WIM イメージ方式",
+                  "+サポート"
+                ],
+                [
+                  "MDT",
+                  "!提供終了"
+                ],
+                [
+                  "Autopilot device preparation",
+                  "+サポート"
+                ],
+                [
+                  "WDS による boot.wim 展開",
+                  "?部分廃止"
+                ]
+              ]
+            },
+            {
+              "text": "第24章に時間軸の確定事項を並べる",
+              "lines": [
+                "2025-10-14 Windows 10 サポート終了",
+                "2026-01-06 MDT の即時提供終了"
+              ],
+              "stamp": "25 章"
+            }
+          ],
+          "ok": [
+            "25 章がそろい、第3章の 11 方式に支援状況が付いている"
+          ],
+          "pit": [
+            "WDS は PXE ブート自体は影響なし。boot.wim 展開だけがブロックされる点を切り分けて書く"
+          ],
+          "ref": [
+            "windows-kitting-spec-sheets\\01_technical_spec.html"
+          ]
+        },
+        {
+          "title": "第II編 パラメータシートを 18 区分で作る",
+          "aim": "方式ごとの上限・既定値・期限を 7 列の表に 1 行ずつ埋め、区分記号付きの ID で引けるようにする。",
+          "screen": {
+            "type": "editor",
+            "title": "02_parameter_sheet.html"
+          },
+          "ops": [
+            {
+              "text": "7 列で 1 行ずつ書く",
+              "columns": [
+                "ID",
+                "パラメータ",
+                "既定値",
+                "範囲・上限",
+                "単位",
+                "スコープ",
+                "出典"
+              ],
+              "rows": [
+                [
+                  "APT-039",
+                  "デバイス名テンプレート",
+                  "—",
+                  "15 文字以内",
+                  "文字",
+                  "端末",
+                  "S-27"
+                ]
+              ]
+            },
+            {
+              "text": "区分ごとの件数をそろえる",
+              "columns": [
+                "区分",
+                "対象",
+                "件数"
+              ],
+              "rows": [
+                [
+                  "APT",
+                  "Windows Autopilot（従来型）",
+                  "75"
+                ],
+                [
+                  "UPD",
+                  "更新・ライフサイクル",
+                  "34"
+                ],
+                [
+                  "SEC",
+                  "セキュリティ初期設定",
+                  "32"
+                ],
+                [
+                  "IMG",
+                  "イメージ形式・DISM",
+                  "30"
+                ],
+                [
+                  "ADP",
+                  "device preparation",
+                  "30"
+                ],
+                [
+                  "MDT",
+                  "Microsoft Deployment Toolkit",
+                  "10"
+                ]
+              ]
+            },
+            {
+              "text": "キーワード検索と区分フィルタを付ける",
+              "fields": [
+                {
+                  "label": "キーワード",
+                  "value": "Sysprep"
+                }
+              ],
+              "stamp": "18 区分"
+            }
+          ],
+          "ok": [
+            "18 区分の件数の合計が表紙の件数と一致する"
+          ],
+          "pit": [
+            "デバイス名の上限は方式で違う（従来型 15 文字・device preparation 63 文字）。区分をまたいで見比べる"
+          ],
+          "ref": [
+            "windows-kitting-spec-sheets\\02_parameter_sheet.html"
+          ]
+        },
+        {
+          "title": "別冊と表紙を書く",
+          "aim": "出典一覧に採用方針と更新時の確認手順を添え、表紙に区分一覧・注意すべき 10 点・使い方をまとめる。",
+          "screen": {
+            "type": "editor",
+            "title": "index.html"
+          },
+          "ops": [
+            {
+              "text": "注意すべき 10 点に ID を添える",
+              "columns": [
+                "要点",
+                "ID"
+              ],
+              "rows": [
+                [
+                  "WinPE-WMI と SecureStartup が必須",
+                  "ADK-019"
+                ],
+                [
+                  "Store 更新後の Sysprep は失敗",
+                  "SYS-016"
+                ],
+                [
+                  "応答ファイルが panther に残る",
+                  "UAF-017"
+                ],
+                [
+                  "LOB と Win32 の混在で ESP 失敗",
+                  "ESP-020"
+                ]
+              ]
+            },
+            {
+              "text": "フェーズごとの使い方を書く",
+              "style": "plain",
+              "lines": [
+                "方式選定: 第I編 第3章",
+                "設計: 第5〜21章 → 第II編で値を確定",
+                "受入検査: 第22章 22.3 の 10 項目",
+                "運用: 別冊 3 章で四半期ごとに更新日を確認"
+              ]
+            },
+            {
+              "text": "別冊に対象外の領域を書く",
+              "screen": {
+                "type": "editor",
+                "title": "03_source_list.html"
+              },
+              "lines": [
+                "3. 更新時の確認手順",
+                "4. 本書で扱わなかった領域"
+              ],
+              "stamp": "HTML 3 編"
+            }
+          ],
+          "ok": [
+            "表紙から 3 編へ移動でき、件数が各編と一致している"
+          ],
+          "pit": [
+            "Autopilot の自己展開・事前プロビジョニングは VM で動かない。検証環境は実機前提と表紙でも示す"
+          ],
+          "ref": [
+            "windows-kitting-spec-sheets\\index.html",
+            "windows-kitting-spec-sheets\\03_source_list.html"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Word と Excel を生成する",
+      "steps": [
+        {
+          "title": "技術仕様書を中間 JSON にする（parse_spec.py）",
+          "aim": "HTML の見出し・段落・表・注記をブロックに分けて JSON にし、Word 組版の入力にする。",
+          "screen": {
+            "type": "terminal",
+            "title": "ターミナル - PowerShell（windows-kitting-spec-sheets）"
+          },
+          "ops": [
+            {
+              "text": "HTML を解析して JSON を書く",
+              "lines": [
+                "> python build\\parse_spec.py 01_technical_spec.html build\\spec_blocks.json"
+              ]
+            },
+            {
+              "text": "出力の形を確かめる",
+              "screen": {
+                "type": "editor",
+                "title": "build\\spec_blocks.json"
+              },
+              "style": "code",
+              "lines": [
+                "{",
+                " \"title\": [\"… キッティング方式 技術仕様書\"],",
+                " \"meta\": [[\"文書番号\", \"WKT-SPEC-2026-01（v1.2）\"],",
+                "          [\"作成日\", \"2026-09-19（v1.2 改訂 …）\"]],",
+                " …",
+                "}"
+              ]
+            },
+            {
+              "text": "目次・ナビは読み飛ばす",
+              "lines": [
+                "toc／nav／docmeta は skip_depth で除外"
+              ],
+              "mark": "本文だけ取り出す",
+              "stamp": "中間 JSON"
+            }
+          ],
+          "ok": [
+            "spec_blocks.json に表紙情報と全章のブロックが入っている"
+          ],
+          "pit": [
+            "note・warn の囲みは入れ物として持ち、Word で色付きの枠に戻す"
+          ],
+          "ref": [
+            "windows-kitting-spec-sheets\\build\\parse_spec.py",
+            "windows-kitting-spec-sheets\\build\\spec_blocks.json"
+          ]
+        },
+        {
+          "title": "Word を組版して目次を更新する",
+          "aim": "Node.js の docx で SIer 様式の Word を作り、Word を COM で開いて目次とページ番号を確定させる。",
+          "screen": {
+            "type": "editor",
+            "title": "build\\build_docx.js"
+          },
+          "ops": [
+            {
+              "text": "体裁の定数を決める",
+              "style": "code",
+              "lines": [
+                "const F_JP = '游ゴシック';",
+                "const ACCENT = '1F4E79';",
+                "left: convertMillimetersToTwip(22),",
+                "right: convertMillimetersToTwip(18),"
+              ]
+            },
+            {
+              "text": "Word を生成する",
+              "screen": {
+                "type": "terminal",
+                "title": "ターミナル - PowerShell（windows-kitting-spec-sheets）"
+              },
+              "lines": [
+                "> node build\\build_docx.js",
+                "01_技術仕様書_Windows端末キッティング方式.docx"
+              ]
+            },
+            {
+              "text": "目次を更新して正規化する",
+              "lines": [
+                "> powershell -File build\\normalize_docx.ps1 -Path 01_技術仕様書_….docx",
+                "pages: …"
+              ]
+            },
+            {
+              "text": "PDF を書き出して確かめる",
+              "lines": [
+                "> powershell -File build\\export_pdf.ps1 -Path … -Pdf …",
+                "+ok: …pdf"
+              ],
+              "stamp": "Word"
+            }
+          ],
+          "ok": [
+            "目次にページ番号が入り、PDF に書き出せる"
+          ],
+          "pit": [
+            "Word の COM は切れやすい。PDF 書き出しは読み取り専用で開く別スクリプトに分ける"
+          ],
+          "ref": [
+            "windows-kitting-spec-sheets\\build\\build_docx.js",
+            "windows-kitting-spec-sheets\\build\\normalize_docx.ps1",
+            "windows-kitting-spec-sheets\\build\\export_pdf.ps1"
+          ]
+        },
+        {
+          "title": "Excel のパラメータシートを作る（build_xlsx.py）",
+          "aim": "パラメータ・区分別サマリ・要確認一覧・出典一覧を 1 冊にし、レビューの記入欄を付ける。",
+          "screen": {
+            "type": "editor",
+            "title": "build\\build_xlsx.py"
+          },
+          "ops": [
+            {
+              "text": "シートの並びを決める",
+              "files": [
+                "00_表紙",
+                "01_パラメータ一覧",
+                "02_区分別サマリ",
+                "03_要確認一覧",
+                "04_出典一覧"
+              ]
+            },
+            {
+              "text": "区分別サマリで件数を自動集計する",
+              "lines": [
+                "件数（自動集計）＝ 01 の区分列を COUNTIF",
+                "当初件数と一致するのが正常"
+              ],
+              "mark": "数え漏れを見つける"
+            },
+            {
+              "text": "要確認一覧に記入欄と選択肢を付ける",
+              "style": "code",
+              "lines": [
+                "dv = DataValidation(type='list', formula1=",
+                "  '\"未確認のまま,一次情報で確認済,設計に採用,対象外\"')",
+                "ws.freeze_panes = 'D2'"
+              ]
+            },
+            {
+              "text": "生成を実行する",
+              "screen": {
+                "type": "terminal",
+                "title": "ターミナル - PowerShell（windows-kitting-spec-sheets）"
+              },
+              "lines": [
+                "> python build\\build_xlsx.py",
+                "02_パラメータシート_Windows端末キッティング方式.xlsx"
+              ],
+              "stamp": "Excel"
+            }
+          ],
+          "ok": [
+            "02_区分別サマリの自動集計と当初件数がすべて一致する"
+          ],
+          "pit": [
+            "入力元は 02_parameter_sheet.html。HTML を直したら Excel も作り直す"
+          ],
+          "ref": [
+            "windows-kitting-spec-sheets\\build\\build_xlsx.py",
+            "windows-kitting-spec-sheets\\02_パラメータシート_Windows端末キッティング方式.xlsx"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "出典の更新に合わせて改訂する",
+      "steps": [
+        {
+          "title": "更新された出典を見つけて v1.1〜v1.2 にする",
+          "aim": "S-06・S-23 が 2026-09-22 に更新されていたため、ADK と ConfigMgr の対象版を直して版を上げる。",
+          "screen": {
+            "type": "doc",
+            "title": "改訂メモ.md - メモ帳"
+          },
+          "ops": [
+            {
+              "text": "更新された出典を確かめる",
+              "columns": [
+                "出典",
+                "更新",
+                "影響"
+              ],
+              "rows": [
+                [
+                  "S-06",
+                  "2026-09-22",
+                  "?ADK 10.1.26100.9457 公開"
+                ],
+                [
+                  "S-23",
+                  "2026-09-22",
+                  "?サポート表の列が変わった"
+                ]
+              ]
+            },
+            {
+              "text": "パラメータシートを v1.1・v1.2 にする",
+              "screen": {
+                "type": "editor",
+                "title": "02_parameter_sheet.html"
+              },
+              "lines": [
+                "v1.1: +ADK-025 を追加",
+                "v1.2: SCC-005 の対象 ConfigMgr を 2509／2603／2609 に"
+              ]
+            },
+            {
+              "text": "技術仕様書の第13章・第25章も直す",
+              "screen": {
+                "type": "editor",
+                "title": "01_technical_spec.html"
+              },
+              "lines": [
+                "第13章 ADK サポート表",
+                "第25章 年表"
+              ],
+              "stamp": "改訂"
+            }
+          ],
+          "ok": [
+            "改訂の欄に版・日付・理由・出典が書かれている"
+          ],
+          "pit": [
+            "再取得した出典だけ参照日が 2026-09-29 になる。全件同日と書いたままにしない"
+          ],
+          "ref": [
+            "windows-kitting-spec-sheets\\02_parameter_sheet.html（改訂の欄）",
+            "windows-kitting-spec-sheets\\01_technical_spec.html"
+          ]
+        },
+        {
+          "title": "ADK の必須パッチを 1 つに統一する（v1.3）",
+          "aim": "S-06 の更新版から KB5079391 の記載が消えていたため、CVE-2026-25166 の必須パッチを KB5079489 以降に統一する。",
+          "screen": {
+            "type": "editor",
+            "title": "02_parameter_sheet.html"
+          },
+          "ops": [
+            {
+              "text": "原文の記載を確かめる",
+              "lines": [
+                "!KB5079391 の記載が無くなった"
+              ],
+              "mark": "S-06（2026-09-22 版）"
+            },
+            {
+              "text": "ADK-006 の値を直す",
+              "columns": [
+                "版",
+                "ADK-006 の値"
+              ],
+              "rows": [
+                [
+                  "旧",
+                  "KB5079391 または KB5079489 以降"
+                ],
+                [
+                  "新",
+                  "+KB5079489 以降"
+                ]
+              ]
+            },
+            {
+              "text": "第6章と年表も合わせる",
+              "screen": {
+                "type": "editor",
+                "title": "01_technical_spec.html"
+              },
+              "lines": [
+                "第I編 v1.2: 第6章と第25章の年表を更新"
+              ],
+              "stamp": "v1.3"
+            }
+          ],
+          "ok": [
+            "第I編・第II編・別冊で必須パッチの記載が一致している"
+          ],
+          "pit": [
+            "表の値だけ直して本文の年表を直し忘れやすい"
+          ],
+          "ref": [
+            "windows-kitting-spec-sheets\\02_parameter_sheet.html",
+            "windows-kitting-spec-sheets\\01_technical_spec.html"
+          ]
+        },
+        {
+          "title": "Word・Excel を作り直す",
+          "aim": "HTML の改訂に合わせて中間 JSON から Word・Excel を作り直し、表紙の版表記もそろえる。",
+          "screen": {
+            "type": "terminal",
+            "title": "ターミナル - PowerShell（windows-kitting-spec-sheets）"
+          },
+          "ops": [
+            {
+              "text": "中間 JSON と Word を作り直す",
+              "lines": [
+                "> python build\\parse_spec.py 01_technical_spec.html build\\spec_blocks.json",
+                "> node build\\build_docx.js"
+              ]
+            },
+            {
+              "text": "Excel を作り直す",
+              "lines": [
+                "> python build\\build_xlsx.py"
+              ],
+              "progress": "生成"
+            },
+            {
+              "text": "表紙の版表記をそろえる",
+              "screen": {
+                "type": "editor",
+                "title": "index.html"
+              },
+              "lines": [
+                "v1.4／2026-09-19",
+                "（2026-09-29 改訂：第I編 v1.2／第II編 v1.4／別冊 v1.4）"
+              ],
+              "stamp": "版をそろえた"
+            }
+          ],
+          "ok": [
+            "Word・Excel の表紙の版が HTML と一致する"
+          ],
+          "pit": [
+            "編ごとに版が違う（第I編 v1.2・第II編 v1.4）。表紙で編ごとに書き分ける"
+          ],
+          "ref": [
+            "windows-kitting-spec-sheets\\01_技術仕様書_Windows端末キッティング方式.docx",
+            "windows-kitting-spec-sheets\\index.html"
+          ]
+        },
+        {
+          "title": "WDS-012 を出典どおりに書き直して仕上げる（v1.4）",
+          "aim": "PowerShell 2.0 の状態を S-25 の記載に合わせて書き直し、Excel と別冊も合わせて README を添える。",
+          "screen": {
+            "type": "editor",
+            "title": "02_parameter_sheet.html"
+          },
+          "ops": [
+            {
+              "text": "WDS-012 を書き直す",
+              "columns": [
+                "版",
+                "PowerShell 2.0 の状態"
+              ],
+              "rows": [
+                [
+                  "旧",
+                  "Server 2025 は KB5065426 以降で同梱終了"
+                ],
+                [
+                  "新",
+                  "+25H2 で削除済み。Server は開発終了"
+                ]
+              ]
+            },
+            {
+              "text": "Excel と別冊を合わせる",
+              "lines": [
+                "> python build\\build_xlsx.py"
+              ],
+              "screen": {
+                "type": "terminal",
+                "title": "ターミナル - PowerShell（windows-kitting-spec-sheets）"
+              }
+            },
+            {
+              "text": "README に件数を書く",
+              "screen": {
+                "type": "doc",
+                "title": "README.md"
+              },
+              "lines": [
+                "技術仕様書 25 章／出典 51 件",
+                "パラメータ 18 区分"
+              ],
+              "stamp": "第 1.4 版"
+            }
+          ],
+          "ok": [
+            "WDS-012 の記載が S-25 の文言と一致している"
+          ],
+          "pit": [
+            "README の行数（476）と表紙の件数（477）がずれている。最後に必ず突き合わせる"
+          ],
+          "ref": [
+            "windows-kitting-spec-sheets\\02_parameter_sheet.html",
+            "windows-kitting-spec-sheets\\README.md"
+          ]
+        }
+      ]
+    }
+  ]
+}

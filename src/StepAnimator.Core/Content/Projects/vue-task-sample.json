@@ -1,0 +1,183 @@
+{
+  "id": "vue-task-sample",
+  "title": "vue-task-sample（作業メモの Vue アプリ）",
+  "category": "Web・モバイル アプリ（JavaScript / TypeScript）",
+  "kind": "dev",
+  "summary": "手順書ジェネレーターが Vue の単一ファイルコンポーネントを読めるか確かめるため、Vue 3・Vite・Vue Router・Pinia で作業メモを登録・完了できる 3 画面のアプリを作り、vitest でストアを確かめた流れ",
+  "tech": ["Vue 3", "Vite", "Vue Router", "Pinia", "Vitest", "JavaScript"],
+  "chapters": [
+    {
+      "title": "目的と構成を決める",
+      "steps": [
+        {
+          "title": "確かめたい Vue の書き方を決める",
+          "aim": "手順書ジェネレーターの読み取り確認用に、Vue でよく使う書き方をひととおり含む小さなアプリにする。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "作るものを決める", "heading": "■ 作るもの", "lines": ["作業メモを登録・完了できる小さな Vue アプリ", "目的: ジェネレーターが .vue を読めるか確かめる"] },
+            { "text": "使う技術を並べる", "boxes": [ { "title": "Vue 3", "text": "<script setup>", "tone": "green" }, { "title": "Vite", "text": "開発サーバー・ビルド", "tone": "blue" }, { "title": "Vue Router", "text": "3 画面", "tone": "orange" }, { "title": "Pinia", "text": "画面をまたぐ置き場", "tone": "purple" } ] },
+            { "text": "含めたい書き方を挙げる", "checks": ["props と emit", "v-model・v-for・v-if", "composables（useAsync）", "遅延読み込みのルート", "Teleport"] },
+            { "text": "API サーバーは含めないと決める", "lines": ["/api/tasks に繋がらないときは確認用の 2 件を出す"], "mark": "サーバーなしでも画面が出る", "stamp": "方針決定" }
+          ],
+          "ok": ["使う技術 4 つと含める書き方がメモにある"],
+          "pit": ["サーバーを前提にすると、確認のたびに API を立てる手間がかかる"],
+          "ref": ["vue-task-sample\\README.md"]
+        }
+      ]
+    },
+    {
+      "title": "プロジェクトを用意する",
+      "steps": [
+        {
+          "title": "package.json と Vite の設定を書く",
+          "aim": "dev・build・test のスクリプトと依存パッケージを決め、/api を別ポートへ転送する開発サーバーを設定する。",
+          "screen": { "type": "editor", "title": "package.json" },
+          "ops": [
+            { "text": "スクリプトを 4 つ書く", "lines": ["\"scripts\": {", "  \"dev\": \"vite\",", "  \"build\": \"vite build\",", "  \"preview\": \"vite preview\",", "  \"test\": \"vitest run\"", "}"] },
+            { "text": "依存パッケージを書く", "columns": ["種類", "パッケージ", "版"], "rows": [["dependencies", "vue", "^3.5.0"], ["dependencies", "vue-router", "^4.4.0"], ["dependencies", "pinia", "^2.2.0"], ["devDependencies", "vite", "^5.4.0"], ["devDependencies", "@vitejs/plugin-vue", "^5.1.0"], ["devDependencies", "vitest", "^2.1.0"]] },
+            { "text": "vite.config.js で .vue を扱い、/api を転送する", "screen": { "type": "editor", "title": "vite.config.js" }, "lines": ["plugins: [vue()],", "server: {", "  port: 5173,", "  proxy: {", "    '/api': {", "      target: 'http://localhost:3000',", "      changeOrigin: true,"], "mark": "CORS を避ける" },
+            { "text": "依存パッケージを入れる", "screen": { "type": "terminal", "title": "ターミナル - vue-task-sample" }, "lines": ["> npm install"], "progress": "インストール", "stamp": "準備完了" }
+          ],
+          "ok": ["package-lock.json ができ、node_modules に vue が入る"],
+          "pit": ["plugin-vue を入れ忘れると .vue ファイルを読み込めずエラーになる"],
+          "ref": ["vue-task-sample\\package.json", "vue-task-sample\\vite.config.js"]
+        },
+        {
+          "title": "入口（index.html と main.js）を作る",
+          "aim": "空の <div id=\"app\"> に、Pinia とルーターを組み込んだ Vue アプリを描く。",
+          "screen": { "type": "editor", "title": "index.html" },
+          "ops": [
+            { "text": "描く場所だけの HTML を書く", "lines": ["<title>作業メモ</title>", "<div id=\"app\"></div>", "<script type=\"module\" src=\"/src/main.js\">"] },
+            { "text": "main.js で Pinia とルーターを組み込んで描く", "screen": { "type": "editor", "title": "src\\main.js" }, "lines": ["const app = createApp(App);", "app.use(createPinia());", "app.use(router);", "app.mount('#app');"], "mark": "use してから mount" },
+            { "text": "共通の見た目を styles.css に書く", "screen": { "type": "editor", "title": "src\\styles.css" }, "lines": [":root {", "  font-family: \"Yu Gothic UI\", system-ui;", "  color: #1f2329;", "}"], "stamp": "入口" }
+          ],
+          "ok": ["main.js が App.vue・router・styles.css を読み込んでいる"],
+          "pit": ["mount のあとに use しても効かない。use を先に書く"],
+          "ref": ["vue-task-sample\\index.html", "vue-task-sample\\src\\main.js", "vue-task-sample\\src\\styles.css"]
+        }
+      ]
+    },
+    {
+      "title": "データの置き場を作る",
+      "steps": [
+        {
+          "title": "API の窓口（client.js）を作る",
+          "aim": "画面から fetch を直接呼ばず、失敗を ApiError にそろえて返す窓口を 1 つ作る。",
+          "screen": { "type": "editor", "title": "src\\api\\client.js" },
+          "ops": [
+            { "text": "状態コードを持つ ApiError を作る", "lines": ["export class ApiError extends Error {", "  constructor(message, status) {", "    super(message);", "    this.status = status;"] },
+            { "text": "接続できないときは状態 0 で投げる", "lines": ["} catch {", "  throw new ApiError(", "    'サーバーに接続できませんでした。', 0);"] },
+            { "text": "GET・POST・PUT・DELETE を 1 つにまとめる", "lines": ["export const api = {", "  get: (path) => request('GET', path),", "  post: (path, body) => request('POST', ...),", "  put: (path, body) => request('PUT', ...),", "  del: (path) => request('DELETE', path),", "};"], "stamp": "窓口" }
+          ],
+          "ok": ["画面のファイルに fetch が出てこない"],
+          "pit": ["空の応答を JSON.parse すると落ちる。中身があるときだけ解釈する"],
+          "ref": ["vue-task-sample\\src\\api\\client.js"]
+        },
+        {
+          "title": "作業メモのストア（Pinia）を作る",
+          "aim": "一覧・未完了の件数・読み込み・追加・完了切替を 1 つのストアにまとめ、どの画面からも同じ入れ物を使う。",
+          "screen": { "type": "editor", "title": "src\\stores\\tasks.js" },
+          "ops": [
+            { "text": "状態と計算値を持つ", "lines": ["const items = ref([]);", "const loading = ref(false);", "const remaining = computed(() =>", "  items.value.filter((t) => !t.done).length);"] },
+            { "text": "読めないときは確認用の 2 件を入れる", "columns": ["id", "title", "done"], "rows": [["1", "見積書を作る", "false"], ["2", "検収書を送る", "+true"]], "mark": "サーバーなしの確認用" },
+            { "text": "追加は空白を弾き、先に画面へ反映する", "lines": ["const trimmed = title.trim();", "if (trimmed.length === 0) return;", "items.value = [...items.value, created];", "await api.post('/api/tasks', created);"] },
+            { "text": "外へ出すものを返す", "lines": ["return { items, loading, error, remaining,", "  sorted, load, find, add, toggle };"], "stamp": "ストア" }
+          ],
+          "ok": ["未完了が先、同じ状態ならタイトル順に並ぶ（sorted）"],
+          "pit": ["送信に失敗しても一覧からは消さない（画面と食い違わないように）"],
+          "ref": ["vue-task-sample\\src\\stores\\tasks.js"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る",
+      "steps": [
+        {
+          "title": "ルーターで 3 画面を割り当てる",
+          "aim": "一覧・詳細・説明の 3 つの URL を決め、一覧以外は必要になったときだけ読み込む。",
+          "screen": { "type": "editor", "title": "src\\router\\index.js" },
+          "ops": [
+            { "text": "URL と画面の対応を表にする", "columns": ["path", "name", "見出し"], "rows": [["/", "tasks", "作業メモ"], ["/tasks/:id", "task-detail", "作業メモの詳細"], ["/about", "about", "このアプリについて"]] },
+            { "text": "詳細と説明は遅延読み込みにする", "lines": ["component: () =>", "  import('../views/TaskDetailView.vue'),"], "mark": "初回表示を軽くする" },
+            { "text": "App.vue に見出し・メニュー・RouterView を置く", "screen": { "type": "editor", "title": "src\\App.vue" }, "lines": ["<h1>{{ title }}</h1>", "<p class=\"badge\" v-if=\"remaining > 0\">", "  未完了 {{ remaining }} 件</p>", "<RouterLink to=\"/\">一覧</RouterLink>", "<RouterView />"], "stamp": "3 画面" }
+          ],
+          "ok": ["見出しが route.meta.title で切り替わる"],
+          "pit": ["createWebHistory では、本番サーバー側で全 URL を index.html に返す設定が要る"],
+          "ref": ["vue-task-sample\\src\\router\\index.js", "vue-task-sample\\src\\App.vue"]
+        },
+        {
+          "title": "入力欄と 1 行の部品を作る",
+          "aim": "TaskForm と TaskItem を、受け取った値は書き換えず押されたことだけを emit で親へ知らせる部品にする。",
+          "screen": { "type": "editor", "title": "src\\components\\TaskForm.vue" },
+          "ops": [
+            { "text": "v-model で入力を持ち、送信で add を知らせる", "lines": ["const emit = defineEmits(['add']);", "<form @submit.prevent=\"submit\">", "  <input v-model=\"title\"", "    placeholder=\"やることを入力\" />", "  <button :disabled=\"title.trim().length === 0\">"] },
+            { "text": "TaskItem は props の task を表示する", "screen": { "type": "editor", "title": "src\\components\\TaskItem.vue" }, "lines": ["const props = defineProps({", "  task: { type: Object, required: true },", "});", "<input type=\"checkbox\" :checked=\"task.done\"", "  @change=\"emit('toggle', task.id)\" />"], "mark": "props は読むだけ" },
+            { "text": "タイトルを詳細画面へのリンクにする", "lines": ["<RouterLink :to=\"`/tasks/${task.id}`\">"], "stamp": "部品 2 つ" }
+          ],
+          "ok": ["空の入力では［追加］が押せない"],
+          "pit": ["子で props.task.done を直接書き換えると警告が出る。emit で親に任せる"],
+          "ref": ["vue-task-sample\\src\\components\\TaskForm.vue", "vue-task-sample\\src\\components\\TaskItem.vue"]
+        },
+        {
+          "title": "一覧・詳細・説明の画面を作る",
+          "aim": "一覧は絞り込み付き、詳細は URL の id から探し、説明は useAsync と Teleport の使い方を見せる。",
+          "screen": { "type": "editor", "title": "src\\views\\TaskListView.vue" },
+          "ops": [
+            { "text": "一覧は表示直後に読み込み、絞り込んで並べる", "lines": ["onMounted(() => { store.load(); });", "<TaskForm @add=\"store.add\" />", "<TaskItem v-for=\"task in shown\"", "  :key=\"task.id\" :task=\"task\"", "  @toggle=\"store.toggle\" />"] },
+            { "text": "詳細は直接開かれたときも読み込む", "screen": { "type": "editor", "title": "src\\views\\TaskDetailView.vue" }, "lines": ["if (store.items.length === 0) store.load();", "const task = computed(() =>", "  store.find(route.params.id));"] },
+            { "text": "読み込み中・失敗を useAsync にまとめる", "screen": { "type": "editor", "title": "src\\composables\\useAsync.js" }, "lines": ["export function useAsync(load,", "    { immediate = true } = {}) {", "  const data = ref(null);", "  if (immediate) onMounted(run);"] },
+            { "text": "説明画面の足元の文を Teleport で body に出す", "screen": { "type": "editor", "title": "src\\views\\AboutView.vue" }, "lines": ["<p v-if=\"loading || !data\">読み込み中…</p>", "<Teleport to=\"body\">", "  <p class=\"footer\">…動作確認用サンプル</p>"], "mark": "!data も見る", "stamp": "画面完成" }
+          ],
+          "ok": ["存在しない id の URL で「見つかりませんでした」が出る"],
+          "pit": ["data は最初 null。v-else だけだと null を読んで落ちる"],
+          "ref": ["vue-task-sample\\src\\views\\TaskListView.vue", "vue-task-sample\\src\\views\\TaskDetailView.vue", "vue-task-sample\\src\\views\\AboutView.vue", "vue-task-sample\\src\\composables\\useAsync.js"]
+        }
+      ]
+    },
+    {
+      "title": "確かめてまとめる",
+      "steps": [
+        {
+          "title": "ストアのテストを書いて流す",
+          "aim": "画面を出さずに、追加・空白の除外・完了切替でストアの値が正しく変わるかを vitest で確かめる。",
+          "screen": { "type": "editor", "title": "tests\\tasks.test.js" },
+          "ops": [
+            { "text": "テストごとに新しい Pinia を用意する", "lines": ["beforeEach(() => {", "  setActivePinia(createPinia());", "});"] },
+            { "text": "3 つのテストを書く", "lines": ["it('追加すると未完了の件数が増える'", "it('空白だけの入力は追加しない'", "it('完了にすると未完了の件数が減る'"] },
+            { "text": "テストを流す", "screen": { "type": "terminal", "title": "ターミナル - vue-task-sample" }, "lines": ["> npm test", "  ✓ 追加すると未完了の件数が増える", "  ✓ 空白だけの入力は追加しない", "  ✓ 完了にすると未完了の件数が減る"], "stamp": "テスト合格" }
+          ],
+          "ok": ["3 件とも合格する"],
+          "pit": ["setActivePinia を毎回呼ばないと、前のテストの items が残る"],
+          "ref": ["vue-task-sample\\tests\\tasks.test.js"]
+        },
+        {
+          "title": "開発サーバーで画面を確かめる",
+          "aim": "API サーバーなしで起動し、確認用の 2 件・追加・詳細・説明の画面遷移を確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - vue-task-sample" },
+          "ops": [
+            { "text": "開発サーバーを起動する", "lines": ["> npm run dev", "  Local:   http://localhost:5173/"] },
+            { "text": "一覧で確認用の 2 件と未完了の件数を見る", "screen": { "type": "browser", "title": "http://localhost:5173/" }, "heading": "作業メモ  未完了 1 件", "lines": ["サーバーに接続できませんでした。（保存していない内容で表示しています）", "☐ 見積書を作る  未完了", "☑ 検収書を送る  完了"] },
+            { "text": "やることを入れて追加する", "fields": [ { "label": "やることを入力", "value": "請求書を出す" } ], "button": "追加" },
+            { "text": "タイトルを押して詳細へ、メニューから説明へ移る", "menu": { "items": ["一覧", "このアプリについて"], "selected": 1 }, "stamp": "動作確認" }
+          ],
+          "ok": ["ページを読み込み直さずに画面が切り替わる"],
+          "pit": ["/api は 3000 番へ転送される。API を立てないとエラー文が出るのは想定どおり"],
+          "ref": ["vue-task-sample\\vite.config.js", "vue-task-sample\\src\\stores\\tasks.js"]
+        },
+        {
+          "title": "README を書いて git に取り込む",
+          "aim": "目的・使う技術・起動とテストのコマンドを README にまとめ、生成物を除いて取り込む。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "目的と使う技術を書く", "heading": "# vue-task-sample", "lines": ["Vue 3（<script setup>）/ Vite", "Vue Router（一覧・詳細・説明の 3 画面）", "Pinia（画面をまたいで共有する置き場）"] },
+            { "text": "起動とテストのコマンドを書く", "lines": ["npm install", "npm run dev     # http://localhost:5173/", "npm test        # vitest"], "style": "code" },
+            { "text": "node_modules を除いて初回コミットする", "screen": { "type": "terminal", "title": "ターミナル - vue-task-sample" }, "lines": ["> git add .", "> git commit -m \"初期取り込み\"", "+20 files changed, 2445 insertions(+)"], "stamp": "完成" }
+          ],
+          "ok": [".gitignore で node_modules・dist が除かれている"],
+          "pit": ["package-lock.json は残す。版がそろわないと動きが変わる"],
+          "ref": ["vue-task-sample\\README.md", "vue-task-sample\\.gitignore"]
+        }
+      ]
+    }
+  ]
+}

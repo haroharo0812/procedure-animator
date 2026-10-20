@@ -90,6 +90,19 @@ public static class Palette
         FileKind.Png => Color.FromArgb(180, 60, 140),
         FileKind.Bak => Color.FromArgb(150, 150, 150),
         FileKind.Ico => Color.FromArgb(0, 150, 160),
+        FileKind.Js => Color.FromArgb(190, 160, 0),
+        FileKind.Ts => Color.FromArgb(49, 120, 198),
+        FileKind.Py => Color.FromArgb(55, 118, 171),
+        FileKind.Java => Color.FromArgb(176, 114, 25),
+        FileKind.C => Color.FromArgb(85, 85, 160),
+        FileKind.Sh => Color.FromArgb(60, 120, 60),
+        FileKind.Xml => Color.FromArgb(130, 90, 50),
+        FileKind.Txt => Color.FromArgb(120, 126, 136),
+        FileKind.Pptx => Color.FromArgb(196, 62, 28),
+        FileKind.Pdf => Color.FromArgb(180, 20, 20),
+        FileKind.Zip => Color.FromArgb(150, 120, 60),
+        FileKind.Vue => Color.FromArgb(65, 184, 131),
+        FileKind.Other => Color.FromArgb(120, 126, 136),
         _ => Folder,
     };
 
@@ -97,6 +110,7 @@ public static class Palette
     {
         FileKind.Proj => "PROJ",
         FileKind.Sln => "SLN",
+        FileKind.Other => "FILE",
         _ => kind.ToString().ToUpperInvariant(),
     };
 }

@@ -1,0 +1,179 @@
+{
+  "id": "fabric-spec-sheets",
+  "title": "Microsoft Fabric 技術仕様書・パラメータシート",
+  "category": "技術仕様書・パラメータシート",
+  "kind": "research",
+  "summary": "Microsoft Fabric の仕様を一次情報 60 件だけを根拠に、技術仕様書 25 章・パラメータ 570 行（A〜R の 18 区分）・出典一覧表の 3 部にまとめ、1 ファイルで開ける HTML と Word・Excel に仕上げた流れ",
+  "tech": ["HTML", "CSS", "JavaScript", "Word", "Excel", "Microsoft Learn"],
+  "chapters": [
+    {
+      "title": "調査の前提を決める",
+      "steps": [
+        {
+          "title": "対象と調査基準日を決める",
+          "aim": "商用クラウドの F SKU／P SKU に対象を絞り、いつ時点の記載かを示す調査基準日を決める。",
+          "screen": { "type": "doc", "title": "調査メモ.md - メモ帳" },
+          "ops": [
+            { "text": "対象を書く", "heading": "■ 対象", "lines": ["Microsoft Fabric（F SKU / P SKU、商用クラウド）", "ソブリンクラウド・各国クラウドは対象外"] },
+            { "text": "調査基準日を決める", "boxes": [ { "title": "調査基準日 2026年9月19日", "text": "Learn の当日時点の記載内容", "tone": "orange" } ] },
+            { "text": "成果物を 3 部構成にする", "boxes": [ { "title": "第1部 技術仕様書", "text": "全 25 章", "tone": "blue" }, { "title": "第2部 パラメータシート", "text": "18 区分", "tone": "green" }, { "title": "第3部 出典一覧表（別冊）", "text": "全件 本文取得", "tone": "orange" } ], "flow": true, "stamp": "3 部構成" }
+          ],
+          "ok": ["対象・調査基準日・3 部構成が調査メモにある"],
+          "pit": ["Fabric は更新が速い。基準日を書かないと、どの時点の CU レートか分からない"],
+          "ref": ["fabric-spec-sheets\\index.html（本成果物の前提）"]
+        },
+        {
+          "title": "値と価格の扱いを決める",
+          "aim": "公式に記載のある値だけを確定値にし、変動する CU レートと価格の扱いを前提として明記する。",
+          "screen": { "type": "doc", "title": "調査メモ.md - メモ帳" },
+          "ops": [
+            { "text": "前提の表を作る", "columns": ["項目", "内容"], "rows": [["値の扱い", "記載のあるものだけ確定値"], ["未確認", "記載が無ければ明示・推測しない"], ["変動性", "CU 消費レートは随時変わる"], ["価格", "金額は書かない（体系のみ）"]] },
+            { "text": "金額を書かない理由を添える", "note": { "title": "公式価格ページ", "text": "動的表示で金額を取得できない", "tone": "orange" } },
+            { "text": "プレビューと日付付きの項目は再確認を促す", "lines": ["実装前に最新の公式ドキュメントで再確認する"], "style": "plain", "stamp": "前提" }
+          ],
+          "ok": ["index.html の「本成果物の前提」に書く 5 項目が決まっている"],
+          "pit": ["予約割引の「約 41%」のような体系は書けるが、円の金額は書かない"],
+          "ref": ["fabric-spec-sheets\\index.html", "fabric-spec-sheets\\02_parameter_sheet.html（A-16・A-17）"]
+        }
+      ]
+    },
+    {
+      "title": "出典を集める",
+      "steps": [
+        {
+          "title": "Learn から 60 件の本文を取得する",
+          "aim": "値の根拠になるページの本文を実際に取得して読み、1 から順に番号を振る。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/en-us/fabric/enterprise/…" },
+          "ops": [
+            { "text": "容量とライセンスのページから読む", "columns": ["No.", "ページ名"], "rows": [["1", "Understand Microsoft Fabric licenses …"], ["2", "Plan your capacity size"], ["3", "Understand capacity throttling …"], ["6", "Capacity overage (preview)"]] },
+            { "text": "ワークロードごとのページを足す", "lines": ["Lakehouse・Spark・Data Warehouse", "Mirroring・Data Factory・Real-Time Intelligence", "Power BI / Direct Lake・Copilot・Fabric IQ"], "style": "plain" },
+            { "text": "最後に公式価格ページを 60 番として足す", "rows": [["60", "公式価格ページ（体系のみ）"]], "stamp": "60 件" }
+          ],
+          "ok": ["60 件すべての本文を取得して内容を確かめてある"],
+          "pit": ["検索結果の要約だけで値を取らない。本文を開いて表の値を読む"],
+          "ref": ["fabric-spec-sheets\\03_sources.html"]
+        },
+        {
+          "title": "出典一覧表を作る",
+          "aim": "1 件 1 行で、ページ名・URL・確認した内容・参照区分を並べ、キーワードで絞れるようにする。",
+          "screen": { "type": "editor", "title": "03_sources.html" },
+          "ops": [
+            { "text": "表の列を決める", "columns": ["No.", "ページ名", "URL", "確認した内容", "参照区分"], "rows": [["1", "Fabric licenses …", "learn…/licenses", "SKU 表 F2〜F8192", "A, O, R／第2,3章"]] },
+            { "text": "参照区分に区分記号と章番号を書く", "lines": ["A〜R … パラメータシートの区分", "第○章 … 技術仕様書の章"], "style": "plain", "mark": "どこの根拠かが分かる" },
+            { "text": "キーワード絞り込みを付ける", "fields": [ { "label": "キーワード", "value": "throttling" } ], "style": "code", "lines": ["document.getElementById('cnt').textContent =", "  q===''?'全 '+rows.length+' 件':shown+' / '+rows.length+' 件';"], "stamp": "別冊" }
+          ],
+          "ok": ["60 行すべてに URL と参照区分がある"],
+          "pit": ["参照区分を書かないと、値の見直しのとき影響する区分が分からない"],
+          "ref": ["fabric-spec-sheets\\03_sources.html"]
+        }
+      ]
+    },
+    {
+      "title": "パラメータシートを作る",
+      "steps": [
+        {
+          "title": "A〜R の 18 区分を決める",
+          "aim": "容量・課金からワークロード・運用まで、見積りと設計で引く順に 18 区分を並べる。",
+          "screen": { "type": "doc", "title": "区分案.md - メモ帳" },
+          "ops": [
+            { "text": "容量と課金の区分を前に置く", "columns": ["区分", "名前", "項目"], "rows": [["A", "容量 SKU・ライセンス", "48"], ["B", "容量制御（スロットリング等）", "38"], ["C", "CU 消費レート", "40"]] },
+            { "text": "ストレージとワークロードの区分を続ける", "rows": [["D", "OneLake", "36"], ["G", "Apache Spark", "42"], ["H", "Data Warehouse", "38"], ["M", "Power BI・Direct Lake", "38"]] },
+            { "text": "セキュリティと運用の区分を後ろに置く", "rows": [["P", "セキュリティ・ネットワーク", "32"], ["Q", "CI/CD・API・監視", "28"], ["R", "リージョン・日付", "22"]], "stamp": "18 区分" }
+          ],
+          "ok": ["A〜R の 18 区分と項目数が決まっている"],
+          "pit": ["区分記号を 1 文字にすると出典の参照区分に短く書ける。並び順は変えない"],
+          "ref": ["fabric-spec-sheets\\02_parameter_sheet.html（区分の一覧）"]
+        },
+        {
+          "title": "570 行を記入し、絞り込みを付ける",
+          "aim": "区分ごとの表に、項目・値・備考・出典番号を 1 行ずつ入れ、記載の無い値は未確認と明示する。",
+          "screen": { "type": "editor", "title": "02_parameter_sheet.html" },
+          "ops": [
+            { "text": "区分ごとに 5 列の表を作る", "columns": ["No.", "項目", "値・仕様", "出典"], "rows": [["A-2", "F2 の CU", "2 CU", "1, 2"], ["A-7", "F64 の CU", "64 CU", "1, 2"], ["B-1", "タイムポイント", "30 秒", "3"], ["C-1", "Spark の換算", "1 CU = 2 VCore", "5, 22, 23"]] },
+            { "text": "記載の無い値は「未確認」と書く", "rows": [["A-17", "具体的な価格（円）", "!未確認", "60"]] },
+            { "text": "全区分を対象にキーワード絞り込みを付ける", "fields": [ { "label": "キーワード", "value": "F64" } ], "mark": "該当行が無い区分は隠す" },
+            { "text": "全 18 区分を入れ終える", "progress": "570 行", "stamp": "570 行" }
+          ],
+          "ok": ["570 行すべてに出典番号があり、絞り込みで件数が出る"],
+          "pit": ["CU レートは Microsoft が随時変える。表の上に「見積り時は再確認」と書く"],
+          "ref": ["fabric-spec-sheets\\02_parameter_sheet.html"]
+        }
+      ]
+    },
+    {
+      "title": "技術仕様書を書く",
+      "steps": [
+        {
+          "title": "25 章の章立てを決める",
+          "aim": "構造 → 容量と課金 → ストレージ → 各ワークロード → セキュリティ → 運用の順に 25 章を並べる。",
+          "screen": { "type": "editor", "title": "01_technical_spec.html（目次）" },
+          "ops": [
+            { "text": "構造と容量の章を前に置く", "lines": ["第1章 概要とアーキテクチャ", "第2章 テナント・容量・ワークスペースの階層", "第4章 容量管理（CU・バースト・スロットリング）", "第6章 課金モデルと CU 消費レート"], "style": "plain" },
+            { "text": "OneLake と各ワークロードの章を続ける", "lines": ["第7章 OneLake のアーキテクチャとショートカット", "第10章 Apache Spark", "第13章 Mirroring", "第16章 Power BI と Direct Lake"], "style": "plain" },
+            { "text": "セキュリティと運用の章を後ろに置く", "lines": ["第20章 セキュリティと権限モデル", "第23章 CI/CD（Git 統合・デプロイパイプライン）", "第25章 リージョン・移行・導入時の注意点"], "style": "plain", "stamp": "25 章" }
+          ],
+          "ok": ["目次に第1章〜第25章が並んでいる"],
+          "pit": ["プレビューの章（第18章 Fabric IQ）は見出しに（プレビュー）と付ける"],
+          "ref": ["fabric-spec-sheets\\01_technical_spec.html（目次）"]
+        },
+        {
+          "title": "本文を表と注意ボックスで書く",
+          "aim": "仕組みは表で比べ、設計で見落とすと困る点は注意ボックスで目立たせる。",
+          "screen": { "type": "editor", "title": "01_technical_spec.html" },
+          "ops": [
+            { "text": "層の構成を表にする", "columns": ["層", "構成要素"], "rows": [["ワークロード層", "Power BI／Data Factory ほか"], ["プラットフォーム層", "OneLake・Copilot・ガバナンス"], ["ストレージ形式", "Delta Parquet・Iceberg"]] },
+            { "text": "注意は warn、補足は note の箱にする", "style": "code", "lines": ["<div class=\"warn\">…</div>", "<div class=\"note\">…</div>"] },
+            { "text": "1 ファイルで開けるよう CSS を各 HTML に入れる", "boxes": [ { "title": "<style> を内蔵", "text": "assets フォルダーを持たない", "tone": "gray" } ], "stamp": "本文" }
+          ],
+          "ok": ["主要な表と注意ボックスが崩れずに表示される"],
+          "pit": ["CSS を内蔵すると 4 ファイルで同じ指定を持つ。直すときは全部そろえる"],
+          "ref": ["fabric-spec-sheets\\01_technical_spec.html（第1章）"]
+        }
+      ]
+    },
+    {
+      "title": "一式に仕上げて確かめる",
+      "steps": [
+        {
+          "title": "入口の index.html を作る",
+          "aim": "3 部への入口に、各部の規模と前提の表を載せ、どれから読めばよいかが分かるようにする。",
+          "screen": { "type": "browser", "title": "fabric-spec-sheets/index.html" },
+          "ops": [
+            { "text": "3 部の規模を書く", "columns": ["部", "規模"], "rows": [["第1部 技術仕様書", "全25章"], ["第2部 パラメータシート", "18区分／570行"], ["第3部 出典一覧表", "60件"]] },
+            { "text": "各部を開くボタンを置く", "button": "技術仕様書を開く", "click": "クリック" },
+            { "text": "前提の表と注意書きを置く", "lines": ["本成果物の前提（基準日・対象・値の扱い…）", "注意：プレビューと日付付きの項目は再確認"], "stamp": "入口" }
+          ],
+          "ok": ["index.html から 3 部が開け、規模が各文書と同じ"],
+          "pit": ["index.html は作成日 2026-09-19 のまま。本文を直したら規模の数も直す"],
+          "ref": ["fabric-spec-sheets\\index.html"]
+        },
+        {
+          "title": "Word・Excel 版を作る",
+          "aim": "技術仕様書を目次付きの Word に、パラメータシートを区分ごとのシートを持つ Excel にする。",
+          "screen": { "type": "explorer", "title": "Desktop\\Calude\\fabric-spec-sheets" },
+          "ops": [
+            { "text": "技術仕様書を Word にする（目次・ヘッダー付き）", "files": ["Microsoft_Fabric_技術仕様書_v1.0.docx"] },
+            { "text": "パラメータシートを Excel にする", "files": ["Microsoft_Fabric_パラメータシート_v1.0.xlsx"], "columns": ["シート", "中身"], "rows": [["表紙・改訂履歴", "版 v1.0"], ["凡例・目次", "記号の意味"], ["全項目", "570 行"], ["A〜R", "区分別 18 枚"], ["未確認事項", "未確認の行"], ["出典一覧", "60 件"]] },
+            { "text": "ファイル名に版（v1.0）を入れる", "stamp": "Word・Excel" }
+          ],
+          "ok": ["Excel が 25 シートで、全項目が 570 行"],
+          "pit": ["正本は HTML。Word・Excel を直接直さず作り直す"],
+          "ref": ["fabric-spec-sheets\\Microsoft_Fabric_パラメータシート_v1.0.xlsx", "fabric-spec-sheets\\Microsoft_Fabric_技術仕様書_v1.0.docx"]
+        },
+        {
+          "title": "ビューアーで読み込み、値を照合する",
+          "aim": "作りの違う版でも調査結果ビューアーで読めることを確かめ、記録した値を出典の本文と照合する。",
+          "screen": { "type": "viewer", "title": "調査結果ビューアー - fabric-spec-sheets" },
+          "ops": [
+            { "text": "フォルダーを切り替えて読み込む", "files": ["fabric-spec-sheets/"], "click": "ダブルクリック", "mark": "03_sources.html も出典表として読める" },
+            { "text": "値を本文と照合する", "screen": { "type": "terminal", "title": "ターミナル - entra-ad-spec-viewer" }, "lines": ["> SpecViewer.Cli.exe verify --folder fabric", "  対象 676 行", "+  一致 497　照合語なし 159　本文なし 0", "!  要確認 20"] },
+            { "text": "README を足して git に記録する", "lines": ["> git -C fabric-spec-sheets log --oneline", "9a4a296 README を追加（概要・収録ファイル・補足）", "095240f 初期取り込み"], "stamp": "記録" }
+          ],
+          "ok": ["ビューアーで 3 部が開け、要確認 20 行の一覧がある"],
+          "pit": ["要確認は誤りとは限らない。原典を読んでから直すかを決める"],
+          "ref": ["entra-ad-spec-viewer\\build\\screenshots\\12_別データセット_Fabric_概要.png", "entra-ad-spec-viewer\\build\\値の照合_報告.md", "fabric-spec-sheets\\README.md"]
+        }
+      ]
+    }
+  ]
+}

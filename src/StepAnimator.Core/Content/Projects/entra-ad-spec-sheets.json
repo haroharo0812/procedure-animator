@@ -1,0 +1,275 @@
+{
+  "id": "entra-ad-spec-sheets",
+  "title": "Microsoft Entra ID / Active Directory 技術仕様書・パラメータシート",
+  "category": "技術仕様書・パラメータシート",
+  "kind": "research",
+  "summary": "Microsoft Learn など一次情報 47 件だけを根拠に、技術仕様書 20 章・パラメータ 355 行（17 区分）・出典一覧表の 3 点セットを作り、Word・Excel にも仕上げ、ビューアーで確かめて最新に保った流れ",
+  "tech": ["HTML", "CSS", "JavaScript", "Word", "Excel", "Microsoft Learn"],
+  "chapters": [
+    {
+      "title": "調査の範囲と方針を決める",
+      "steps": [
+        {
+          "title": "対象・目的・成果物の形を決める",
+          "aim": "何について、誰が、何のために使う資料かを最初に決め、集める情報の深さをそろえる。",
+          "screen": { "type": "doc", "title": "調査メモ.md - メモ帳" },
+          "ops": [
+            { "text": "対象の製品を書く", "heading": "■ 対象", "lines": ["Microsoft Entra ID（旧 Azure AD）", "AD DS（Windows Server 2025 まで）", "ハイブリッド ID・Entra Domain Services"] },
+            { "text": "目的と読み手を書く", "heading": "■ 目的・読み手", "lines": ["設計値（上限・既定値・期限）の根拠をそろえる", "読み手は ID 基盤の設計者・運用担当"] },
+            { "text": "成果物を 3 点セットにすると決める", "boxes": [ { "title": "第I編 技術仕様書", "text": "仕組みと制約を文章で", "tone": "blue" }, { "title": "第II編 パラメータシート", "text": "値を 1 行 1 項目で", "tone": "green" }, { "title": "別冊 出典一覧表", "text": "根拠の一次情報", "tone": "orange" } ], "flow": true },
+            { "text": "3 つを ID でつなぐ決まりにする", "lines": ["本文 → パラメータ ID（例 ECA-015）", "パラメータ → 出典 ID（例 S-01）"], "stamp": "方針決定" }
+          ],
+          "ok": ["対象・目的・読み手・成果物の 4 つが調査メモにある"],
+          "pit": ["「全部調べる」は終わらない。設計値の根拠に関係しない話題は最初から外す"],
+          "ref": ["entra-ad-spec-sheets\\README.md", "entra-ad-spec-sheets\\index.html"]
+        },
+        {
+          "title": "文書番号・版・参照日を決める",
+          "aim": "「いつ時点の情報か」「どの版か」を必ず言えるように、番号と日付を先に決めておく。",
+          "screen": { "type": "doc", "title": "調査メモ.md - メモ帳" },
+          "ops": [
+            { "text": "文書ごとに番号を決める（略号 + 種類 + 年 + 通し番号）", "columns": ["文書", "文書番号"], "rows": [["第I編 技術仕様書", "EAD-SPEC-2026-01"], ["第II編 パラメータシート", "EAD-PARAM-2026-01"], ["別冊 出典一覧表", "EAD-SRC-2026-01"]] },
+            { "text": "版は v1.0 から始め、直すたびに上げる", "boxes": [ { "title": "v1.0", "text": "改訂のたびに v1.1、v1.2 …", "tone": "blue" } ] },
+            { "text": "参照日を 1 つに決め、すべての出典に同じ日を書く", "boxes": [ { "title": "参照日 2026-09-19", "text": "全出典をこの日に確かめた", "tone": "orange" } ], "mark": "表紙と各文書の冒頭に書く" },
+            { "text": "各文書の冒頭に「文書情報」の表を置く形にする", "columns": ["項目", "記載"], "rows": [["文書番号", "EAD-PARAM-2026-01（v1.0）"], ["作成日", "2026-09-19"], ["収録件数", "17 区分・355 パラメータ"]], "stamp": "時点が言える" }
+          ],
+          "ok": ["3 文書の番号・版・参照日が決まっている"],
+          "pit": ["参照日を書かないと、値が古くなったとき「いつの情報か」が分からない"],
+          "ref": ["entra-ad-spec-sheets\\02_parameter_sheet.html（文書情報）"]
+        },
+        {
+          "title": "出典の採用方針と扱わない領域を決める",
+          "aim": "値の根拠にしてよい情報源と、今回は扱わない領域を書き出し、読み手の誤解を防ぐ。",
+          "screen": { "type": "doc", "title": "調査メモ.md - メモ帳" },
+          "ops": [
+            { "text": "根拠にしてよいものと、しないものを分ける", "columns": ["区分", "情報源"], "rows": [["+採用", "Microsoft Learn・公式価格ページ"], ["!不採用", "ブログ・コミュニティ・ニュース"]] },
+            { "text": "一次情報で確かめられない値は「未確認」で残す", "boxes": [ { "title": "未確認", "text": "消さずに印を付けて載せる", "tone": "red" } ] },
+            { "text": "扱わない領域を理由とともに書き出す", "heading": "■ 扱わない領域", "lines": ["AD CS、AD FS の詳細構成、AD LDS、AD RMS", "Global Secure Access、Verified ID など"] },
+            { "text": "方針は出典一覧表の第 1 節と第 4 節にそのまま書く", "stamp": "範囲決定" }
+          ],
+          "ok": ["採用／不採用の情報源・未確認の扱い・扱わない領域が決まっている"],
+          "pit": ["扱わない領域を書かないと、「調べて無かった」のか「調べていない」のか区別できない"],
+          "ref": ["entra-ad-spec-sheets\\03_source_list.html（1. 出典の採用方針・4. 本書で扱わなかった領域）"]
+        }
+      ]
+    },
+    {
+      "title": "ひな形を作り出典を集める",
+      "steps": [
+        {
+          "title": "フォルダーと 3 文書のひな形を作る",
+          "aim": "ビューアーが自動で見つけられる名前でフォルダーとファイルを作り、見た目は共通の CSS 1 つにまとめる。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude" },
+          "ops": [
+            { "text": "<対象>-spec-sheets の形でフォルダーを作る", "files": ["entra-ad-spec-sheets/"], "click": "新規作成" },
+            { "text": "番号付きのファイル名で 3 つの HTML を作る", "screen": { "type": "explorer", "title": "Desktop\\Calude\\entra-ad-spec-sheets" }, "files": ["01_technical_spec.html", "02_parameter_sheet.html", "03_source_list.html", "assets/"] },
+            { "text": "assets\\style.css を 3 文書から読み込む", "screen": { "type": "editor", "title": "01_technical_spec.html" }, "style": "code", "lines": ["<link rel=\"stylesheet\" href=\"assets/style.css\">", "<nav class=\"nav\"> … 4 文書へのリンク … </nav>", "<div class=\"docmeta\">", "  <h1>…技術仕様書</h1>", "  <table> 文書情報 </table>", "</div>"] },
+            { "text": "章は h2、表は見出し行（th）付きにする決まりを守る", "lines": ["<h2>第1章 …</h2>", "<thead><tr><th>ID</th> … </tr></thead>"], "mark": "ビューアーが読む形", "stamp": "ひな形" }
+          ],
+          "ok": ["3 つの HTML と assets\\style.css がそろっている"],
+          "pit": ["ファイル名の決まりから外れると、ビューアーで「見つからない」になる"],
+          "ref": ["entra-ad-spec-sheets\\assets\\style.css", "entra-ad-spec-viewer\\README.md"]
+        },
+        {
+          "title": "Microsoft Learn で一次情報を探し、値を抜き書きする",
+          "aim": "調べたい値が書いてある Learn の記事を英語版で探し、値・単位・条件をセットで抜き書きする。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/en-us/entra/…" },
+          "ops": [
+            { "text": "値の種類ごとに根拠の記事を探す", "lines": ["上限値 → Service limits and restrictions", "トークン → Configurable Token Lifetimes", "パスワード → Self-service password reset policies"] },
+            { "text": "記事の表から値をそのまま抜き書きする", "columns": ["値", "記載", "出典"], "rows": [["所属できるテナント数", "500", "S-01"], ["作成できるテナント数", "200", "S-01"], ["フェデレーションドメイン", "推奨 300／最大 2,500", "S-01"]] },
+            { "text": "「推奨」と「最大」は両方とも控える", "boxes": [ { "title": "推奨 300／最大 2,500", "text": "1 つの数字にまとめない", "tone": "orange" } ], "mark": "言い換えない・丸めない" },
+            { "text": "記事の日付（ms.date）と再発行日（updated_at）も控える", "lines": ["S-01：2026-07-29（更新 2026-08-04）"], "style": "plain", "stamp": "抜き書き" }
+          ],
+          "ok": ["抜き書きの全行に、値・単位・適用範囲・出典がある"],
+          "pit": ["検索の上位はブログのことが多い。URL が learn.microsoft.com かを見る"],
+          "ref": ["entra-ad-spec-sheets\\03_source_list.html（S-01〜S-03）"]
+        },
+        {
+          "title": "取得方法を記録し、出典 ID を振る",
+          "aim": "本文を読めたかどうかを区別して記録し、出典ごとに短い ID を振ってほかの文書から指せるようにする。",
+          "screen": { "type": "editor", "title": "03_source_list.html" },
+          "ops": [
+            { "text": "本文を読めた出典は「本文取得」とする", "columns": ["取得方法", "件数"], "rows": [["本文取得", "+42"]] },
+            { "text": "検索結果の抜粋だけで確かめた出典は区別する", "rows": [["検索スニペット", "?4"]], "note": { "title": "スニペット由来", "text": "設計に使う前に本文で確かめることを勧める", "tone": "orange" } },
+            { "text": "対象ごとに並べ、S-01 から 2 桁で振る", "lines": ["2.1 Microsoft Entra ID（S-01 〜 S-26）", "2.2 Active Directory（S-27 〜）"], "style": "plain" },
+            { "text": "一度振った番号は変えず、消すときも詰めない", "stamp": "全 47 件" }
+          ],
+          "ok": ["採用した出典すべてに S-xx の ID と取得方法がある"],
+          "pit": ["ID を途中で振り直すと、パラメータと本文の参照が全部ずれる"],
+          "ref": ["entra-ad-spec-sheets\\03_source_list.html（2. 出典一覧）"]
+        }
+      ]
+    },
+    {
+      "title": "出典一覧表とパラメータシートを作る",
+      "steps": [
+        {
+          "title": "出典一覧表の 5 節を書く",
+          "aim": "03_source_list.html を、方針・一覧・更新手順・範囲外・表記の 5 節で仕上げる。",
+          "screen": { "type": "editor", "title": "03_source_list.html" },
+          "ops": [
+            { "text": "文書情報に件数と参照日を書く", "columns": ["項目", "記載"], "rows": [["文書番号", "EAD-SRC-2026-01（v1.0）"], ["収録件数", "47 件（Learn 46・価格 1）"], ["参照日", "2026-09-19"]] },
+            { "text": "5 つの節を並べる", "lines": ["1. 出典の採用方針", "2. 出典一覧", "3. 更新時の確認手順", "4. 本書で扱わなかった領域", "5. 表記・用語について"], "style": "plain" },
+            { "text": "出典の表の列を決める", "columns": ["ID", "原題", "文書更新日", "取得方法", "URL"], "rows": [["S-01", "Service limits …", "2026-07-29", "本文取得", "learn…"]] },
+            { "text": "四半期ごとに必ず見る出典を第 3 節に挙げる", "lines": ["S-01（上限値）・S-10（サポート期限）", "S-17（MFA 必須化）・S-22／S-23（価格）"], "style": "plain", "stamp": "別冊 完成" }
+          ],
+          "ok": ["47 行すべてに URL があり、1〜5 節がそろっている"],
+          "pit": ["URL 列の見出しに「URL」を含めないと、ビューアーが出典表として扱わない"],
+          "ref": ["entra-ad-spec-sheets\\03_source_list.html"]
+        },
+        {
+          "title": "17 区分と ID の付け方を決める",
+          "aim": "値を分野ごとに区分し、3 文字の略号と「略号-3 桁」のパラメータ ID で指せるようにする。",
+          "screen": { "type": "doc", "title": "区分案.md - メモ帳" },
+          "ops": [
+            { "text": "Entra ID 側を 9 区分にする", "columns": ["略号", "区分", "件数"], "rows": [["ETN", "テナント・ディレクトリ基盤", "26"], ["EAU", "認証・パスワード・MFA", "32"], ["ECA", "条件付きアクセス・トークン", "20"], ["EHY", "ハイブリッド ID", "37"], ["ELC", "ライセンス・価格", "17"]] },
+            { "text": "Active Directory 側を 8 区分にする", "columns": ["略号", "区分", "件数"], "rows": [["ADF", "フォレスト・機能レベル", "20"], ["ADR", "レプリケーション・サイト", "16"], ["ADL", "LDAP ポリシー・ポート", "22"], ["ADM", "AD 運用・復旧", "14"]] },
+            { "text": "パラメータ ID は「略号-3 桁」にする", "boxes": [ { "title": "ETN-001", "text": "区分の中で 001 から。一度振ったら変えない", "tone": "blue" } ], "stamp": "17 区分" }
+          ],
+          "ok": ["17 区分と略号が決まり、Entra 9・AD 8 に分かれている"],
+          "pit": ["1 区分が 40 件を超えると探しにくい。10〜40 件を目安に分ける"],
+          "ref": ["entra-ad-spec-sheets\\02_parameter_sheet.html（区分の選択欄）"]
+        },
+        {
+          "title": "7 列の表に 355 行を記入する",
+          "aim": "すべての行で同じ列を持つ表にし、抜き書きを 1 行 1 項目で入れて出典 ID を必ず付ける。",
+          "screen": { "type": "editor", "title": "02_parameter_sheet.html" },
+          "ops": [
+            { "text": "列と凡例を文書情報に書く", "lines": ["ID／パラメータ／既定値／設定可能範囲・上限", "単位／適用スコープ／出典"], "style": "plain" },
+            { "text": "区分の見出し行を入れてから 1 行ずつ記入する", "columns": ["ID", "パラメータ", "既定値", "範囲・上限", "出典"], "rows": [["ETN-001", "所属できるテナント数", "—", "500", "S-01"], ["ETN-007", "オブジェクトクォータ", "50,000", "50,000（拡張可）", "S-01"], ["ETN-010", "価格ページの階層限度", "—", "500,000", "S-01, S-05"]] },
+            { "text": "変えられない上限は既定値を「—」にする", "boxes": [ { "title": "既定値「—」", "text": "変えられない上限・既定の概念が無い", "tone": "gray" } ], "mark": "既定値と範囲を分ける" },
+            { "text": "全 17 区分を入れ終える", "progress": "355 行", "stamp": "355 行" }
+          ],
+          "ok": ["355 行すべての出典の列が埋まっている"],
+          "pit": ["値を丸めない（50,000 を 5 万と書くと、あとの照合で原文と一致しない）"],
+          "ref": ["entra-ad-spec-sheets\\02_parameter_sheet.html（ETN-001〜）"]
+        },
+        {
+          "title": "印と絞り込み機能を付ける",
+          "aim": "未確認・変更不可の値に目で分かる印を付け、区分とキーワードで行を絞れるようにする。",
+          "screen": { "type": "editor", "title": "02_parameter_sheet.html" },
+          "ops": [
+            { "text": "確かめられなかった値に「未確認」を付ける", "columns": ["ID", "パラメータ", "印"], "rows": [["ADO-022", "ms-DS-MachineAccountQuota", "!未確認"], ["ADR-010", "KCC のトポロジ生成間隔", "!未確認"], ["ADS-003", "gMSA のパスワード更新間隔", "!未確認"]] },
+            { "text": "利用者が変えられない値に「変更不可」を付ける", "rows": [["ETN-012", "削除済みの復元可能期間", "?変更不可"]] },
+            { "text": "印は class で付け、CSS で色を付ける", "style": "code", "lines": ["<span class=\"tag dt\">未確認</span>", "<span class=\"tag dt\">変更不可</span>"] },
+            { "text": "区分の選択とキーワード欄を置く", "fields": [ { "label": "キーワード", "value": "ロックアウト" } ], "stamp": "未確認 5・変更不可 13" }
+          ],
+          "ok": ["未確認 5 行・変更不可 13 か所に印があり、区分とキーワードで絞れる"],
+          "pit": ["未確認の値を消すと「調べていない」のと区別できない。印を付けて残す"],
+          "ref": ["entra-ad-spec-sheets\\02_parameter_sheet.html（この表の使い方）"]
+        }
+      ]
+    },
+    {
+      "title": "技術仕様書を書く",
+      "steps": [
+        {
+          "title": "20 章の章立てを決める",
+          "aim": "全体 → AD DS → Entra ID → ハイブリッド → 時間軸 → 制約の順に並べ、設計の順で読めるようにする。",
+          "screen": { "type": "editor", "title": "01_technical_spec.html（目次）" },
+          "ops": [
+            { "text": "最初の 2 章を位置づけと全体像にする", "lines": ["第1章 本書の位置づけと読み方", "第2章 全体アーキテクチャ ― 2 つのディレクトリ"], "style": "plain" },
+            { "text": "AD DS の各論を第 3〜10 章に並べる", "lines": ["第3章 AD DS 論理構造", "第5章 AD DS データストア", "第10章 Windows Server 2025 の変更点"], "style": "plain" },
+            { "text": "Entra ID とハイブリッドを第 11〜18 章に並べる", "lines": ["第13章 条件付きアクセス・セッション・トークン", "第16章 ハイブリッド ID", "第18章 ライセンスとコスト構造"], "style": "plain" },
+            { "text": "最後の 2 章を時間軸と制約にする", "lines": ["*第19章 時間軸で管理すべき確定事項", "*第20章 制約事項・未確認事項"], "style": "plain", "stamp": "20 章" }
+          ],
+          "ok": ["目次に第1章〜第20章が並んでいる"],
+          "pit": ["機能一覧の順に並べると設計の順番と合わない。全体 → 部分の順にする"],
+          "ref": ["entra-ad-spec-sheets\\01_technical_spec.html（目次）"]
+        },
+        {
+          "title": "本文・期日の章・制約の章を書く",
+          "aim": "段落と表で仕組みを説明し、値には根拠の ID を添え、期日と未確認事項は専用の章に集める。",
+          "screen": { "type": "editor", "title": "01_technical_spec.html" },
+          "ops": [
+            { "text": "章は h2、節は h3 で書き、比べる内容は表にする", "lines": ["AD DS と Entra ID は「新旧」ではなく", "別のプロトコル体系・別の管理モデル"], "style": "plain" },
+            { "text": "値には根拠の ID を添える", "boxes": [ { "title": "本文", "tone": "blue" }, { "title": "ECA-015", "text": "パラメータ ID", "tone": "green" }, { "title": "S-xx", "text": "出典 ID", "tone": "orange" } ], "flow": true },
+            { "text": "期日のある事項を第 19 章に日付順で集める", "lines": ["日付は YYYY-MM-DD でそろえる"], "style": "plain", "mark": "ビューアーが期日として拾う" },
+            { "text": "第 20 章に制約と未確認事項をまとめる", "stamp": "全 22 表" }
+          ],
+          "ok": ["値を書いた箇所に ID があり、第 20 章の未確認がパラメータの未確認と一致する"],
+          "pit": ["本文と表に同じ値を別々に書くと片方だけ直して食い違う。本文は ID を指す"],
+          "ref": ["entra-ad-spec-sheets\\01_technical_spec.html（第2章・第19章・第20章）"]
+        }
+      ]
+    },
+    {
+      "title": "整合を確かめて一式に仕上げる",
+      "steps": [
+        {
+          "title": "出典 ID と件数の整合を確かめる",
+          "aim": "パラメータの出典 ID がすべて出典一覧にあることと、各文書の件数が同じことを確かめる。",
+          "screen": { "type": "stage", "title": "3 点の整合" },
+          "ops": [
+            { "text": "パラメータ側と出典側の ID を突き合わせる", "boxes": [ { "title": "02 の出典列", "text": "S-01〜S-47", "tone": "green" }, { "title": "03 の出典 ID", "text": "S-01〜S-47", "tone": "orange" } ], "flow": true, "mark": "見つからない ID 0 件" },
+            { "text": "7 つの件数を数える", "columns": ["項目", "件数"], "rows": [["章", "20"], ["表", "22"], ["パラメータ", "355"], ["区分", "17"], ["出典", "47"], ["未確認", "5"], ["変更不可", "13"]] },
+            { "text": "02・03 の文書情報と index.html に同じ数を書く", "stamp": "件数一致" }
+          ],
+          "ok": ["見つからない出典 ID が 0 件で、どの文書の件数も同じ"],
+          "pit": ["行を足して件数を直し忘れることが多い。仕上げの最後に数え直す"],
+          "ref": ["entra-ad-spec-sheets\\index.html（文書構成・パラメータ区分一覧）"]
+        },
+        {
+          "title": "入口の index.html と Word・Excel 版を作る",
+          "aim": "3 文書への入口を作り、HTML を開けない人のために技術仕様書を Word、パラメータシートを Excel にする。",
+          "screen": { "type": "explorer", "title": "Desktop\\Calude\\entra-ad-spec-sheets" },
+          "ops": [
+            { "text": "index.html に文書体系・区分一覧・使い方を書く", "screen": { "type": "browser", "title": "entra-ad-spec-sheets/index.html" }, "lines": ["文書構成", "パラメータ区分一覧", "本文書一式の使い方", "ファイル構成"] },
+            { "text": "技術仕様書を Word にする（目次・ヘッダー付き）", "screen": { "type": "explorer", "title": "Desktop\\Calude\\entra-ad-spec-sheets" }, "files": ["EAD-SPEC-2026-01_技術仕様書.docx"] },
+            { "text": "パラメータシートを Excel にする", "files": ["EAD-PARAM-2026-01_パラメータシート.xlsx"], "columns": ["シート", "中身"], "rows": [["表紙", "文書情報"], ["区分一覧", "17 区分"], ["パラメータ一覧", "355 行"], ["出典一覧", "47 件"]] },
+            { "text": "ファイル名は文書番号から始める", "stamp": "一式" }
+          ],
+          "ok": ["index.html から 3 文書が開け、Word・Excel の件数が HTML と同じ"],
+          "pit": ["Word・Excel を直接直すと HTML と食い違う。正本は HTML にして作り直す"],
+          "ref": ["entra-ad-spec-sheets\\index.html", "entra-ad-spec-sheets\\EAD-PARAM-2026-01_パラメータシート.xlsx"]
+        }
+      ]
+    },
+    {
+      "title": "ビューアーで確かめて最新に保つ",
+      "steps": [
+        {
+          "title": "調査結果ビューアーで読み込む",
+          "aim": "別リポジトリの調査結果ビューアーで、3 点セットが崩れずに読めるかを確かめる。",
+          "screen": { "type": "viewer", "title": "調査結果ビューアー - entra-ad-spec-sheets" },
+          "ops": [
+            { "text": "entra-ad-spec-viewer\\起動.cmd で起動する", "button": "フォルダーを開く", "click": "クリック" },
+            { "text": "① 概要の件数カードが数えた件数と同じかを見る", "columns": ["カード", "件数"], "rows": [["章", "20"], ["パラメータ", "355"], ["出典", "47"]] },
+            { "text": "③ パラメータで［未確認のみ］にする", "checks": ["未確認のみ"], "mark": "5 件だけ残る" },
+            { "text": "④ 出典で逆引き、⑤ 横断検索で表記の揺れを見る", "stamp": "読込 OK" }
+          ],
+          "ok": ["タブ ①〜⑥ がエラーなく開き、件数が文書の記載と同じ"],
+          "pit": ["表が崩れて見えるときは、表の見出し行（th）が抜けていることが多い"],
+          "ref": ["entra-ad-spec-viewer\\README.md", "entra-ad-spec-viewer\\build\\screenshots\\08_パラメータ_未確認のみ.png"]
+        },
+        {
+          "title": "更新確認と値の照合で見直す行を探す",
+          "aim": "出典を Learn から取り直して日付を比べ、記録した値が本文にまだ書いてあるかを機械で照合する。",
+          "screen": { "type": "terminal", "title": "ターミナル - entra-ad-spec-viewer" },
+          "ops": [
+            { "text": "⑥ 更新確認で 47 件の最新の日付を取得する", "lines": ["> SpecViewer.Cli.exe check --folder entra-ad", "  S-10 更新あり（ms.date が新しい）"] },
+            { "text": "記録した値を取り直した本文と照合する", "lines": ["> SpecViewer.Cli.exe verify --folder entra-ad --all-sources", "  対象 369 行", "+  一致 241　照合語なし 107　本文なし 0", "!  要確認 21"] },
+            { "text": "要確認の行は原典を開き、人が読んで直すか決める", "note": { "title": "新しい値を決めるのは人", "text": "ツールは「本文に見当たらない」までを示す", "tone": "red" }, "stamp": "見直し" }
+          ],
+          "ok": ["更新ありの出典と、要確認 21 行の一覧が分かっている"],
+          "pit": ["要確認は誤りとは限らない。出典が目次ページで、値が子ページにあることもある"],
+          "ref": ["entra-ad-spec-viewer\\build\\値の照合_報告.md"]
+        },
+        {
+          "title": "S-10 の日付を書き戻し、README を足して記録する",
+          "aim": "見直した出典の「文書更新日」のセルだけを新しくし、README を添えて変更を git に残す。",
+          "screen": { "type": "terminal", "title": "ターミナル - entra-ad-spec-viewer" },
+          "ops": [
+            { "text": "--dry-run で変わるセルだけを確かめる", "lines": ["> SpecViewer.Cli.exe apply-date --folder entra-ad-spec-sheets --source S-10 --dry-run", "  S-10: 2026-09-16 → 2026-09-23（更新 2026-09-24）"] },
+            { "text": "--dry-run を外して書き戻す（.bak が自動で作られる）", "lines": ["> SpecViewer.Cli.exe apply-date --folder entra-ad-spec-sheets --source S-10", "+03_source_list.html を更新しました。"] },
+            { "text": "README.md に収録ファイルと件数を書く", "screen": { "type": "doc", "title": "README.md" }, "lines": ["# Microsoft Entra ID / Active Directory 技術仕様書・…", "## 収録ファイル", "## 補足", "- 技術仕様書 20 章／パラメータ 355 行（17 区分）／出典 47 件。"], "style": "plain" },
+            { "text": "履歴を確かめる", "screen": { "type": "terminal", "title": "ターミナル - entra-ad-spec-sheets" }, "lines": ["> git log --oneline", "f421a7b README を追加（概要・収録ファイル・補足）", "ecbb91a S-10 の文書更新日を最新の記事日付に更新", "1c0e828 出典 S-10 の文書更新日を最新に反映", "98056a5 初期取り込み"], "stamp": "最新を保つ" }
+          ],
+          "ok": ["S-10 の文書更新日だけが新しくなり、README の件数が各文書と同じ"],
+          "pit": ["値を見直す前に日付だけ新しくすると、「最新」と出るのに中身が古いままになる"],
+          "ref": ["entra-ad-spec-sheets\\03_source_list.html（S-10）", "entra-ad-spec-sheets\\README.md"]
+        }
+      ]
+    }
+  ]
+}

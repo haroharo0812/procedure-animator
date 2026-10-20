@@ -1,0 +1,234 @@
+{
+  "id": "reemployment-m365-e1",
+  "title": "再雇用制度管理システム（Microsoft 365 E1 版）提案書・構築手順書",
+  "category": "提案書・申請書・統制文書",
+  "kind": "mixed",
+  "summary": "E1 と Power Platform の標準機能だけで再雇用制度管理システムを作るために、可否を出典 49 件で確かめ、共通の出典ファイルから提案書（25 枚）と構築手順書（51 頁）を Node.js の生成スクリプトで作った流れ",
+  "tech": ["JavaScript", "Node.js", "pptxgenjs", "docx", "SharePoint", "Power Apps", "Power Automate"],
+  "chapters": [
+    {
+      "title": "要件と出典を固める",
+      "steps": [
+        {
+          "title": "業務の流れと前提を決める",
+          "aim": "応募から書類発行までを一気通貫で管理すること、使えるのは E1 の標準機能だけであることを最初に固定する。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "管理したい業務の流れを書く", "boxes": [ { "title": "応募", "tone": "blue" }, { "title": "受入部署審査", "tone": "blue" }, { "title": "法令・規程確認", "tone": "orange" }, { "title": "覚書（合意）", "tone": "green" }, { "title": "書類発行", "tone": "purple" } ], "flow": true },
+            { "text": "ライセンスと使うものの前提を書く", "heading": "■ 前提", "lines": ["全員 Microsoft 365 E1。追加購入なし", "*標準コネクタのみ・Dataverse 不使用"] },
+            { "text": "調査基準日と実施の扱いを書く", "lines": ["調査基準日 2026-10-06", "実施は情報システム部門の確認と指示の上で"], "style": "bullets", "mark": "判断材料の提供が目的", "stamp": "前提確定" }
+          ],
+          "ok": ["流れ 5 段階と前提 2 つがメモにある"],
+          "pit": ["「Premium なら簡単」な機能に頼った設計を混ぜない"],
+          "ref": ["reemployment-m365-e1\\README.md（前提）", "reemployment-m365-e1\\build\\make_docx.js（第1章）"]
+        },
+        {
+          "title": "出典 49 件を sources.js にまとめる",
+          "aim": "提案書と手順書で同じ出典番号を使えるように、Microsoft Learn と法令・制度の出典を 1 つのファイルに集める。",
+          "screen": { "type": "editor", "title": "build\\sources.js" },
+          "ops": [
+            { "text": "確認日を定数にする", "lines": ["// 確認日は 2026-10-06（HTTP 200 と本文の該当箇所を確認）", "const CHECKED = '2026-10-06';"] },
+            { "text": "Microsoft の出典を分類ごとに足す", "lines": ["{ id: 'S01', cat: 'ライセンス', title: 'Types of Power Automate licenses', … },", "{ id: 'S05', cat: 'コネクタ', title: 'Word Online (Business) connector', … },", "{ id: 'S16', cat: 'SharePoint', title: 'Set custom permissions … REST', … },"] },
+            { "text": "法令・制度の出典を足す", "lines": ["{ id: 'L01', cat: '法令', title: '高年齢者等の雇用の安定等に関する法律', … },", "{ id: 'L11', cat: '法令', title: '労働基準法（e-Gov 法令検索）', … },"] },
+            { "text": "件数を確かめて書き出す", "columns": ["分類", "件数"], "rows": [["S01〜S37（Microsoft）", "37"], ["L01〜L12（法令・制度）", "12"], ["合計", "+49"]], "lines": ["module.exports = { sources, CHECKED };"], "stamp": "出典 49 件" }
+          ],
+          "ok": ["両方の生成スクリプトが require('./sources') で同じ一覧を読む"],
+          "pit": ["Learn と厚生労働省の記事は更新される。構築時に出典を再確認する"],
+          "ref": ["reemployment-m365-e1\\build\\sources.js"]
+        }
+      ]
+    },
+    {
+      "title": "E1 での可否と構成を決める",
+      "steps": [
+        {
+          "title": "E1 でできること・できないことを判定する",
+          "aim": "本システムに関係する機能を ○△× で判定し、根拠の出典番号を付けて、できない機能の代替策を考える土台にする。",
+          "screen": { "type": "doc", "title": "E1 判定表" },
+          "ops": [
+            { "text": "使える機能に ○ を付ける", "columns": ["機能", "判定", "根拠"], "rows": [["SharePoint リスト・ライブラリ", "+○", "S15"], ["Power Apps（標準コネクタ）", "+○", "S31"], ["Power Automate（標準）", "+○", "S08〜S12"], ["Purview Audit (Standard)", "+○ 180 日", "S22・S23"]] },
+            { "text": "工夫すれば使える機能に △ を付ける", "rows": [["HTML→PDF の書類作成", "?△", "S06・S07"]], "mark": "OneDrive の Convert file" },
+            { "text": "使えない機能に × を付ける", "rows": [["Word テンプレート差し込み", "!×", "S05"], ["電子署名", "!×", "S36"], ["Dataverse", "!×", "S02"]] }
+          ],
+          "ok": ["× の機能すべてに E1 の範囲での代替策がある"],
+          "pit": ["Word Online (Business) は Power Automate では Premium。書類は HTML→PDF にする"],
+          "ref": ["reemployment-m365-e1\\build\\make_pptx.js（6. E1 判定表）", "reemployment-m365-e1\\build\\make_docx.js（第14章）"]
+        },
+        {
+          "title": "システム構成と命名規則を決める",
+          "aim": "SharePoint サイト・リスト 19 本・アプリ 2 本・フロー 12 本の構成と、内部名が化けない命名規則を決める。",
+          "screen": { "type": "stage", "title": "システム構成（すべて E1 の範囲）" },
+          "ops": [
+            { "text": "部品を 4 つの層に分ける", "boxes": [ { "title": "SharePoint", "text": "/sites/reemploy・リスト 19 本", "tone": "blue" }, { "title": "Power Apps", "text": "応募ポータル・管理コンソール", "tone": "green" }, { "title": "Power Automate", "text": "RE-F01〜RE-F12", "tone": "orange" }, { "title": "共有メールボックス", "text": "reemploy-hr", "tone": "gray" } ] },
+            { "text": "ライブラリを 3 つ用意する", "files": ["RE_Docs/", "RE_DocTemplates/", "RE_Exports/"] },
+            { "text": "命名規則を決める", "lines": ["リスト・列は英数字で作り、後で表示名を日本語に", "フロー: RE-F01_申請受付", "コントロール: btn・lbl・txt・drp・gal・cnt", "案件番号: RE-2026-0153"], "style": "bullets", "mark": "日本語名は内部名が符号化される", "stamp": "構成確定" }
+          ],
+          "ok": ["すべてのリストが案件番号（CaseNo）でつながる"],
+          "pit": ["日本語の名前でリストや列を作ると、内部名が _x0030_… のようになる"],
+          "ref": ["reemployment-m365-e1\\build\\make_docx.js（第3章）", "reemployment-m365-e1\\build\\make_pptx.js（7. システム構成）"]
+        }
+      ]
+    },
+    {
+      "title": "提案書を生成する（make_pptx.js）",
+      "steps": [
+        {
+          "title": "提案書スクリプトの土台を作る",
+          "aim": "pptxgenjs を読み込み、配色・フォント・共通の見出し帯と部品関数をそろえて、25 枚を同じ見た目で作れるようにする。",
+          "screen": { "type": "editor", "title": "build\\make_pptx.js" },
+          "ops": [
+            { "text": "pptxgenjs と出典を読み込む", "lines": ["const PptxGenJS = require(path.join(", "  'C:/Users/HideoA/Desktop/Calude/node_modules/pptxgenjs'));", "const { sources, CHECKED } = require('./sources');"] },
+            { "text": "配色・フォント・画面の大きさを決める", "lines": ["const C = { navy: '14365D', teal: '1F7A8C', gold: 'B8892E', … };", "const F = 'Yu Gothic UI';", "pptx.layout = 'LAYOUT_WIDE'; // 13.333 x 7.5 in"] },
+            { "text": "見出し帯とページ番号を base() にまとめる", "lines": ["function base(title, kicker) {", "  const s = pptx.addSlide(); pageNo++;", "  // 紺の帯＋金の線＋見出し＋ページ番号", "}"] },
+            { "text": "部品関数をそろえる", "boxes": [ { "title": "text / bullets", "tone": "blue" }, { "title": "box / table", "tone": "green" }, { "title": "J（判定セル）", "text": "○ △ ×", "tone": "orange" }, { "title": "arrow / src", "text": "出典の注記", "tone": "gray" } ], "stamp": "土台" }
+          ],
+          "ok": ["各スライドの下に src() で出典番号が入る"],
+          "pit": ["pptxgenjs は親フォルダー（Desktop\\Calude\\node_modules）のものを使う"],
+          "ref": ["reemployment-m365-e1\\build\\make_pptx.js（先頭〜src）"]
+        },
+        {
+          "title": "25 枚の構成を書く",
+          "aim": "位置付け → 調査 → 要件対応 → 判定 → 構成 → 主要件ごとの画面 → 権限・統制 → 制約 → 進め方 → 出典の順で並べる。",
+          "screen": { "type": "doc", "title": "機能説明書兼提案書（25 枚）" },
+          "ops": [
+            { "text": "前半（前提と調査）を並べる", "lines": ["1 表紙 / 2 本書の位置付けと前提", "3 法令・制度の最新動向 / 4 技術の最新動向", "5 要件と機能の対応一覧 / 6 E1 判定表", "7 システム構成 / 8 業務の流れ / 9 ステータスと期限"], "style": "plain" },
+            { "text": "中盤（主要件と補助要件の画面）を並べる", "lines": ["10 申請ページ / 11 入力チェック / 12 汎用確認", "13 受入部署審査 / 14 法令・規程チェック", "15 覚書 / 16 再交渉と変更履歴 / 17 書類発行", "18 チャット / 19 人事用 一覧→詳細 / 20 自動機能"], "style": "plain" },
+            { "text": "後半（統制と進め方）を並べる", "lines": ["21 権限とセキュリティ / 22 記録の保全", "23 制約と代替策 / 24 構築の進め方 / 25 主な出典"], "style": "plain", "stamp": "25 枚" }
+          ],
+          "ok": ["主要件②〜⑥がそれぞれ 1 枚以上の画面イメージを持つ"],
+          "pit": ["制約と代替策（23）を省くと、E1 で何を諦めたかが伝わらない"],
+          "ref": ["reemployment-m365-e1\\build\\make_pptx.js（// 1.〜25. の見出し）"]
+        },
+        {
+          "title": "画面イメージを図形で描く",
+          "aim": "画像を使わず四角と文字だけで応募ポータルの画面を描き、必須表示や入力の段階が伝わるようにする。",
+          "screen": { "type": "editor", "title": "build\\make_pptx.js（10. 申請ページ）" },
+          "ops": [
+            { "text": "画面の枠と見出し帯を描く", "lines": ["const fx = 0.5, fy = 1.2, fw = 7.6, fh = 5.25;", "s.addShape(pptx.ShapeType.rect, { x: fx, y: fy, … });", "text(s, '再雇用制度　応募ポータル', …);"] },
+            { "text": "入力の段階（ステッパー）を描く", "boxes": [ { "title": "1 基本情報", "tone": "blue" }, { "title": "2 希望条件", "tone": "orange" }, { "title": "3 確認・送信", "tone": "gray" } ], "flow": true },
+            { "text": "入力欄を関数で並べ、必須とエラーを色で示す", "lines": ["const field = (lbl, val, x, y, w, req, type) => {", "  text(s, lbl + (req ? '  *必須' : ''), …);", "  // type === 'err' なら赤い枠", "};"], "mark": "画像なしで画面を表現", "stamp": "画面イメージ" }
+          ],
+          "ok": ["スクリプトに addImage が無く、図形だけで描けている"],
+          "pit": ["枠の座標を直書きすると、別の画面で使い回せない。fx・fy からの相対で書く"],
+          "ref": ["reemployment-m365-e1\\build\\make_pptx.js（10. 申請ページ）"]
+        }
+      ]
+    },
+    {
+      "title": "構築手順書を生成する（make_docx.js）",
+      "steps": [
+        {
+          "title": "手順書スクリプトの部品と章立てを作る",
+          "aim": "docx ライブラリで見出し・箇条書き・コード・注意枠・表の部品を作り、15 章の構成を書けるようにする。",
+          "screen": { "type": "editor", "title": "build\\make_docx.js" },
+          "ops": [
+            { "text": "docx をグローバルの場所から読み込む", "lines": ["const D = require(path.join(process.env.APPDATA, 'npm/node_modules/docx'));", "const CW = 9638; // A4 縦・左右 20mm の本文幅（DXA）"] },
+            { "text": "部品を用意する", "boxes": [ { "title": "H1 / H2 / H3", "text": "H1 は改ページ", "tone": "blue" }, { "title": "P / UL / OL", "text": "**太字** を解釈", "tone": "green" }, { "title": "CODE", "text": "Consolas", "tone": "gray" }, { "title": "NOTE / TABLE", "tone": "orange" } ] },
+            { "text": "15 章を並べる", "lines": ["第1章 概要 / 第2章 事前確認と準備", "第3章 全体構成と命名規則", "第4章 SharePoint / 第5章 マスタ / 第6章 権限", "第7章 フロー / 第8章 応募ポータル", "第9章 管理コンソール / 第10章 書類テンプレート", "第11章 社外応募（Forms） / 第12章 試験", "第13章 運用 / 第14章 仕様確認 / 第15章 出典"], "style": "plain", "stamp": "15 章" }
+          ],
+          "ok": ["H1 ごとに改ページされ、章が必ず新しいページから始まる"],
+          "pit": ["docx はグローバル（%APPDATA%\\npm\\node_modules）にある前提。無ければ入れる"],
+          "ref": ["reemployment-m365-e1\\build\\make_docx.js（部品・H1）"]
+        },
+        {
+          "title": "リスト 19 本の列定義を書く",
+          "aim": "リストごとの列（内部名・表示名・種類・備考）を配列で持ち、表として出力して、そのまま作れる手順にする。",
+          "screen": { "type": "editor", "title": "build\\make_docx.js（第4章 LISTS）" },
+          "ops": [
+            { "text": "列定義を配列で書く", "lines": ["const LISTS = [", "  ['RE_Cases', '応募（案件）', [", "    ['Title', '案件番号', '1 行テキスト', 'F01 が採番'],", "    ['ApplicantEmail', '応募者メール', '1 行テキスト', '小文字で保存'],", "    ['RetirementDate', '定年到達日', '日付', 'F11 の取込値'],", "  …"] },
+            { "text": "19 本のリストを並べる", "columns": ["リスト", "役割"], "rows": [["RE_Cases", "応募（案件）"], ["RE_Sensitive", "機微情報"], ["RE_Terms", "労働条件（版）"], ["RE_NegotiationLog", "交渉履歴（追記のみ）"], ["RE_FieldPolicy", "項目表示設定"], ["RE_ActivityLog", "操作ログ（追記のみ）"], ["…ほか 13 本", ""]] },
+            { "text": "データのつながりを図で示す", "style": "code", "lines": ["RE_Cases (1) ─┬─ (n) RE_Reviews", "              ├─ (n) RE_Terms", "              ├─ (1) RE_Sensitive", "              └─ (n) RE_ActivityLog"], "stamp": "19 本" }
+          ],
+          "ok": ["労働条件は（CaseNo, Ver）で一意になっている"],
+          "pit": ["機微情報は RE_Sensitive に分ける。表示設定はデータの権限ではない"],
+          "ref": ["reemployment-m365-e1\\build\\make_docx.js（4.5 リストの列定義）"]
+        },
+        {
+          "title": "案件単位の権限を REST で書く",
+          "aim": "応募者が自分の案件だけを見られるように、F01 が SharePoint の REST で案件ごとに権限を付け替える手順を書く。",
+          "screen": { "type": "editor", "title": "build\\make_docx.js（6.2 案件単位の権限）" },
+          "ops": [
+            { "text": "ユーザーの ID を得る", "style": "code", "lines": ["方法: POST", "URI: _api/web/ensureuser", "本文: { \"logonName\": \"i:0#.f|membership|…\" }"] },
+            { "text": "アイテムの権限の継承を止める", "style": "code", "lines": ["URI: …/items(@{variables('ItemId')})", "  /breakroleinheritance(copyRoleAssignments=false,", "   clearSubscopes=true)"] },
+            { "text": "権限を付与する", "style": "code", "lines": ["URI: …/roleassignments/addroleassignment(", "  principalid=…, roledefid=…)"], "mark": "標準の「HTTP 要求を送信」" },
+            { "text": "roledefid を一度調べて設定に保存する", "lines": ["GET _api/web/roledefinitions?$select=Id,Name", "→ RE_Settings に保存"], "style": "plain", "stamp": "案件単位" }
+          ],
+          "ok": ["試験 T05 で他人の案件番号を開いても何も表示されない"],
+          "pit": ["継承を止めると人事グループの権限も外れる。同じ流れで付け直す"],
+          "ref": ["reemployment-m365-e1\\build\\make_docx.js（6.2）"]
+        },
+        {
+          "title": "フロー F01〜F12 を書く",
+          "aim": "受付から月次出力までの自動処理を 12 本のフローに分け、営業日の計算など共通の部品も手順にする。",
+          "screen": { "type": "doc", "title": "第7章 Power Automate フローの構築" },
+          "ops": [
+            { "text": "受付から合意までのフローを並べる", "columns": ["フロー", "役割"], "rows": [["RE-F01", "申請受付（期限設定・権限付与）"], ["RE-F02", "入力の再検証"], ["RE-F03", "審査（依頼・登録）"], ["RE-F04", "法令・規程の自動チェック"], ["RE-F05", "条件の提示・確認・合意"], ["RE-F06", "再交渉・版の作成"]] },
+            { "text": "書類・催促・記録のフローを並べる", "rows": [["RE-F07", "書類の PDF 発行"], ["RE-F08", "期限の催促（毎朝）"], ["RE-F09", "メッセージ送信と通知"], ["RE-F10", "変更履歴の記録"], ["RE-F11", "データ連携"], ["RE-F12", "月次の記録出力"]] },
+            { "text": "共通部品を書く", "note": { "title": "営業日の計算", "text": "F01・F08 で共通。土日と RE_Holidays を除く", "tone": "blue" }, "stamp": "12 本" }
+          ],
+          "ok": ["検証は子フローでなく F01 の中のスコープとして実装している"],
+          "pit": ["子フローはソリューションが必要。E1 の前提では使わない"],
+          "ref": ["reemployment-m365-e1\\build\\make_docx.js（第7章）"]
+        },
+        {
+          "title": "Power Apps の数式を書く",
+          "aim": "応募ポータルの App.Formulas と App.OnStart を示し、項目ごとの表示・編集・必須を設定リストから切り替えられるようにする。",
+          "screen": { "type": "editor", "title": "build\\make_docx.js（8.2 App.Formulas）" },
+          "ops": [
+            { "text": "名前付き数式を書く", "style": "code", "lines": ["nfMe = Lower(User().Email);", "nfMyRoles = Filter(RE_Roles, Title = nfMe);"] },
+            { "text": "自分に当てはまる表示設定だけを集める", "style": "code", "lines": ["ClearCollect(colPolicyMine, Filter(colPolicyAll,", "  TargetType = \"既定\" ||", "  (TargetType = \"ロール\" && …) ||", "  (TargetType = \"個人\" && Lower(Target) = nfMe)));"] },
+            { "text": "コントロールに設定を当てる", "style": "code", "lines": ["cntWorkStyle.Visible = Coalesce(", "  LookUp(colEff, FieldKey = \"WorkStyle\").IsVisible, true)"], "mark": "設定が無ければ既定値" }
+          ],
+          "ok": ["試験 T10・T11 で表示と必須が設定どおりに変わる"],
+          "pit": ["一覧の絞り込みは委任できる書き方に限る（6,000 件で確かめる）"],
+          "ref": ["reemployment-m365-e1\\build\\make_docx.js（8.2・9.2）"]
+        },
+        {
+          "title": "試験・運用・出典の章と表紙を書く",
+          "aim": "試験項目 T01〜T22、運用の定常作業、出典 URL 一覧を書き、表紙・改訂履歴・目次・ヘッダーを付けて文書に仕上げる。",
+          "screen": { "type": "doc", "title": "第12章〜第15章・表紙" },
+          "ops": [
+            { "text": "試験項目を 22 件書く", "columns": ["No", "観点", "期待結果"], "rows": [["T01", "必須チェック", "送信ボタンが押せない"], ["T05", "権限（応募者）", "何も表示されない"], ["T13", "最低賃金", "C06 が NG"], ["T15", "再交渉", "v2 が作られる"], ["T22", "フロー失敗", "失敗通知が届く"]] },
+            { "text": "第15章は sources.js から分類ごとに出力する", "lines": ["const cats = [...new Set(sources.map((s) => s.cat))];"], "style": "code" },
+            { "text": "表紙・改訂履歴・目次を付ける", "lines": ["第1.0版 2026年10月 / 作成：導入推進担当", "改訂履歴 1.0 2026-10-06 初版作成", "new TableOfContents('目次', { headingStyleRange: '1-2' })"], "style": "plain" },
+            { "text": "A4 縦にヘッダー・ページ番号を付けて書き出す", "lines": ["Packer.toBuffer(doc).then((buf) => {", "  fs.writeFileSync(OUT, buf); … });"], "style": "code", "stamp": "手順書" }
+          ],
+          "ok": ["第15章の件数が sources.js の 49 件と一致する"],
+          "pit": ["目次は Word で開いたときに更新される。更新されなければ右クリックで更新"],
+          "ref": ["reemployment-m365-e1\\build\\make_docx.js（第12章〜第15章・cover）"]
+        }
+      ]
+    },
+    {
+      "title": "生成して確かめる",
+      "steps": [
+        {
+          "title": "2 つのスクリプトを実行する",
+          "aim": "node で提案書と手順書を作り直し、出力されたファイルと枚数・頁数を確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（reemployment-m365-e1）" },
+          "ops": [
+            { "text": "提案書を生成する", "lines": ["> node build/make_pptx.js", "written …\\再雇用制度管理_機能説明書兼提案書.pptx slides 25"], "progress": "PPTX" },
+            { "text": "手順書を生成する", "lines": ["> node build/make_docx.js", "written …\\再雇用制度管理_構築手順書兼仕様確認出典一覧.docx 134169"], "progress": "DOCX" },
+            { "text": "Word で開いて目次を更新し、頁数を確かめる", "screen": { "type": "doc", "title": "再雇用制度管理_構築手順書兼仕様確認出典一覧.docx - Word" }, "checks": ["目次が第1章〜第15章で埋まる", "全 51 頁", "コードが Consolas で崩れない"], "stamp": "生成完了" }
+          ],
+          "ok": ["スライド 25 枚・手順書 51 頁になっている"],
+          "pit": ["出力先のファイルを開いたままだと書き込めない。閉じてから実行する"],
+          "ref": ["reemployment-m365-e1\\再雇用制度管理_機能説明書兼提案書.pptx", "reemployment-m365-e1\\再雇用制度管理_構築手順書兼仕様確認出典一覧.docx"]
+        },
+        {
+          "title": "README を書いて記録する",
+          "aim": "収録ファイル・作り直し方・前提を README にまとめ、生成物とスクリプトを 1 回のコミットで残す。",
+          "screen": { "type": "editor", "title": "README.md" },
+          "ops": [
+            { "text": "収録ファイルを表にする", "columns": ["ファイル", "内容"], "rows": [["機能説明書兼提案書.pptx", "25 枚"], ["構築手順書兼仕様確認出典一覧.docx", "51 頁"], ["build/sources.js", "出典一覧（共通）"], ["build/make_pptx.js", "pptxgenjs"], ["build/make_docx.js", "docx"]] },
+            { "text": "作り直し方を書く", "lines": ["node build/make_pptx.js", "node build/make_docx.js"], "style": "code" },
+            { "text": "不要なファイルを除外してコミットする", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> type .gitignore", "node_modules/", "~$*", "> git log --oneline", "c9d8815 再雇用制度管理システム（E1 版）の提案書と構築手順書を追加"], "stamp": "記録" }
+          ],
+          "ok": ["git log に 7 ファイルを追加したコミットが 1 件ある"],
+          "pit": ["Word・PowerPoint の一時ファイル（~$*）をコミットしない"],
+          "ref": ["reemployment-m365-e1\\README.md", "reemployment-m365-e1\\.gitignore"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,255 @@
+{
+  "id": "expense-build-quest",
+  "title": "ビルドクエスト ～ソースコードが動くまで～",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "dev",
+  "summary": "経費精算の基幹システム（expense-accounting-system）を題材に、ソース生成 → ビルド → 動作を 8 ステージのドット絵で見せるゲームを、題材の実物の値・実 DLL の IL・本物の dotnet build を読み込む形で作った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "System.Reflection.Metadata"],
+  "chapters": [
+    {
+      "title": "題材と見せ方を決める",
+      "steps": [
+        {
+          "title": "題材と 8 つのステージを決める",
+          "aim": "同じ Calude にある経費精算システムを題材にし、ソース生成・ビルド・動作の 3 区分で 8 ステージに割る。",
+          "screen": { "type": "doc", "title": "構想メモ.md - メモ帳" },
+          "ops": [
+            { "text": "題材を expense-accounting-system に決める", "heading": "■ 題材", "lines": ["ワークフロー型基幹システム（申請→承認→仕訳→支払）", "起動時にそのフォルダーを読み、実物の値を出す"] },
+            { "text": "3 つの区分にステージを割り当てる", "columns": ["#", "ステージ", "区分"], "rows": [["1", "ソースコードの誕生", "ソース生成"], ["2", "材料あつめ", "ビルド"], ["3", "翻訳工場", "ビルド"], ["4", "出荷とインストール", "ビルド"]] },
+            { "text": "動作の区分に 4 ステージを足す", "rows": [["5", "プログラムの目覚め", "動作"], ["6", "門番の試練", "動作"], ["7", "申請の旅", "動作"], ["8", "お金になる", "動作"]], "mark": "前をクリアすると次が開く" },
+            { "text": "各ステージの最後にクイズ 3 問を置く", "boxes": [ { "title": "一発正解", "text": "150 点", "tone": "green" }, { "title": "2 回目", "text": "50 点", "tone": "orange" }, { "title": "用語ずかん", "text": "クリアで解放", "tone": "blue" } ], "stamp": "8 ステージ" }
+          ],
+          "ok": ["8 ステージが ソース生成 1・ビルド 3・動作 4 に分かれている"],
+          "pit": ["題材の値を手で写すと古くなる。起動時に読む前提にする"],
+          "ref": ["expense-build-quest\\README.md（8 つのステージ）"]
+        },
+        {
+          "title": "画面の決まりを決める",
+          "aim": "384×216 のドット絵と、ハカセが話す 3 行の会話窓という見せ方を、最初に固定しておく。",
+          "screen": { "type": "stage", "title": "1 コマの割り付け" },
+          "ops": [
+            { "text": "キャンバスの大きさと拡大のしかたを決める", "boxes": [ { "title": "キャンバス", "text": "384×216 を整数倍に拡大", "tone": "blue" }, { "title": "文字", "text": "ＭＳ ゴシックを AA なしで", "tone": "gray" } ] },
+            { "text": "上を HUD、中を絵、下を会話窓に分ける", "boxes": [ { "title": "HUD", "text": "y = 0〜14", "tone": "gray" }, { "title": "絵の範囲", "text": "y = 14〜146", "tone": "green" }, { "title": "会話窓", "text": "全角 29 字 × 3 行", "tone": "orange" } ], "flow": true },
+            { "text": "1 コマ = 場面（Scene）と台詞（Beat）の組にする", "lines": ["public sealed record Beat(", "    string Scene, string Speaker, string Text);"], "style": "code", "stamp": "見せ方決定" }
+          ],
+          "ok": ["絵を描いてよい範囲（y = 14〜146）が決まっている"],
+          "pit": ["台詞が 3 行を超えると会話窓からはみ出す。テストで必ず確かめる"],
+          "ref": ["expense-build-quest\\src\\BuildQuest.Core\\Content\\Models.cs", "expense-build-quest\\src\\BuildQuest.App\\Art\\StageArt.cs"]
+        }
+      ]
+    },
+    {
+      "title": "ソリューションを作る",
+      "steps": [
+        {
+          "title": "Core・App・Tests の 3 プロジェクトを作る",
+          "aim": "画面に依存しない Core と、WinForms の App、外部パッケージなしの Tests に分ける。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-build-quest）" },
+          "ops": [
+            { "text": "ソリューション BuildQuest.slnx を作る", "lines": ["> dotnet new sln -n BuildQuest --format slnx"] },
+            { "text": "Core（net10.0）と App（net10.0-windows）を作る", "lines": ["> dotnet new classlib -n BuildQuest.Core -o src\\BuildQuest.Core", "> dotnet new winforms -n BuildQuest.App -o src\\BuildQuest.App"] },
+            { "text": "Tests を作り、参照をつなぐ", "lines": ["> dotnet new console -n BuildQuest.Tests -o tests\\BuildQuest.Tests", "> dotnet add src\\BuildQuest.App reference src\\BuildQuest.Core"] },
+            { "text": "App の出力名とアイコンを設定する", "screen": { "type": "editor", "title": "src\\BuildQuest.App\\BuildQuest.App.csproj" }, "lines": ["<OutputType>WinExe</OutputType>", "<AssemblyName>BuildQuest</AssemblyName>", "<TargetFramework>net10.0-windows</TargetFramework>", "<UseWindowsForms>true</UseWindowsForms>", "<ApplicationIcon>app.ico</ApplicationIcon>"], "mark": "exe 名は BuildQuest", "stamp": "3 プロジェクト" }
+          ],
+          "ok": ["BuildQuest.slnx の /src/ に 2 つ、/tests/ に 1 つ入っている"],
+          "pit": ["Core は net10.0 のまま。Windows に依存させない"],
+          "ref": ["expense-build-quest\\BuildQuest.slnx", "expense-build-quest\\src\\BuildQuest.App\\BuildQuest.App.csproj"]
+        }
+      ]
+    },
+    {
+      "title": "題材を読む部品を作る（Core）",
+      "steps": [
+        {
+          "title": "題材のフォルダーを探して数える",
+          "aim": "ProjectScanner で題材を見つけ、プロジェクト・ファイル数・行数・テーブル数を実物から数える。",
+          "screen": { "type": "editor", "title": "src\\BuildQuest.Core\\Facts\\ProjectScanner.cs" },
+          "ops": [
+            { "text": "題材の探し方を 3 段にする", "boxes": [ { "title": "BUILDQUEST_SOURCE", "text": "環境変数", "tone": "blue" }, { "title": "上へたどる", "text": "exe の場所から", "tone": "green" }, { "title": "既定の場所", "text": "Desktop\\Calude 直下", "tone": "gray" } ], "flow": true },
+            { "text": "slnx から .csproj をたどり、出力の種類・参照を読む", "lines": ["var sln = XDocument.Load(Path.Combine(root, SolutionFile));", "foreach (var path in sln.Descendants(\"Project\")", "    .Select(e => (string?)e.Attribute(\"Path\")))", "    projects.Add(ReadProject(csproj, path));"] },
+            { "text": "db\\*.sql から CREATE TABLE / VIEW を数える", "lines": ["foreach (Match m in CreateTable().Matches(sql))", "    tables.Add(m.Groups[1].Value);"] },
+            { "text": "数えた値を確かめる", "columns": ["項目", "値"], "rows": [["プロジェクト", "+7"], ["ファイル / 行", "+405 / 131,332"], ["テーブル / ビュー", "+160 / 4"], ["NuGet（芋づる）", "+24"]], "stamp": "実物の値" }
+          ],
+          "ok": ["ステージ 1 の台詞の {projects}・{files}・{lines} が実物の値で埋まる"],
+          "pit": ["題材のフォルダーには一切書き込まない（読むだけ）"],
+          "ref": ["expense-build-quest\\src\\BuildQuest.Core\\Facts\\ProjectScanner.cs", "expense-build-quest\\src\\BuildQuest.Core\\Facts\\ProjectFacts.cs"]
+        },
+        {
+          "title": "ビルド済み DLL の IL を読む",
+          "aim": "PasswordHasher.Verify の IL を、DLL をロードも実行もせずにメタデータだけで逆アセンブルする。",
+          "screen": { "type": "editor", "title": "src\\BuildQuest.Core\\Facts\\IlReader.cs" },
+          "ops": [
+            { "text": "PEReader でメタデータを開き、型とメソッドを探す", "lines": ["using var pe = new PEReader(stream);", "var md = pe.GetMetadataReader();", "foreach (var th in md.TypeDefinitions) { … }"] },
+            { "text": "メソッド本体の IL バイト列を取り出して命令に直す", "lines": ["var body = pe.GetMethodBody(method.RelativeVirtualAddress);", "return Decode(body.GetILBytes() ?? [], md);"], "mark": "ロードも実行もしない" },
+            { "text": "対象を PasswordHasher の Verify にする", "lines": ["IlReader.Disassemble(dll,", "  \"ExpenseAccounting.Core.Services.PasswordHasher\",", "  \"Verify\");"], "note": { "title": "見せたいもの", "text": "コンパイラが補った ReadOnlySpan<byte> 変換まで出る", "tone": "blue" }, "stamp": "実 DLL の IL" }
+          ],
+          "ok": ["ステージ 3 の IL の場面に実 DLL の命令が並ぶ"],
+          "pit": ["DLL が無い PC もある。そのときは控えの IL に切り替える"],
+          "ref": ["expense-build-quest\\src\\BuildQuest.Core\\Facts\\IlReader.cs"]
+        },
+        {
+          "title": "題材が無い PC 向けの控えを作る",
+          "aim": "読み取った値を SnapshotData.cs に書き出し、題材が無い PC でも同じ画面を出せるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-build-quest）" },
+          "ops": [
+            { "text": "見つからなければ控えを使う形にする", "screen": { "type": "editor", "title": "src\\BuildQuest.Core\\Facts\\ProjectScanner.cs" }, "lines": ["public static ProjectFacts LoadOrSnapshot(string? root = null)"] },
+            { "text": "Tests の --dump-snapshot で控えを書き出す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-build-quest）" }, "lines": ["> dotnet run --project tests\\BuildQuest.Tests -- --dump-snapshot src\\BuildQuest.Core\\Facts\\SnapshotData.cs", "控えを書き出しました: src\\BuildQuest.Core\\Facts\\SnapshotData.cs"] },
+            { "text": "控えの日付と中身を確かめる", "screen": { "type": "editor", "title": "src\\BuildQuest.Core\\Facts\\SnapshotData.cs" }, "lines": ["/// 2026-10-09 に expense-accounting-system から読み取った値。", "/// 手で直さず、tests の --dump-snapshot で作り直す。", "public const int Tables = 160;"], "stamp": "控え 2026-10-09" }
+          ],
+          "ok": ["題材を外しても全画面が控えの値で出る"],
+          "pit": ["SnapshotData.cs は手で直さない。必ず書き出し直す"],
+          "ref": ["expense-build-quest\\src\\BuildQuest.Core\\Facts\\SnapshotWriter.cs", "expense-build-quest\\tests\\BuildQuest.Tests\\Program.cs"]
+        },
+        {
+          "title": "業務の動きと字句解析を再現する",
+          "aim": "動作のステージで使う承認ルート・消費税・PBKDF2・全銀データと、翻訳工場のレキサーを題材と同じ規則で作る。",
+          "screen": { "type": "editor", "title": "src\\BuildQuest.Core\\Sim\\BusinessSim.cs" },
+          "ops": [
+            { "text": "承認ルートマスタを金額帯ごとに写す", "columns": ["金額帯", "段数"], "rows": [["5 万円未満", "2（部門長・経理）"], ["5 万〜30 万円未満", "3（＋役員）"], ["30 万円以上", "4（＋経理部長）"]] },
+            { "text": "税額を税込 × 10/110 の切捨てにする", "lines": ["public static decimal TaxIncluded(decimal amount, decimal rate) =>", "    Math.Floor(amount * rate / (1 + rate));"] },
+            { "text": "ログインの決まりと全銀の桁を定数にする", "lines": ["public const int Pbkdf2Iterations = 100_000;", "public const int MaxFailedAttempts = 5;", "LockDuration = TimeSpan.FromMinutes(15);", "// 全銀データレコード 16 項目・合計 120 桁"] },
+            { "text": "C# の行をトークンに分けるレキサーを足す", "screen": { "type": "editor", "title": "src\\BuildQuest.Core\\Lang\\MiniLexer.cs" }, "lines": ["public static List<Token> Tokenize(string line)", "public static List<Token> Significant(string line)"], "stamp": "題材と同じ規則" }
+          ],
+          "ok": ["40,600 円の申請が 2 段のルートになる"],
+          "pit": ["境目（49,999.99 と 50,000）を取り違えると段数がずれる"],
+          "ref": ["expense-build-quest\\src\\BuildQuest.Core\\Sim\\BusinessSim.cs", "expense-build-quest\\src\\BuildQuest.Core\\Lang\\MiniLexer.cs"]
+        }
+      ]
+    },
+    {
+      "title": "台本と進み具合を書く（Core）",
+      "steps": [
+        {
+          "title": "8 ステージの台本を書く",
+          "aim": "StageCatalog に場面名・台詞・クイズ・用語をまとめ、台詞の {key} に題材の値を差し込む。",
+          "screen": { "type": "editor", "title": "src\\BuildQuest.Core\\Content\\StageCatalog.cs" },
+          "ops": [
+            { "text": "ステージの番号・名前・区分・目標を書く", "lines": ["No = 1, Title = \"ソースコードの誕生\",", "MapName = \"ソースの森\", Phase = Phase.Source,", "Goal = \"ソースコードと、その置き場所を知る\","] },
+            { "text": "コマごとに場面と台詞を並べる", "lines": ["new(\"s1_tree\", Hakase, \"ソースは役割ごとに {projects} 個の…\"),", "new(\"s1_csproj\", Hakase, \"各プロジェクトには .csproj という…\"),"], "mark": "{key} は実物の値" },
+            { "text": "クイズ 3 問と用語を書く", "lines": ["new(\"C# のソースコードの拡張子は？\",", "    [\".cs\", \".exe\", \".dll\"], 0, \"…\"),", "new(\"ソースコード\", \"人が読み書きできる…\", 1),"] },
+            { "text": "全 55 場面の数を確かめる", "boxes": [ { "title": "ソース生成", "text": "s1_*", "tone": "green" }, { "title": "ビルド", "text": "s2_*〜s4_*", "tone": "blue" }, { "title": "動作", "text": "s5_*〜s8_*", "tone": "orange" } ], "stamp": "55 場面" }
+          ],
+          "ok": ["全台詞が全角 29 字 × 3 行に収まる"],
+          "pit": ["差し込み後に長くなる台詞がある。長い値でも 3 行に収める"],
+          "ref": ["expense-build-quest\\src\\BuildQuest.Core\\Content\\StageCatalog.cs"]
+        },
+        {
+          "title": "採点と進み具合の保存を作る",
+          "aim": "1 問 100 点＋一発正解 50 点の採点と ★、次のステージの解放、progress.json への保存を作る。",
+          "screen": { "type": "editor", "title": "src\\BuildQuest.Core\\Game\\GameProgress.cs" },
+          "ops": [
+            { "text": "点数の決まりを定数にする", "lines": ["public const int PointsPerCorrect = 100;", "public const int FirstTryBonus = 50;"] },
+            { "text": "前のステージをクリアしたら次を開く", "lines": ["public bool IsUnlocked(int stageNo) =>", "    stageNo <= 1 || Of(stageNo - 1).Cleared;"] },
+            { "text": "保存先を AppData にする", "lines": ["%APPDATA%\\BuildQuest\\progress.json"], "style": "plain", "stamp": "続きから遊べる" }
+          ],
+          "ok": ["起動し直してもクリア状況と最高点が残る"],
+          "pit": ["テストでは保存しない（headless で別のパスを渡す）"],
+          "ref": ["expense-build-quest\\src\\BuildQuest.Core\\Game\\GameProgress.cs"]
+        }
+      ]
+    },
+    {
+      "title": "ドット絵の画面を作る（App）",
+      "steps": [
+        {
+          "title": "キャンバスと効果音を作る",
+          "aim": "384×216 の低解像度キャンバスに描いて拡大し、効果音は矩形波の WAV をその場で作る。",
+          "screen": { "type": "editor", "title": "src\\BuildQuest.App\\Engine\\PixelCanvas.cs" },
+          "ops": [
+            { "text": "アルファなしのビットマップに描く", "lines": ["public const int W = 384;", "public const int H = 216;", "Buffer = new Bitmap(W, H, PixelFormat.Format32bppRgb);", "G.SmoothingMode = SmoothingMode.None;"] },
+            { "text": "文字を 12px と 10px の 2 種にする", "boxes": [ { "title": "Normal 12px", "text": "台詞・タイトル", "tone": "blue" }, { "title": "Small 10px", "text": "コード・ラベル", "tone": "gray" } ] },
+            { "text": "効果音 6 種を矩形波で作る", "screen": { "type": "editor", "title": "src\\BuildQuest.App\\Engine\\Sfx.cs" }, "lines": ["private const int Rate = 22050;", "Add(Sound.Blip, [(880, 0.03)]);", "Add(Sound.Confirm, [(784, 0.05), (1046, 0.07)]);"], "mark": "音声ファイルは同梱しない", "stamp": "エンジン" }
+          ],
+          "ok": ["拡大してもドットがにじまない"],
+          "pit": ["アルファ付きにすると GDI の文字が抜ける。Format32bppRgb にする"],
+          "ref": ["expense-build-quest\\src\\BuildQuest.App\\Engine\\PixelCanvas.cs", "expense-build-quest\\src\\BuildQuest.App\\Engine\\Sfx.cs"]
+        },
+        {
+          "title": "55 場面のアニメーションを描く",
+          "aim": "場面名ごとに描画関数を 1 つ持ち、そのコマに入ってからの秒数 t だけで絵が決まるようにする。",
+          "screen": { "type": "editor", "title": "src\\BuildQuest.App\\Art\\StageArt.cs" },
+          "ops": [
+            { "text": "場面名と描画関数の表を作る", "lines": ["[\"s1_editor\"] = S1Editor,", "[\"s2_graph\"] = S2Graph,", "[\"s3_il\"] = S3Il,", "[\"s6_pbkdf2\"] = S6Pbkdf2,", "[\"s8_zengin\"] = S8Zengin,"] },
+            { "text": "ステージごとにファイルを分ける", "screen": { "type": "explorer", "title": "src\\BuildQuest.App\\Art" }, "files": ["StageArt.cs", "StageArt.S1.cs", "StageArt.S2.cs", "StageArt.S3.cs", "StageArt.S4.cs", "StageArt.S5.cs", "StageArt.S6.cs", "StageArt.S7.cs", "StageArt.S8.cs"] },
+            { "text": "PBKDF2 10 万回の時間はこの PC で実測して出す", "screen": { "type": "stage", "title": "ステージ 6 門番の試練" }, "boxes": [ { "title": "ソルト", "text": "乱数", "tone": "gray" }, { "title": "PBKDF2", "text": "10 万回を実測", "tone": "blue" }, { "title": "FixedTimeEquals", "text": "時間を一定に比べる", "tone": "green" } ], "flow": true, "stamp": "t だけで決まる" }
+          ],
+          "ok": ["同じ t で何度描いても同じ絵になる"],
+          "pit": ["x64 機械語・ロックの残り時間などは「イメージ」と画面に書く"],
+          "ref": ["expense-build-quest\\src\\BuildQuest.App\\Art\\StageArt.cs", "expense-build-quest\\src\\BuildQuest.App\\Art\\StageArt.S6.cs"]
+        },
+        {
+          "title": "タイトルからクイズまでの画面をつなぐ",
+          "aim": "タイトル・マップ・ステージ・クイズ・結果・用語ずかんを Game の画面切替でつなぎ、キー操作を割り当てる。",
+          "screen": { "type": "viewer", "title": "ビルドクエスト ～ソースから動くまで～" },
+          "ops": [
+            { "text": "画面のクラスを 7 つ用意する", "files": ["TitleScene.cs", "MapScene.cs", "StageScene.cs", "QuizScene.cs", "ResultScene.cs", "GlossaryScene.cs", "RealBuildScene.cs"] },
+            { "text": "キー操作を割り当てる", "columns": ["キー", "動き"], "rows": [["Enter / Space", "すすむ・決定"], ["← / 右クリック", "1 コマもどる"], ["A", "自動再生"], ["G", "用語ずかん"], ["F12", "画面を保存"]] },
+            { "text": "マップでステージを選んで遊べることを確かめる", "button": "ステージ 1", "click": "クリック", "stamp": "通しで遊べる" }
+          ],
+          "ok": ["ステージ 1 をクリアするとステージ 2 が開く"],
+          "pit": ["Esc で戻る先（マップかタイトルか）を画面ごとにそろえる"],
+          "ref": ["expense-build-quest\\src\\BuildQuest.App\\Engine\\Game.cs", "expense-build-quest\\src\\BuildQuest.App\\Scenes\\MapScene.cs"]
+        },
+        {
+          "title": "「本物のビルドを見る」を作る",
+          "aim": "この PC の dotnet で題材の Core を本当にビルドし、出力をドット絵の端末に流す。",
+          "screen": { "type": "editor", "title": "src\\BuildQuest.App\\Scenes\\RealBuildScene.cs" },
+          "ops": [
+            { "text": "出力先を一時フォルダーにする", "lines": ["ArtifactsPath => Path.Combine(Path.GetTempPath(),", "    \"BuildQuest\", \"artifacts\");"], "mark": "題材を汚さない" },
+            { "text": "dotnet build を引数つきで起こす", "lines": ["foreach (var a in new[] { \"build\", ProjectPath,", "    \"--artifacts-path\", ArtifactsPath, \"-nologo\", \"-v:m\" })", "    psi.ArgumentList.Add(a);"] },
+            { "text": "Enter でビルドし、出力を端末に流す", "screen": { "type": "terminal", "title": "本物のビルド" }, "lines": ["> dotnet build ExpenseAccounting.Core.csproj --artifacts-path %TEMP%\\BuildQuest\\artifacts"] },
+            { "text": "成功したら Tab でできたての DLL の IL を見る", "lines": ["+ビルドに成功しました", "[Tab] IL を表示"], "stamp": "本物のビルド" }
+          ],
+          "ok": ["題材のフォルダーに bin / obj が増えない"],
+          "pit": ["dotnet が無い PC では起動に失敗する。メッセージを出して止める"],
+          "ref": ["expense-build-quest\\src\\BuildQuest.App\\Scenes\\RealBuildScene.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "外部パッケージなしのテストを流す",
+          "aim": "[Test] 属性と自前の Assert で 82 件を流し、台本・読み取り・IL・業務・描画・本物のビルドまで確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-build-quest）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet run --project tests\\BuildQuest.Tests"] },
+            { "text": "確かめる中身を並べる", "checks": ["全台詞が会話窓 3 行に収まる", "IL 逆アセンブルとレキサー", "全銀データが Shift_JIS で 120 バイト", "全 55 場面を 6 つの時刻で描ける", "本物の dotnet build が成功する"] },
+            { "text": "名前の一部で絞り込む", "lines": ["> dotnet run --project tests\\BuildQuest.Tests -- --filter Quiz"] },
+            { "text": "失敗 0 を確かめる", "lines": ["+82 件 合格"], "stamp": "テスト合格" }
+          ],
+          "ok": ["82 件すべて合格"],
+          "pit": ["本物のビルドのテストは時間がかかる。普段は --filter で絞る"],
+          "ref": ["expense-build-quest\\tests\\BuildQuest.Tests\\TestRunner.cs", "expense-build-quest\\tests\\BuildQuest.Tests\\AppTests.cs"]
+        },
+        {
+          "title": "アイコンを作って発行する",
+          "aim": "アイコンを Tests から生成して埋め込み、dist に発行して起動.cmd から起動できるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-build-quest）" },
+          "ops": [
+            { "text": "アイコンを書き出す", "lines": ["> dotnet run --project tests\\BuildQuest.Tests -- --make-icon src\\BuildQuest.App\\app.ico", "アイコンを書き出しました: src\\BuildQuest.App\\app.ico"] },
+            { "text": "dist に発行する", "lines": ["> dotnet publish src\\BuildQuest.App -c Release -o dist"], "progress": "発行" },
+            { "text": "起動.cmd は dist が無いときだけ発行する", "screen": { "type": "editor", "title": "起動.cmd" }, "lines": ["if not exist \"dist\\BuildQuest.exe\" (", "  dotnet publish src\\BuildQuest.App -c Release -o dist -nologo -v:q || pause", ")", "start \"\" \"dist\\BuildQuest.exe\""], "stamp": "起動" }
+          ],
+          "ok": ["起動.cmd のダブルクリックでタイトルが出る"],
+          "pit": ["dist は git に入れない（.gitignore）"],
+          "ref": ["expense-build-quest\\起動.cmd", "expense-build-quest\\tests\\BuildQuest.Tests\\IconMaker.cs"]
+        },
+        {
+          "title": "全画面を撮って README を書く",
+          "aim": "--shots で全 71 画面を自動で PNG にし、遊び方・ステージ・題材との連携を README にまとめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-build-quest）" },
+          "ops": [
+            { "text": "窓を開かずに全画面を書き出す", "lines": ["> dist\\BuildQuest.exe --shots docs\\screenshots", "71 枚を保存しました: docs\\screenshots"] },
+            { "text": "撮れた画像を確かめる", "screen": { "type": "explorer", "title": "expense-build-quest\\docs\\screenshots" }, "files": ["00_title.png", "01_map.png", "s1_04_s1_editor.png", "s3_07_s3_il2.png", "s8_05_s8_zengin.png", "96_realbuild.png"] },
+            { "text": "README に「イメージ」の部分を明記する", "screen": { "type": "doc", "title": "README.md" }, "heading": "■ 実物ではなく「イメージ」の部分", "lines": ["x64 機械語（ステージ 5）は並びの例", "全銀ファイルの銀行名・口座は架空の値", "増分ビルドの時刻は説明用の例"], "stamp": "完成" }
+          ],
+          "ok": ["README の画像がすべて docs\\screenshots にある"],
+          "pit": ["台本を直したら撮り直す。古い画像が README に残りやすい"],
+          "ref": ["expense-build-quest\\src\\BuildQuest.App\\Shots.cs", "expense-build-quest\\README.md"]
+        }
+      ]
+    }
+  ]
+}

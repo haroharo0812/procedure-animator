@@ -1,0 +1,259 @@
+{
+  "id": "reemployment-system",
+  "title": "再雇用制度管理システム",
+  "category": "業務システム（C# / .NET）",
+  "kind": "dev",
+  "summary": "定年後の再雇用を、応募・部署審査・法令チェック・覚書・契約書類・再交渉まで 1 つのワークフローで管理する ASP.NET Core の Web システムを作り、マッチング・Entra ID・機能説明書 PDF まで足した流れ",
+  "tech": ["C#", ".NET 10", "ASP.NET Core Razor Pages", "EF Core 10", "SQL Server LocalDB", "xUnit", "Python"],
+  "chapters": [
+    {
+      "title": "要件と土台を作る",
+      "steps": [
+        {
+          "title": "業務の流れと前提を調べて決める",
+          "aim": "応募から再交渉までを 1 つのワークフローにまとめ、法令・社内規程の確認項目を先に調べて設計書に残す。",
+          "screen": { "type": "doc", "title": "docs\\再雇用制度管理システム_設計書.html" },
+          "ops": [
+            { "text": "応募から再交渉までの流れを書く", "boxes": [ { "title": "応募", "tone": "gray" }, { "title": "部署審査", "tone": "blue" }, { "title": "人事確認", "tone": "blue" }, { "title": "覚書", "tone": "green" }, { "title": "書類発行", "tone": "green" }, { "title": "再交渉", "tone": "orange" } ], "flow": true },
+            { "text": "想定する会社を決める", "lines": ["日本の上場企業", "日本法人・全国拠点・一部海外拠点"], "style": "bullets" },
+            { "text": "設計前の調査結果を章にまとめる", "heading": "■ 設計書の章立て", "lines": ["1. 要件と対応箇所", "2. 設計前の調査結果（2026-10-06 時点）", "4. ワークフローと状態", "7. 法令・社内規程チェック（23 項目）", "8. 期限の自動設定"] },
+            { "text": "やり取りと変更はすべて記録すると決める", "lines": ["チャット・変更履歴・閲覧も監査ログに残す"], "mark": "記録が前提", "stamp": "方針決定" }
+          ],
+          "ok": ["設計書に要件・調査結果・状態・チェック項目の章がある"],
+          "pit": ["法令の確認項目を後から足すと、画面と判定の両方を直すことになる"],
+          "ref": ["reemployment-system\\docs\\再雇用制度管理システム_設計書.html", "reemployment-system\\README.md"]
+        },
+        {
+          "title": "ソリューションと LocalDB を用意する",
+          "aim": "業務の本体を Core、画面を Web に分け、専用の LocalDB インスタンスで動かす土台を作る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（reemployment-system）" },
+          "ops": [
+            { "text": "ソリューションと 3 つのプロジェクトを作る", "lines": ["> dotnet new sln -n Reemploy --format slnx", "> dotnet new classlib -n Reemploy.Core", "> dotnet new webapp -n Reemploy.Web", "> dotnet new xunit -n Reemploy.Tests"] },
+            { "text": "EF Core を入れる", "lines": ["> dotnet add src\\Reemploy.Core package", "    Microsoft.EntityFrameworkCore.SqlServer"], "mark": "10.0.*" },
+            { "text": "専用の LocalDB インスタンスを作って起動する", "lines": ["> sqllocaldb create Reemploy -s", "> sqllocaldb start Reemploy"] },
+            { "text": "できたフォルダーの形を確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\reemployment-system" }, "lines": ["Reemploy.slnx", "src/", "  Reemploy.Core/", "  Reemploy.Web/", "tests/", "  Reemploy.Tests/", "docs/"], "stamp": "土台完成" }
+          ],
+          "ok": ["(localdb)\\Reemploy に接続できる"],
+          "pit": ["既定の MSSQLLocalDB を使うと、ほかのアプリの DB と混ざる"],
+          "ref": ["reemployment-system\\Reemploy.slnx", "reemployment-system\\src\\Reemploy.Core\\Reemploy.Core.csproj"]
+        }
+      ]
+    },
+    {
+      "title": "業務の本体を作る（Core）",
+      "steps": [
+        {
+          "title": "データの形とマイグレーションを作る",
+          "aim": "応募・審査・覚書・書類・期限・監査ログなどのエンティティを定義し、マイグレーションで DB を作る。",
+          "screen": { "type": "editor", "title": "src\\Reemploy.Core\\Domain\\Entities.cs" },
+          "ops": [
+            { "text": "ドメインとデータの置き場所を分ける", "files": ["Domain/Entities.cs", "Domain/Enums.cs", "Data/AppDbContext.cs", "Data/SeedMasters.cs", "Data/Seeder.cs"] },
+            { "text": "最初のマイグレーションを作る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> dotnet ef migrations add Initial", "    --project src\\Reemploy.Core", "    --startup-project src\\Reemploy.Web", "+20261006112745_Initial.cs"] },
+            { "text": "マスタとデモデータを入れる", "lines": ["初回起動で ReemployDb を作成", "デモの申請 14 件（各状態）を投入"], "style": "bullets", "mark": "Demo:Seed で切り替え" },
+            { "text": "デモ用アカウントを役割ごとに用意する", "screen": { "type": "doc", "title": "デモアカウント（パスワード共通）" }, "columns": ["ログイン ID", "役割"], "rows": [["hradmin", "人事管理者"], ["hr.sato", "人事担当"], ["dev.suzuki", "受入部署 担当"], ["dev.takahashi", "受入部署 部署長"], ["10020518", "応募者"]], "stamp": "DB 作成" }
+          ],
+          "ok": ["起動すると ReemployDb にデモの申請 14 件が入る"],
+          "pit": ["本番では Demo:Seed を false にする"],
+          "ref": ["reemployment-system\\src\\Reemploy.Core\\Domain\\Entities.cs", "reemployment-system\\src\\Reemploy.Core\\Data\\Seeder.cs"]
+        },
+        {
+          "title": "状態と遷移を 1 つの表で決める",
+          "aim": "13 の状態と、どこからどこへ進めるかを 1 つの表に持ち、表に無い遷移はすべて止める。",
+          "screen": { "type": "editor", "title": "src\\Reemploy.Core\\Domain\\Enums.cs" },
+          "ops": [
+            { "text": "状態を番号つきで並べる", "style": "code", "lines": ["Draft = 0,          // 下書き", "DeptReview = 20,    // 部署審査中", "HrCheck = 30,       // 人事確認中", "MemoConfirming = 45,// 本人確認中", "DocsIssued = 60,    // 書類発行済", "Contracted = 70,    // 契約締結済", "Renegotiating = 80, // 再交渉中", "Withdrawn = 95,     // 取下げ"] },
+            { "text": "進める先を表にする", "screen": { "type": "editor", "title": "src\\Reemploy.Core\\Services\\Workflow.cs" }, "style": "code", "lines": ["[AppStatus.Draft] =", "  [AppStatus.DeptReview, AppStatus.Withdrawn],", "[AppStatus.HrCheck] =", "  [AppStatus.MemoPreparing,", "   AppStatus.DeptReview, AppStatus.Rejected, …],"] },
+            { "text": "表に無い遷移は例外で止める", "style": "code", "lines": ["if (!Transitions.TryGetValue(app.Status, out var allowed)", "    || !allowed.Contains(to))", "  throw new WorkflowException(…);"], "mark": "抜け道を作らない", "stamp": "13 状態" }
+          ],
+          "ok": ["画面のどこから操作しても、表に無い遷移ができない"],
+          "pit": ["画面ごとに状態を判定すると、差戻しの抜け道ができやすい"],
+          "ref": ["reemployment-system\\src\\Reemploy.Core\\Services\\Workflow.cs", "reemployment-system\\src\\Reemploy.Core\\Domain\\Enums.cs"]
+        },
+        {
+          "title": "法令・社内規程のチェックを作る",
+          "aim": "法令 18 項目と社内規程 5 項目を自動で判定し、最後は人事が判断する形にする。",
+          "screen": { "type": "editor", "title": "src\\Reemploy.Core\\Services\\ComplianceEngine.cs" },
+          "ops": [
+            { "text": "法令の項目をコードつきで並べる", "columns": ["コード", "項目"], "rows": [["L01", "65 歳までの継続雇用"], ["L02", "1 回の契約期間の上限"], ["L06", "無期転換ルール（第二種計画認定）"], ["L09", "最低賃金（就業場所の都道府県）"], ["L16", "要配慮個人情報（健康情報）"]] },
+            { "text": "社内規程の 5 項目を足す", "columns": ["コード", "項目"], "rows": [["P01", "再雇用の上限年齢"], ["P02", "週所定労働日数の範囲"], ["P03", "賃金水準（定年前比）"], ["P04", "受入部署の審査記録"], ["P05", "説明面談の記録"]] },
+            { "text": "最低賃金は全都道府県を発効日つきで持つ", "lines": ["就業場所の都道府県と発効日で照らす"], "style": "bullets", "mark": "改定に追従" },
+            { "text": "自動判定のあと人事が最終判断する", "checks": ["自動判定の結果を表示", "-人事の最終判断（確認済み）"], "stamp": "23 項目" }
+          ],
+          "ok": ["人事確認のタブに 23 項目が並び、判定と根拠が出る"],
+          "pit": ["自動判定だけで通すと、例外の事情を見落とす"],
+          "ref": ["reemployment-system\\src\\Reemploy.Core\\Services\\ComplianceEngine.cs", "reemployment-system\\src\\Reemploy.Core\\Services\\Policy.cs"]
+        },
+        {
+          "title": "期限を営業日で自動設定する",
+          "aim": "受付時に 5 工程の期限を営業日・祝日・会社休日で計算し、定年までに収まらなければ比率で縮める。",
+          "screen": { "type": "editor", "title": "src\\Reemploy.Core\\Data\\SeedMasters.cs" },
+          "ops": [
+            { "text": "工程ごとの日数と起点を決める", "columns": ["工程", "起点", "日数"], "rows": [["部署審査", "受付", "10 営業日"], ["人事確認", "前の工程", "5 営業日"], ["覚書の本人確認", "前の工程", "7 営業日"], ["書類発行", "前の工程", "3 営業日"], ["契約締結", "定年退職日", "!10 営業日前"]] },
+            { "text": "収まらないときは比率で縮める", "screen": { "type": "editor", "title": "src\\Reemploy.Core\\Services\\DeadlineService.cs" }, "style": "code", "lines": ["// 定年退職日基準の締結期限に収まらない", "// 場合は、各工程の日数を比率で圧縮し", "// Compressed を立てる"], "mark": "圧縮したら印を付ける" },
+            { "text": "期限前の催促と期限超過の上申を決める", "lines": ["部署審査の期限 3 日前に催促", "期限超過を人事担当へエスカレーション"], "style": "bullets", "stamp": "5 工程" }
+          ],
+          "ok": ["祝日をまたいでも営業日で期限が出る", "圧縮した期限に印が付く"],
+          "pit": ["定年直前の応募は期限が詰まる。圧縮を画面で知らせる"],
+          "ref": ["reemployment-system\\src\\Reemploy.Core\\Services\\DeadlineService.cs", "reemployment-system\\src\\Reemploy.Core\\Services\\BusinessCalendar.cs"]
+        },
+        {
+          "title": "権限と改ざんを検知できる記録を作る",
+          "aim": "項目ごとに見せ方を変え、パスワードは PBKDF2 で守り、監査ログは前の行のハッシュを含めて改ざんを検知する。",
+          "screen": { "type": "editor", "title": "src\\Reemploy.Core\\Data\\AppDbContext.cs" },
+          "ops": [
+            { "text": "項目 × アカウントで見せ方を 4 段にする", "boxes": [ { "title": "非表示", "tone": "red" }, { "title": "伏字", "text": "入力済みかだけ分かる", "tone": "orange" }, { "title": "閲覧", "tone": "blue" }, { "title": "編集", "tone": "green" } ] },
+            { "text": "監査ログは前の行のハッシュを含めて SHA-256 にする", "style": "code", "lines": ["var s = string.Join(\"|\", l.PrevHash,", "  l.At.ToString(\"O\"), l.ActorId,", "  l.Action, l.Entity, l.Changes);", "return Convert.ToHexString(", "  SHA256.HashData(Encoding.UTF8.GetBytes(s)));"], "mark": "ハッシュ連鎖" },
+            { "text": "パスワードは PBKDF2 で反復 210,000 回にする", "screen": { "type": "editor", "title": "src\\Reemploy.Core\\Services\\Policy.cs" }, "style": "code", "lines": ["private const int Iterations = 210_000;"] },
+            { "text": "チャットは参加者以外には読ませない", "lines": ["人事管理者でも参加者でなければ読めない"], "style": "bullets", "stamp": "記録と秘匿" }
+          ],
+          "ok": ["hr.tanaka では健康情報が伏字になる", "ログを 1 行書き換えるとハッシュが合わなくなる"],
+          "pit": ["パスワードのハッシュや添付の中身を監査ログに写さない（SecretColumns で除く）"],
+          "ref": ["reemployment-system\\src\\Reemploy.Core\\Data\\AppDbContext.cs", "reemployment-system\\src\\Reemploy.Core\\Services\\FieldPolicy.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面と連携を作る（Web）",
+      "steps": [
+        {
+          "title": "応募者の画面を作る",
+          "aim": "制度の案内と応募フォーム、状況と覚書の回答・書類の受領ができる再雇用確認ページを作る。",
+          "screen": { "type": "browser", "title": "http://localhost:5300/Apply" },
+          "ops": [
+            { "text": "応募フォームをステップに分ける", "boxes": [ { "title": "基本情報の確認", "tone": "gray" }, { "title": "フォームの区分", "text": "管理画面で定義", "tone": "blue" }, { "title": "入力内容の確認", "tone": "green" } ], "flow": true },
+            { "text": "入力は自動保存し、確認画面で見直す", "checks": ["自動保存", "入力チェック", "「その他」の自由記述"] },
+            { "text": "再雇用確認ページにいまやることと期限を出す", "screen": { "type": "browser", "title": "http://localhost:5300/My" }, "lines": ["状況と段階表示・いまやること・期限", "覚書の回答・書類の閲覧と受領", "条件見直しの申出・取下げ"], "style": "bullets" },
+            { "text": "覚書は条項ごとに確認する", "screen": { "type": "browser", "title": "http://localhost:5300/My/Memorandum" }, "lines": ["内容の指紋で改ざんを検知する"], "style": "bullets", "button": "確認して回答する", "stamp": "応募者画面" }
+          ],
+          "ok": ["10021628 で入力途中の応募フォームを続きから開ける"],
+          "pit": ["覚書を回答後に書き換えると、指紋が合わず検知される（意図どおり）"],
+          "ref": ["reemployment-system\\src\\Reemploy.Web\\Pages\\Apply\\Index.cshtml", "reemployment-system\\src\\Reemploy.Web\\Pages\\My\\Memorandum.cshtml"]
+        },
+        {
+          "title": "受入部署と人事の画面を作る",
+          "aim": "部署は審査と条件の提案・承認を行い、人事は申請詳細の 12 タブで確認から書類発行までを進める。",
+          "screen": { "type": "browser", "title": "http://localhost:5300/Dept/Review" },
+          "ops": [
+            { "text": "部署の審査で受入可否と所見を入れる", "fields": [ { "label": "受入可否", "value": "受入可" } ], "button": "提出" },
+            { "text": "部署長が承認または差戻しする", "button": "承認", "click": "クリック" },
+            { "text": "人事の申請詳細を 12 タブに分ける", "screen": { "type": "browser", "title": "http://localhost:5300/Hr/Application" }, "boxes": [ { "title": "概要", "tone": "gray" }, { "title": "部署審査", "tone": "blue" }, { "title": "勤務条件", "tone": "blue" }, { "title": "法令・規程チェック", "tone": "orange" }, { "title": "覚書", "tone": "green" }, { "title": "書類", "tone": "green" }, { "title": "再交渉", "tone": "purple" }, { "title": "変更履歴", "tone": "gray" } ] },
+            { "text": "書類一式 5 種を発行する", "lines": ["印刷・Word 形式で出せる", "再交渉時は変更合意書を含む"], "style": "bullets", "stamp": "12 タブ" }
+          ],
+          "ok": ["mfg.yamamoto で受入不可の例を確かめられる"],
+          "pit": ["勤務条件は版で管理する。上書きすると再交渉の差分が出せない"],
+          "ref": ["reemployment-system\\src\\Reemploy.Web\\Pages\\Dept\\Review.cshtml", "reemployment-system\\src\\Reemploy.Web\\Pages\\Hr\\Application.cshtml", "reemployment-system\\src\\Reemploy.Core\\Services\\Documents.cs"]
+        },
+        {
+          "title": "通知・催促と外部連携を作る",
+          "aim": "状態の変化で通知し、期限前の催促を自動で送り、外部システムとは REST API・Webhook・CSV でつなぐ。",
+          "screen": { "type": "editor", "title": "src\\Reemploy.Web\\Infrastructure\\IntegrationApi.cs" },
+          "ops": [
+            { "text": "REST API を /api/v1 にまとめ X-Api-Key で認証する", "style": "code", "lines": ["var api = app.MapGroup(\"/api/v1\")", "  .RequireRateLimiting(\"api\");", "api.MapGet(\"/applications\", …);", "api.MapGet(\"/contracts\", …);", "api.MapPost(\"/employees\", …);"] },
+            { "text": "Webhook は HMAC で署名して送る", "screen": { "type": "editor", "title": "src\\Reemploy.Core\\Services\\Notifier.cs" }, "style": "code", "lines": ["req.Headers.Add(\"X-Reemploy-Event\", d.Event);", "req.Headers.Add(\"X-Reemploy-Signature\",", "  Sign(d.Endpoint.Secret, d.Payload));"], "mark": "sha256=…" },
+            { "text": "メールは既定文で送り、開発中はファイルに出す", "screen": { "type": "doc", "title": "appsettings.json の Mail" }, "columns": ["Mail:Mode", "動き"], "rows": [["Pickup", "App_Data/mail に .eml を出す"], ["Smtp", "Host・Port・User で送る"]], "stamp": "自動機能" }
+          ],
+          "ok": ["署名を受け側で計算し直すと一致する", "Pickup で .eml が出る"],
+          "pit": ["API キーはハッシュで保存する。発行時にしか平文は見えない"],
+          "ref": ["reemployment-system\\src\\Reemploy.Web\\Infrastructure\\IntegrationApi.cs", "reemployment-system\\src\\Reemploy.Core\\Services\\Notifier.cs", "reemployment-system\\src\\Reemploy.Core\\Services\\Automation.cs"]
+        }
+      ]
+    },
+    {
+      "title": "起動と運用を整える",
+      "steps": [
+        {
+          "title": "起動・停止・初期化の入口を作る",
+          "aim": "開発は start.cmd、利用者はデスクトップのショートカットから launch.ps1 で起動し、応答を確かめてからブラウザを開く。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\reemployment-system" },
+          "ops": [
+            { "text": "入口のファイルを並べる", "files": ["start.cmd", "stop.cmd", "test.cmd", "reset-db.cmd", "launch.ps1", "app.ico"] },
+            { "text": "Release 版を publish に発行する", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> dotnet publish src/Reemploy.Web -c Release -o publish"], "progress": "発行" },
+            { "text": "launch.ps1 は応答を確かめてからブラウザを開く", "screen": { "type": "editor", "title": "launch.ps1" }, "style": "code", "lines": ["if (Test-Up) { Start-Process $url; exit 0 }", "& sqllocaldb start Reemploy", "# ポート 5300 を別のプログラムが使っていないか", "Start-Process -FilePath $exe -WindowStyle Hidden", "# 初回は DB 作成のため最大 3 分待つ"] },
+            { "text": "失敗したときは logs のログで原因を見る", "lines": ["logs\\server-<日時>.log", "logs\\server-<日時>.err.log"], "style": "plain", "stamp": "起動" }
+          ],
+          "ok": ["ショートカットからログイン画面が開く", "起動中にもう一度押すとブラウザだけ開く"],
+          "pit": ["reset-db.cmd は ReemployDb を消す。y を入れたときだけ実行する"],
+          "ref": ["reemployment-system\\launch.ps1", "reemployment-system\\start.cmd", "reemployment-system\\reset-db.cmd"]
+        },
+        {
+          "title": "LocalDB の登録が消えても起動できるようにする",
+          "aim": "インスタンスを作り直してファイルだけ残ったとき、残った .mdf を自動で再登録して起動を続ける。",
+          "screen": { "type": "editor", "title": "src\\Reemploy.Web\\Infrastructure\\Infrastructure.cs" },
+          "ops": [
+            { "text": "起きることを確かめる", "lines": ["インスタンスを作り直すと .mdf/.ldf は残る", "DB の登録だけが消えて作成に失敗する"], "style": "bullets", "mark": "登録だけが消える" },
+            { "text": "ファイルが残っていれば FOR ATTACH で登録し直す", "style": "code", "lines": ["if (!File.Exists(mdf)) return;", "CREATE DATABASE [ReemployDb]", "  ON (FILENAME = N'…\\ReemployDb.mdf'),", "     (FILENAME = N'…\\ReemployDb_log.ldf')", "  FOR ATTACH"] },
+            { "text": ".ldf が無いときはログを作り直して登録する", "lines": ["FOR ATTACH_REBUILD_LOG"], "style": "code", "stamp": "自動で再登録" }
+          ],
+          "ok": ["インスタンスを消して作り直しても、データが残ったまま起動する"],
+          "pit": ["ファイルも無いときは何もしない。通常どおり新規作成させる"],
+          "ref": ["reemployment-system\\src\\Reemploy.Web\\Infrastructure\\Infrastructure.cs", "reemployment-system\\tests\\Reemploy.Tests\\TestDb.cs"]
+        }
+      ]
+    },
+    {
+      "title": "機能を足す",
+      "steps": [
+        {
+          "title": "応募内容と受入ポストを照合する",
+          "aim": "応募内容と受入ポストを点数で照らし合わせ、合うものは部署に、合うポストが無い応募者は人事から検討依頼を送れるようにする。",
+          "screen": { "type": "editor", "title": "src\\Reemploy.Core\\Services\\Matching.cs" },
+          "ops": [
+            { "text": "照合の点数を項目ごとに決める", "columns": ["項目", "点数"], "rows": [["希望ポスト", "第 1 希望 40 / 第 2 希望 30"], ["勤務形態", "25"], ["週の日数", "15"], ["勤務地", "25"], ["強み・経験", "最大 35"]] },
+            { "text": "合うとみなす下限を設定にする", "lines": ["Matching.Threshold = 60（100 点満点）", "本人が選んだ希望ポストは点数に関係なく合う"], "style": "bullets", "mark": "画面で変えられる" },
+            { "text": "マイグレーションを足す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> dotnet ef migrations add Matching", "+20261007123639_Matching.cs"] },
+            { "text": "合うポストが無い応募者は検討依頼を送る", "screen": { "type": "browser", "title": "http://localhost:5300/Hr/Matching" }, "fields": [ { "label": "宛先部署", "value": "{{宛先部署}}" }, { "label": "回答期限", "value": "{{回答期限}}" } ], "button": "検討依頼を送る", "stamp": "マッチング" }
+          ],
+          "ok": ["部署は「検討する／困難」で回答できる", "合わない応募者は人事だけに出る"],
+          "pit": ["依頼文は 4,000 文字まで。超えると送れない"],
+          "ref": ["reemployment-system\\src\\Reemploy.Core\\Services\\Matching.cs", "reemployment-system\\src\\Reemploy.Web\\Pages\\Hr\\Matching.cshtml", "reemployment-system\\tests\\Reemploy.Tests\\MatchingTests.cs"]
+        },
+        {
+          "title": "Microsoft Entra ID でサインインできるようにする",
+          "aim": "OpenID Connect（認可コード＋PKCE）でサインインし、初回はメールで紐付け、以後はオブジェクト ID で照合する。",
+          "screen": { "type": "editor", "title": "src\\Reemploy.Web\\appsettings.json" },
+          "ops": [
+            { "text": "Entra ID の設定を足す", "style": "code", "lines": ["\"EntraId\": {", "  \"Enabled\": false,", "  \"TenantId\": \"\",", "  \"ClientId\": \"\",", "  \"AllowPasswordLogin\": true", "}"] },
+            { "text": "シークレットは環境変数で渡す", "lines": ["EntraId__ClientSecret", "リダイレクト URI は /signin-oidc"], "style": "bullets", "mark": "appsettings に書かない" },
+            { "text": "紐付けの順番を決める", "boxes": [ { "title": "初回", "text": "メールアドレスで紐付け", "tone": "blue" }, { "title": "2 回目以降", "text": "オブジェクト ID で照合", "tone": "green" } ], "flow": true },
+            { "text": "マイグレーションとテストを足す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> dotnet ef migrations add EntraId", "+20261007125407_EntraId.cs"], "stamp": "Entra ID" }
+          ],
+          "ok": ["Enabled を true にするとログイン画面にサインインのボタンが出る"],
+          "pit": ["実テナントでのサインインは未確認。役割と権限はこのシステムの設定を使う"],
+          "ref": ["reemployment-system\\src\\Reemploy.Web\\Infrastructure\\EntraId.cs", "reemployment-system\\src\\Reemploy.Core\\Services\\EntraSignIn.cs", "reemployment-system\\tests\\Reemploy.Tests\\EntraTests.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて文書にする",
+      "steps": [
+        {
+          "title": "テストを流す",
+          "aim": "単体・ワークフロー結合・Web のテストを、毎回作り直すテスト用 DB の上で流す。",
+          "screen": { "type": "terminal", "title": "ターミナル - test.cmd" },
+          "ops": [
+            { "text": "テストのファイルを分ける", "files": ["UnitTests.cs", "WorkflowTests.cs", "WebTests.cs", "MatchingTests.cs", "EntraTests.cs", "SeedTests.cs"] },
+            { "text": "テスト用の DB を毎回作り直す", "lines": ["ReemployDb_Test / ReemployDb_WebTest"], "style": "plain", "mark": "本番の DB に触れない" },
+            { "text": "test.cmd でテストを流す", "lines": ["> sqllocaldb start Reemploy", "> dotnet test tests\\Reemploy.Tests"], "progress": "テスト", "stamp": "テスト合格" }
+          ],
+          "ok": ["失敗が 0 件"],
+          "pit": ["推移的に入る Pkcs に脆弱性。10.0.13 を直接指定して上書きする"],
+          "ref": ["reemployment-system\\test.cmd", "reemployment-system\\tests\\Reemploy.Tests\\WorkflowTests.cs", "reemployment-system\\src\\Reemploy.Core\\Reemploy.Core.csproj"]
+        },
+        {
+          "title": "スクリーンショット付きの機能説明書を作る",
+          "aim": "撮影用モードのアプリを Edge のヘッドレスで撮り、HTML にまとめて A4 の PDF にする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell" },
+          "ops": [
+            { "text": "撮影用に別ポート・別 DB でアプリを起動する", "lines": ["> $env:Demo__ScreenshotMode = \"true\"", "  http://localhost:5310 で起動"], "mark": "本番では登録しない" },
+            { "text": "shots.py で画面を順に撮る", "screen": { "type": "editor", "title": "docs\\manual\\tools\\shots.py" }, "style": "code", "lines": ["BASE = \"http://localhost:5310\"", "W = 1440", "(\"02_login\", None, \"/Account/Login\", …),", "(\"03_apply_step1\", \"10021628\", \"/Apply\", …),", "(\"20_hr_dashboard\", \"hradmin\", \"/Hr\", …),"] },
+            { "text": "build_manual.py で 7 章にまとめて PDF にする", "screen": { "type": "doc", "title": "機能説明書の章立て" }, "lines": ["1. はじめに  2. ログイン", "3. 応募者向け  4. 受入部署向け", "5. 人事部向け  6. 人事管理者の設定", "7. 法令・規程チェックと権限・記録"] },
+            { "text": "できた PDF を確かめる", "screen": { "type": "explorer", "title": "reemployment-system\\docs\\manual" }, "files": ["img/", "img_parts/", "tools/", "再雇用制度管理システム_機能説明書.html", "再雇用制度管理システム_機能説明書.pdf"], "stamp": "A4 60 ページ" }
+          ],
+          "ok": ["PDF の各章が改ページで始まる", "画面の余白が切り落とされている"],
+          "pit": ["普段の DB で撮るとデモの内容が変わる。撮影は別 DB で行う"],
+          "ref": ["reemployment-system\\docs\\manual\\tools\\shots.py", "reemployment-system\\docs\\manual\\tools\\build_manual.py", "reemployment-system\\docs\\manual\\再雇用制度管理システム_機能説明書.pdf"]
+        }
+      ]
+    }
+  ]
+}

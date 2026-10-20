@@ -1,0 +1,283 @@
+{
+  "id": "aws-config-simulator",
+  "title": "AWS 構築構成シミュレーション システム",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "dev",
+  "summary": "AWS のサービス一覧と利用料を Price List Bulk API から取り込み、選んだ構成から公式アイコン入りの構成図を作って保存し、ネットワーク経路と疎通コストまで確かめる WinForms アプリを、SQL Server と Core・App・テスト・検証ツールで作った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "SQL Server 2022 Express", "Svg", "xUnit", "PowerShell"],
+  "chapters": [
+    {
+      "title": "要件と方式を決める",
+      "steps": [
+        {
+          "title": "目的と 7 つの機能を決める",
+          "aim": "使えるサービス・できること・費用と、組み合わせた構成図と月額を、ローカルだけで確かめられるようにする。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md" },
+          "ops": [
+            { "text": "目的を 2 つに絞って書く", "heading": "■ 1.1 目的", "lines": ["どのサービスで何ができ、いくらかかるか", "組み合わせた構成図と月額はいくらか"] },
+            { "text": "対象の機能を ①〜⑦ で表にする", "columns": ["#", "機能"], "rows": [["①", "サービス・概要・利用料の一覧"], ["②", "ダブルクリックで詳細"], ["③", "最新の利用料に更新"], ["④", "最新の公式アイコンを取得"], ["⑤", "構成図の自動作成"], ["⑥", "保存（DB/PNG/SVG/EMF）"], ["⑦", "ネットワーク疎通コストと経路"]] },
+            { "text": "外部に出るのは ③④ の更新時だけと決める", "note": { "title": "オフラインで使う", "text": "取得結果はすべて SQL Server に持つ", "tone": "blue" }, "stamp": "要件決定" }
+          ],
+          "ok": ["①〜⑦ の機能と、外部アクセスの範囲が書いてある"],
+          "pit": ["⑦ は後から足した機能。最初の版は ①〜⑥ だけで作った"],
+          "ref": ["aws-config-simulator\\docs\\設計書.md（1. システム概要）", "aws-config-simulator\\README.md（対象機能）"]
+        },
+        {
+          "title": "方式と 3 層の構成を決める",
+          "aim": "画面・処理・データを分け、価格とアイコンは認証不要の公開データから取る方式にする。",
+          "screen": { "type": "stage", "title": "1.3 構成" },
+          "ops": [
+            { "text": "採用する方式を表にする", "columns": ["区分", "採用"], "rows": [["UI", "Windows Forms（.NET 10）"], ["DB", "SQL Server 2022 Express"], ["価格", "Price List Bulk API（CSV）"], ["アイコン", "アーキテクチャアイコン ZIP"], ["描画", "自前の SVG + Svg ライブラリ"]] },
+            { "text": "App・Core・DB と外部 API の 4 つに分ける", "clear": true, "boxes": [ { "title": "App", "text": "Windows フォーム", "tone": "blue" }, { "title": "Core", "text": "Data / AwsApi / Diagram / Rendering", "tone": "green" }, { "title": "SQL Server", "text": "AwsConfigSimDb", "tone": "gray" } ], "flow": true },
+            { "text": "HTTPS で取りに行く先を決める", "boxes": [ { "title": "外部（HTTPS）", "text": "pricing.us-east-1.amazonaws.com・d1.awsstatic.com", "tone": "orange" } ], "mark": "③④ の実行時だけ" }
+          ],
+          "ok": ["画面・PNG・SVG が同じ SVG から作られる方針になっている"],
+          "pit": ["Azure 版・Google Cloud 版と同じ設計だが、価格の取り方だけが大きく違う"],
+          "ref": ["aws-config-simulator\\docs\\設計書.md（1.2 方式・1.3 構成）"]
+        }
+      ]
+    },
+    {
+      "title": "データベースを作る",
+      "steps": [
+        {
+          "title": "テーブルとビューを設計する",
+          "aim": "マスター・価格・アイコン・構成図・更新履歴を分けて持ち、価格とアイコンの一意キーを決める。",
+          "screen": { "type": "editor", "title": "db\\01_schema.sql" },
+          "ops": [
+            { "text": "マスターのテーブルを作る", "lines": ["CREATE TABLE dbo.m_app_setting", "CREATE TABLE dbo.m_service_category", "CREATE TABLE dbo.m_region", "CREATE TABLE dbo.m_service"] },
+            { "text": "価格・アイコン・構成図のテーブルを作る", "lines": ["CREATE TABLE dbo.t_service_price", "CREATE TABLE dbo.t_icon_package", "CREATE TABLE dbo.t_icon", "CREATE TABLE dbo.t_architecture_node", "CREATE TABLE dbo.t_architecture_edge"] },
+            { "text": "価格の一意キーに RateCode を入れる", "lines": ["UNIQUE (service_id, region_id, meter_id,", "  sku_name, price_type,", "  reservation_term, currency_code)"], "mark": "reservation_term は既定 ''" },
+            { "text": "一覧と集計のビューを作る", "lines": ["CREATE VIEW dbo.v_service_catalog", "CREATE VIEW dbo.v_architecture_summary"], "stamp": "スキーマ" }
+          ],
+          "ok": ["価格は (サービス・リージョン・メーター…) で 1 行に決まる"],
+          "pit": ["NULL を含む一意制約は MERGE の結合条件が書きにくい。既定値 '' にする"],
+          "ref": ["aws-config-simulator\\db\\01_schema.sql", "aws-config-simulator\\docs\\設計書.md（2. データベース設計）"]
+        },
+        {
+          "title": "分類・リージョン・75 サービスを投入する",
+          "aim": "分類に構成図の段（layer_no）を持たせ、サービスには offerCode と日本語の機能概要を入れる。",
+          "screen": { "type": "editor", "title": "db\\02_seed.sql" },
+          "ops": [
+            { "text": "17 分類を MERGE で入れ、段を 0〜6 で割り当てる", "columns": ["分類", "段"], "rows": [["edge", "0"], ["network", "1"], ["compute / container", "2"], ["database / storage", "3"], ["integration / ai / iot", "4"], ["identity / security", "5"], ["management / devops", "6"]] },
+            { "text": "service_name には offerCode をそのまま入れる", "lines": ["AmazonEC2 / AWSLambda / awskms"], "style": "plain", "mark": "表示名は display_name_ja" },
+            { "text": "27 サービスに確かめた default_sku を入れる", "lines": ["EC2  … t3.medium", "RDS  … db.t3.medium", "S3   … APN1-TimedStorage-ByteHrs"], "style": "plain", "stamp": "75 サービス" }
+          ],
+          "ok": ["17 分類・10 リージョン・75 サービスが入る"],
+          "pit": ["APN1- 付きの SKU は東京固有。別リージョンでは単位一致と最安で選ばれる"],
+          "ref": ["aws-config-simulator\\db\\02_seed.sql", "aws-config-simulator\\docs\\設計書.md（2.2 主要な設計判断）"]
+        },
+        {
+          "title": "deploy.ps1 で DB を作り、移行 SQL をそろえる",
+          "aim": "sqlcmd で SQL を順に流す配置スクリプトを用意し、古い DB 向けの移行スクリプトも残す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（aws-config-simulator）" },
+          "ops": [
+            { "text": "UTF-8 として sqlcmd に読ませる", "lines": ["& sqlcmd -S $Server -E -b -I -f 65001", "  -v DbName=$Database -i $path"], "style": "code", "mark": "-f 65001 で文字化けを防ぐ" },
+            { "text": "DB を作ってマスターを入れる", "lines": ["> pwsh -File db/deploy.ps1", "==> 01_schema.sql", "==> 02_seed.sql", "+deployment completed: [AwsConfigSimDb]"] },
+            { "text": "既存データを残すときはマスターだけ流す", "lines": ["> pwsh -File db/deploy.ps1 -SeedOnly"] },
+            { "text": "古い DB 向けの移行 SQL を並べる", "screen": { "type": "explorer", "title": "aws-config-simulator\\db" }, "files": ["03_migration_emf.sql", "04_migration_base_currency.sql", "05_migration_price_type.sql", "06_migration_price_precision.sql", "deploy.ps1"], "stamp": "DB 完成" }
+          ],
+          "ok": ["2 回目の実行では作り直す前に yes/no を聞かれる"],
+          "pit": ["05・06 を流し忘れると、一覧の利用料が空欄または 0 になる"],
+          "ref": ["aws-config-simulator\\db\\deploy.ps1", "aws-config-simulator\\db\\06_migration_price_precision.sql"]
+        }
+      ]
+    },
+    {
+      "title": "Core を作る",
+      "steps": [
+        {
+          "title": "ソリューションとリポジトリを用意する",
+          "aim": "App・Core・Tests・検証ツールを slnx にまとめ、接続文字列 1 つで各リポジトリを組み立てる入口を作る。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\aws-config-simulator" },
+          "ops": [
+            { "text": "slnx に 5 つのプロジェクトを入れる", "lines": ["AwsConfigSim.slnx", "  src/AwsConfigSim.App/", "  src/AwsConfigSim.Core/", "  tests/AwsConfigSim.Tests/", "  tools/AwsConfigSim.UiSmoke/", "  tools/AwsConfigSim.Verify/"] },
+            { "text": "Core に使うパッケージを入れる", "screen": { "type": "editor", "title": "src\\AwsConfigSim.Core\\AwsConfigSim.Core.csproj" }, "lines": ["<PackageReference Include=\"Microsoft.Data.SqlClient\"", "  Version=\"7.1.0\" />", "<PackageReference Include=\"Svg\" Version=\"3.4.8\" />"] },
+            { "text": "SimulatorServices で一式を組み立てる", "screen": { "type": "editor", "title": "src\\AwsConfigSim.Core\\SimulatorServices.cs" }, "lines": ["Factory = new SqlConnectionFactory(cs);", "Master = new MasterRepository(Factory);", "Services = new ServiceRepository(Factory);", "Icons = new IconRepository(Factory);", "Architectures = new ArchitectureRepository(Factory);"], "stamp": "入口" }
+          ],
+          "ok": ["App・Core は net10.0-windows で、Core は WinForms を使わない"],
+          "pit": ["一覧の代表価格は単価ではなく「課金単位の一致」を最初に見る"],
+          "ref": ["aws-config-simulator\\AwsConfigSim.slnx", "aws-config-simulator\\src\\AwsConfigSim.Core\\SimulatorServices.cs"]
+        },
+        {
+          "title": "③ 利用料の取り込みを作る",
+          "aim": "サービス（offerCode）ごとにリージョン別の CSV を読み流し、OnDemand の行だけを MERGE で反映する。",
+          "screen": { "type": "editor", "title": "src\\AwsConfigSim.Core\\AwsApi\\AwsPriceListClient.cs" },
+          "ops": [
+            { "text": "価格ファイルの URL を組み立てる", "lines": ["DefaultBaseUrl =", "  \"https://pricing.us-east-1.amazonaws.com\";", "$\"{BaseUrl}/offers/v1.0/aws/{offerCode}", "  /current/{regionCode}/index.csv\"", "HeaderLineNumber = 6;"] },
+            { "text": "取り込みの流れを決める", "screen": { "type": "stage", "title": "AwsCatalogUpdater.UpdateAsync" }, "boxes": [ { "title": "CSV の大きさ", "text": "8KB 以下なら全体ファイル", "tone": "gray" }, { "title": "行を読み流す", "text": "OnDemand だけ", "tone": "blue" }, { "title": "SqlBulkCopy", "text": "一時テーブル", "tone": "green" }, { "title": "MERGE", "text": "t_service_price", "tone": "purple" } ], "flow": true },
+            { "text": "1 サービスの上限を 20,000 行にする", "note": { "title": "EC2 の東京は 280MB 超", "text": "MaxPriceRowsPerService で打ち切る", "tone": "orange" } },
+            { "text": "EC2/EBS など同じファイルを使う行に同じ価格を書く", "columns": ["offerCode", "共有する行"], "rows": [["AmazonEC2", "EC2 / EBS"], ["AmazonRDS", "RDS / Aurora"]], "stamp": "価格取り込み" }
+          ],
+          "ok": ["東京では 75 サービス中 70 件に価格が付く"],
+          "pit": ["CloudFront などのリージョン別ファイルはほぼ空。全体ファイルに切り替える（64MB まで）"],
+          "ref": ["aws-config-simulator\\src\\AwsConfigSim.Core\\AwsApi\\AwsPriceListClient.cs", "aws-config-simulator\\src\\AwsConfigSim.Core\\AwsApi\\AwsCatalogUpdater.cs"]
+        },
+        {
+          "title": "④ 公式アイコンの取り込みを作る",
+          "aim": "配布ページから ZIP の URL を拾い、64px のサービスアイコンの SVG だけを DB に取り込んで自動で割り当てる。",
+          "screen": { "type": "doc", "title": "設計書 3.4 機能 (4)" },
+          "ops": [
+            { "text": "配布ページから ZIP のリンクを拾う", "lines": ["aws.amazon.com/architecture/icons/", "architecture-icon-release/Icon-package を含む .zip"], "mark": "URL にハッシュが入り推測できない" },
+            { "text": "取り込む SVG を絞る", "lines": ["Architecture-Service-Icons*/Arch_<分類>/64/*.svg", "__MACOSX・他サイズ・Resource は除く"] },
+            { "text": "ファイル名を照合キーに分解する", "columns": ["ファイル名", "照合キー"], "rows": [["Arch_Amazon-EC2_64.svg", "amazon-ec2"]] },
+            { "text": "SqlBulkCopy で t_icon に入れ、icon_key で割り当てる", "progress": "305 件を取り込み", "stamp": "73 サービスに割り当て" }
+          ],
+          "ok": ["07312026 版・約 13.3 MB・305 件が入る"],
+          "pit": ["同じ版を取り込み直すと fk_m_service_icon で消せない。先に参照を外す"],
+          "ref": ["aws-config-simulator\\src\\AwsConfigSim.Core\\AwsApi\\AwsIconPackageClient.cs", "aws-config-simulator\\src\\AwsConfigSim.Core\\AwsApi\\AwsIconPackageInstaller.cs"]
+        },
+        {
+          "title": "⑤ 構成図を組み立てる",
+          "aim": "分類の段にノードを並べ、下段が必ずつながる規則で線を引き、月額を計算する。",
+          "screen": { "type": "editor", "title": "src\\AwsConfigSim.Core\\Diagram\\DiagramBuilder.cs" },
+          "ops": [
+            { "text": "段 0〜4 を本流、5・6 を横断帯にする", "lines": ["public const int MaxMainLayer = 4;", "[0] = \"エッジ / コンテンツ配信\",", "[1] = \"ネットワーク\",", "[3] = \"データ\",", "[5] = \"ID・セキュリティ\",", "[6] = \"運用管理\","] },
+            { "text": "隣の段どうしを結ぶ規則を決める", "screen": { "type": "stage", "title": "BuildEdges" }, "boxes": [ { "title": "規則 1", "text": "上段から横が近い下段へ 1 本", "tone": "blue" }, { "title": "規則 2", "text": "入力のない下段へ近い上段から", "tone": "green" }, { "title": "規則 3", "text": "重複を除く", "tone": "gray" } ], "flow": true },
+            { "text": "月額は単価 × 使用量 × 数量で出す", "lines": ["ノードの月額 = 単価 × 月間使用量 × 数量", "小数第 2 位で AwayFromZero"], "style": "plain", "mark": "銀行家丸めだと 0 円になる", "stamp": "自動配置" }
+          ],
+          "ok": ["1 段は最大 5 列で折り返し、最小 760 × 480 に収まる"],
+          "pit": ["格子配置でも layer_no は書き換えない（段組みへ戻せなくなる）"],
+          "ref": ["aws-config-simulator\\src\\AwsConfigSim.Core\\Diagram\\DiagramBuilder.cs"]
+        },
+        {
+          "title": "⑥ SVG を 1 本作って PNG・EMF にする",
+          "aim": "画面・PNG・SVG・EMF を同じ SVG から作り、見た目が食い違わないようにする。",
+          "screen": { "type": "stage", "title": "描画の流れ" },
+          "ops": [
+            { "text": "SvgDiagramWriter で SVG 文字列を組み立てる", "boxes": [ { "title": "Architecture", "tone": "gray" }, { "title": "SvgDiagramWriter", "text": "Compose()", "tone": "blue" }, { "title": "SVG 文字列", "tone": "green" } ], "flow": true },
+            { "text": "SVG から 3 つの形式に出す", "boxes": [ { "title": "SVG", "text": "そのまま保存", "tone": "green" }, { "title": "EMF", "text": "Metafile（EmfPlusDual）", "tone": "purple" }, { "title": "PNG", "text": "2 倍・192 dpi", "tone": "orange" } ] },
+            { "text": "アイコンの id 衝突を避ける", "screen": { "type": "editor", "title": "src\\AwsConfigSim.Core\\Rendering\\SvgIdRewriter.cs" }, "lines": ["// ノードごとに接頭辞を付ける", "id=\"x\"  → id=\"n3-x\"", "url(#x) → url(#n3-x)", "xlink:href=\"#x\" も置き換える"] },
+            { "text": "TextLayout で文字を折り返す", "lines": ["// 全角 1.0・半角 0.55 文字幅で概算", "// 行数の上限を超えたら省略記号"], "stamp": "見た目が一致" }
+          ],
+          "ok": ["SVG が XML として正しく、id が衝突しない"],
+          "pit": ["PNG に解像度を記録しないと、Office に 2 倍の大きさで貼り付く"],
+          "ref": ["aws-config-simulator\\src\\AwsConfigSim.Core\\Rendering\\SvgDiagramWriter.cs", "aws-config-simulator\\src\\AwsConfigSim.Core\\Rendering\\DiagramRenderer.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "一覧と詳細の画面を作る",
+          "aim": "リージョン・分類・検索で絞り込める一覧と、行のダブルクリックで開く詳細画面を作る。",
+          "screen": { "type": "viewer", "title": "AWS 構築構成シミュレーター" },
+          "ops": [
+            { "text": "上部に絞り込みを並べる", "fields": [ { "label": "リージョン", "value": "ap-northeast-1" }, { "label": "通貨", "value": "USD" }, { "label": "検索", "value": "EC2" } ], "checks": ["-価格ありのみ"] },
+            { "text": "一覧に代表 SKU と月額概算を出す", "columns": ["サービス", "代表 SKU", "月額概算"], "rows": [["Amazon EC2", "t3.medium", "…"], ["Amazon RDS", "db.t3.medium", "…"]] },
+            { "text": "行をダブルクリックして詳細を開く", "screen": { "type": "dialog", "title": "サービス詳細 - Amazon EC2" }, "lines": ["機能概要・説明・ドキュメント URL（編集可）", "全メーター価格（先頭 2,000 件まで表示）", "価格行のダブルクリックで既定 SKU に取り込む"], "click": "ダブルクリック" },
+            { "text": "編集を保存する", "button": "保存", "stamp": "① ②" }
+          ],
+          "ok": ["起動すると 75 行が分類順に並ぶ"],
+          "pit": ["単価は小さいほど桁を増やす。固定 6 桁だと 0.000000 に潰れる"],
+          "ref": ["aws-config-simulator\\src\\AwsConfigSim.App\\Forms\\MainForm.cs", "aws-config-simulator\\src\\AwsConfigSim.App\\Forms\\ServiceDetailForm.cs"]
+        },
+        {
+          "title": "更新・構成図・保存の画面を作る",
+          "aim": "③④ を進捗ダイアログで中断できるように動かし、構成図画面から保存・書き出し・コピーができるようにする。",
+          "screen": { "type": "viewer", "title": "AWS 構築構成シミュレーター" },
+          "ops": [
+            { "text": "［データ］から更新を実行する", "menu": { "items": ["最新の公式アイコンを取得", "最新の AWS 利用料に更新", "更新履歴"], "selected": 1 } },
+            { "text": "進捗ダイアログで中断できるようにする", "screen": { "type": "dialog", "title": "UpdateProgressForm" }, "progress": "価格を取り込み中", "button": "中断" },
+            { "text": "構成図画面で保存と書き出しをする", "screen": { "type": "viewer", "title": "構成図 - DiagramForm" }, "boxes": [ { "title": "数量を変えて再計算", "tone": "blue" }, { "title": "段組み / 格子", "tone": "gray" }, { "title": "名前を付けて保存", "text": "PNG / SVG / EMF", "tone": "green" } ] },
+            { "text": "クリップボードに図形と画像を載せる", "lines": ["SetClipboardData(CF_ENHMETAFILE, hEmf)", "SetClipboardData(CF_DIB, hDib)"], "style": "code", "stamp": "③〜⑥" }
+          ],
+          "ok": ["Word に貼った図を拡大しても文字と線がぼけない"],
+          "pit": ["OpenClipboard に NULL を渡すと SetClipboardData が失敗する。フォームのハンドルを渡す"],
+          "ref": ["aws-config-simulator\\src\\AwsConfigSim.App\\Forms\\DiagramForm.cs", "aws-config-simulator\\src\\AwsConfigSim.App\\Forms\\DiagramClipboard.cs", "aws-config-simulator\\src\\AwsConfigSim.App\\Forms\\UpdateProgressForm.cs"]
+        }
+      ]
+    },
+    {
+      "title": "⑦ ネットワーク経路を足す",
+      "steps": [
+        {
+          "title": "⑦ のマスターとテーブルを足す",
+          "aim": "Direct Connect のロケーション・パートナー・接続方式・デバイスと、その可否を公開情報から登録する。",
+          "screen": { "type": "editor", "title": "db\\07_migration_network.sql" },
+          "ops": [
+            { "text": "⑦ 用のテーブルを足す", "lines": ["CREATE TABLE dbo.m_dx_location", "CREATE TABLE dbo.m_dx_partner", "CREATE TABLE dbo.m_connection_method", "CREATE TABLE dbo.m_device_profile", "CREATE TABLE dbo.m_device_method_support", "CREATE TABLE dbo.t_network_scenario"] },
+            { "text": "ロケーションの code を SKU の接頭辞に合わせる", "columns": ["ロケーション", "SKU 接頭辞"], "rows": [["Equinix TY2", "APN1-EqTY2"], ["アット東京 CC1", "APN1-ATTC1"], ["Equinix OS1", "APN1-EqOS1"]] },
+            { "text": "マスターを 2 本の SQL で入れる", "screen": { "type": "explorer", "title": "aws-config-simulator\\db" }, "files": ["02b_seed_network.sql", "02c_seed_network_support.sql", "07_migration_network.sql"], "stamp": "マスター追加" }
+          ],
+          "ok": ["ロケーション 5・パートナー 14・接続方式 18・デバイス 13・可否 234 件が入る"],
+          "pit": ["07 を流したあと deploy.ps1 -SeedOnly でマスターを入れる"],
+          "ref": ["aws-config-simulator\\db\\07_migration_network.sql", "aws-config-simulator\\db\\02b_seed_network.sql", "aws-config-simulator\\db\\02c_seed_network_support.sql"]
+        },
+        {
+          "title": "経路・判定・費用を出す処理を作る",
+          "aim": "入力から経路の区間・到達できるか・月額費用の 3 つを出す NetworkPathSimulator を作る。",
+          "screen": { "type": "editor", "title": "src\\AwsConfigSim.Core\\Network\\NetworkPathSimulator.cs" },
+          "ops": [
+            { "text": "Simulate で 3 段に処理する", "lines": ["public NetworkScenarioResult Simulate(", "    NetworkScenarioRequest request)", "{", "    BuildLegs(result);  // 経路の区間", "    Evaluate(result);   // 到達性の判定", "    BuildCosts(result); // 月額費用", "}"] },
+            { "text": "パートナーの容量記号で可否を決める", "columns": ["組み合わせ", "判定"], "rows": [["Equinix × TY2 × 25G", "+可（F）"], ["Colt × CC1 × 25G", "!不可（上限 10G）"]] },
+            { "text": "AWS 側は価格表から SKU 名で引く", "lines": ["APN1-<ロケーション>-PortUsage:10G", "APN1-<ロケーション>-DataXfer-Out"], "style": "plain", "note": { "title": "回線事業者の費用", "text": "個別見積なので想定値（● を付ける）", "tone": "orange" }, "stamp": "判定と費用" }
+          ],
+          "ok": ["iPad × WorkSpaces（DCV）は「不可」と判定される"],
+          "pit": ["往復遅延は AWS が公開していないため、距離からの想定値になる"],
+          "ref": ["aws-config-simulator\\src\\AwsConfigSim.Core\\Network\\NetworkPathSimulator.cs", "aws-config-simulator\\src\\AwsConfigSim.Core\\Data\\NetworkRepository.cs"]
+        },
+        {
+          "title": "⑦ の画面を作る",
+          "aim": "条件を選ぶと判定・経路・費用の 3 タブが出て、シナリオの保存と CSV 書き出しができる画面にする。",
+          "screen": { "type": "viewer", "title": "(7) 疎通コストと経路の確認" },
+          "ops": [
+            { "text": "接続元と接続方式を選ぶ", "fields": [ { "label": "接続元", "value": "iPad（社給）" }, { "label": "接続方式", "value": "ホスト型接続" }, { "label": "ロケーション", "value": "Equinix TY2" } ] },
+            { "text": "3 つのタブで結果を見せる", "boxes": [ { "title": "判定", "text": "可 / 条件付き / 不可", "tone": "green" }, { "title": "経路", "text": "区間ごとの遅延・帯域", "tone": "blue" }, { "title": "費用", "text": "AWS 側と回線側", "tone": "orange" } ] },
+            { "text": "シナリオを保存して CSV に書き出す", "button": "CSV に書き出す", "lines": ["Excel 用に BOM 付きで 1 本にまとめる"], "style": "plain", "stamp": "⑦ 完成" }
+          ],
+          "ok": ["［保存済みシナリオ］から読み戻せる"],
+          "pit": ["保存時の名前は ScenarioNameForm で入れる"],
+          "ref": ["aws-config-simulator\\src\\AwsConfigSim.App\\Forms\\NetworkSimulatorForm.cs", "aws-config-simulator\\src\\AwsConfigSim.App\\Forms\\NetworkScenarioListForm.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "自動テストを流す",
+          "aim": "API・リポジトリ・構成図・描画・⑦ を xUnit で確かめる。DB を使うテストは専用の DB を作って消す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（aws-config-simulator）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet test tests/AwsConfigSim.Tests"], "progress": "テスト実行" },
+            { "text": "範囲ごとの件数を確かめる", "columns": ["範囲", "件数"], "rows": [["リポジトリ", "40"], ["AWS API", "34"], ["構成図", "30"], ["描画", "25"], ["基準通貨", "18"], ["ネットワーク (7)", "51"], ["設定ファイル", "4"]] },
+            { "text": "テスト用 DB が消えたことを確かめる", "lines": ["AwsConfigSimDb_Test を db/*.sql から作り、終了時に削除"], "style": "plain", "stamp": "212 件" }
+          ],
+          "ok": ["212 件が合格する"],
+          "pit": ["SQL Server に届かないと DB のテストは理由付きで失敗する（ACS_TEST_SERVER で変更）"],
+          "ref": ["aws-config-simulator\\tests\\AwsConfigSim.Tests\\DatabaseFixture.cs", "aws-config-simulator\\tests\\AwsConfigSim.Tests\\NetworkSimulatorTests.cs"]
+        },
+        {
+          "title": "通し検証と画面確認をする",
+          "aim": "実際に AWS へつないで ③〜⑦ を通し、全画面を開いて PNG を残す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（aws-config-simulator）" },
+          "ops": [
+            { "text": "通し検証を流す", "lines": ["> dotnet run --project tools/AwsConfigSim.Verify -- <出力先>", "  アイコン 07312026 / 305 件", "  価格 49,489 件 / 69 サービス", "  構成図 ノード 18・接続線 11"] },
+            { "text": "画面確認でスクリーンショットを残す", "lines": ["> dotnet run --project tools/AwsConfigSim.UiSmoke -- build/screenshots"] },
+            { "text": "レポートの OK を確かめる", "screen": { "type": "doc", "title": "build\\screenshots\\ui-smoke-report.txt" }, "lines": ["OK  メイン画面 (機能 1) — 一覧 75 行", "OK  (3) 価格更新の実行 — UI 最長停止 151 ms", "OK  更新処理の中断 — 1,042 ms で中断", "OK  (7) ネットワーク経路シミュレーション"], "style": "plain" },
+            { "text": "出力された画像を確かめる", "screen": { "type": "explorer", "title": "aws-config-simulator\\build\\screenshots" }, "files": ["01_main_list.png", "05_diagram.png", "06_diagram_export.emf", "10_network_dx.png", "13_network_iot.png"], "stamp": "画面確認" }
+          ],
+          "ok": ["ui-smoke-report.txt の全行が OK"],
+          "pit": ["画面のコピーだと手前の窓が写る。PrintWindow で窓自身に描かせる"],
+          "ref": ["aws-config-simulator\\tools\\AwsConfigSim.Verify\\Program.cs", "aws-config-simulator\\tools\\AwsConfigSim.UiSmoke\\Program.cs", "aws-config-simulator\\build\\screenshots\\ui-smoke-report.txt"]
+        },
+        {
+          "title": "発行してショートカットを作り、文書を整える",
+          "aim": "自前のアイコンを描いて publish に発行し、デスクトップから起動できるようにして README と設計書を実装に合わせる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（aws-config-simulator）" },
+          "ops": [
+            { "text": "アイコン生成・発行・ショートカット作成を 1 本で行う", "lines": ["> pwsh -File build/create-shortcut.ps1", "==> アイコンを生成しています", "==> Release 構成で発行しています"], "progress": "発行" },
+            { "text": "デスクトップのショートカットから起動する", "screen": { "type": "explorer", "title": "デスクトップ" }, "files": ["AWS 構築構成シミュレーター.lnk"], "click": "ダブルクリック" },
+            { "text": "脆弱性のある推移的な依存を上書きする", "screen": { "type": "editor", "title": "src\\AwsConfigSim.Core\\AwsConfigSim.Core.csproj" }, "lines": ["<PackageReference", "  Include=\"System.Security.Cryptography.Pkcs\"", "  Version=\"10.0.13\" />"] },
+            { "text": "README と設計書を実装に合わせて改訂する", "screen": { "type": "explorer", "title": "aws-config-simulator" }, "files": ["README.md", "docs/", "build/", "db/", "publish/", "src/"], "stamp": "配布" }
+          ],
+          "ok": ["publish\\AwsConfigSim.App.exe がショートカットから起動する"],
+          "pit": ["公式 AWS アイコンはアプリのアイコンに使えない。make-icon.ps1 で自前に描く"],
+          "ref": ["aws-config-simulator\\build\\create-shortcut.ps1", "aws-config-simulator\\build\\make-icon.ps1", "aws-config-simulator\\README.md"]
+        }
+      ]
+    }
+  ]
+}

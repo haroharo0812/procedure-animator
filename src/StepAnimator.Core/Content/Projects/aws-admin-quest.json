@@ -1,0 +1,285 @@
+{
+  "id": "aws-admin-quest",
+  "title": "AWS 管理者クエスト ～運用監視と新規構築～",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "mixed",
+  "summary": "AWS 公式サイトで確かめた事実 842 件をカタログにし、運用監視と新規構築を 384×216 のドット絵とクイズで学ぶ WinForms ゲームを作り、公式を取り直して反映する仕組みと iPad 接続の提案資料まで仕上げた流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "JSON", "Node.js", "pptxgenjs"],
+  "chapters": [
+    {
+      "title": "題材と事前調査",
+      "steps": [
+        {
+          "title": "題材の基盤と 4 つの柱を決める",
+          "aim": "架空の会社の AWS 基盤を題材に決め、ゲームで学ぶ範囲と画面の柱を最初にそろえる。",
+          "screen": { "type": "doc", "title": "README.md - メモ" },
+          "ops": [
+            { "text": "題材の前提を 3 つ書く", "heading": "■ 題材の前提", "lines": ["本社と AWS は Equinix TY2 の Direct Connect", "公開と非公開のサブネットは VPC ごと分離", "VPN は無い。iPad からの接続が検討事項"] },
+            { "text": "前提に無い細部は「想定」と決める", "heading": "■ 想定", "lines": ["本社 10.0.0.0/16・公開 VPC 10.10.0.0/16", "非公開 VPC 10.20.0.0/16・TGW で束ねる", "画面にも「想定」と表示する"], "mark": "事実と想定を分ける" },
+            { "text": "ゲームの 4 つの柱を決める", "columns": ["画面", "キー", "中身"], "rows": [["ぼうけん", "Enter", "12 ステージ"], ["管理コンソール", "C", "5 つの道具"], ["公式情報の確認", "U", "取り直して反映"], ["用語ずかん", "G", "クリアした用語"]] },
+            { "text": "見た目は低解像度のドット絵にする", "boxes": [ { "title": "384×216", "text": "整数倍で拡大して表示", "tone": "blue" }, { "title": "外部パッケージなし", "text": ".NET 10 だけで作る", "tone": "green" } ], "stamp": "方針決定" }
+          ],
+          "ok": ["前提・想定・4 つの柱が README に書いてある"],
+          "pit": ["想定の値を事実のように書くと誤解を招く。画面にも想定と出す"],
+          "ref": ["aws-admin-quest\\README.md"]
+        },
+        {
+          "title": "公式情報のカタログを作る",
+          "aim": "台詞・クイズ・管理コンソールの事実を、出典の英文の一節つきで 1 件ずつカタログに登録する。",
+          "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Data\\official-catalog.json" },
+          "ops": [
+            { "text": "出典ページごとに id・URL・分野を書く", "lines": ["\"id\": \"dx-quotas\",", "\"service\": \"Direct Connect\",", "\"category\": \"DirectConnect\",", "\"url\": \"https://docs.aws.amazon.com/…\","] },
+            { "text": "事実ごとに key・日本語・一節・値を書く", "lines": ["\"key\": \"dx.quota.transit_vif…\",", "\"ja\": \"トランジット VIF は 4 まで\",", "\"anchor\": \"…is now four (4)…\",", "\"value\": \"4\""], "mark": "出典にそのまま載る英文" },
+            { "text": "更新履歴・What's New・料金表も載せる", "columns": ["中身", "件数"], "rows": [["出典ページ", "+217"], ["事実", "+842"], ["更新履歴 (RSS)", "17 本"], ["料金表 (東京)", "2 つ・15 単価"]] },
+            { "text": "確かめきれなかったことを別にまとめる", "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Data\\unverified.json" }, "lines": ["[", " \"プレフィックス制御の提供開始日…\",", " \"TY2 の 100G 従量課金ポート料金…\",", " …", "]"], "stamp": "調査日 2026-10-12" }
+          ],
+          "ok": ["事実はすべて一節（anchor）と出典 URL を持つ", "未確認の点は unverified.json に分けてある"],
+          "pit": ["日本語の説明に一節が支えない内容まで書かない"],
+          "ref": ["aws-admin-quest\\src\\AwsQuest.Core\\Data\\official-catalog.json", "aws-admin-quest\\src\\AwsQuest.Core\\Data\\unverified.json"]
+        }
+      ]
+    },
+    {
+      "title": "ソリューションと控えの取り込み",
+      "steps": [
+        {
+          "title": "4 つのプロジェクトをそろえる",
+          "aim": "UI に依存しない Core、WinForms の App、自前のテスト、取り込みツールに分けてソリューションにまとめる。",
+          "screen": { "type": "editor", "title": "AwsQuest.slnx" },
+          "ops": [
+            { "text": "ソリューションに 4 つを並べる", "lines": ["<Folder Name=\"/src/\">", "  AwsQuest.App.csproj", "  AwsQuest.Core.csproj", "<Folder Name=\"/tests/\">", "  AwsQuest.Tests.csproj", "<Folder Name=\"/tools/\">", "  Capture.csproj"] },
+            { "text": "App の EXE 名とアイコンを決める", "screen": { "type": "editor", "title": "src\\AwsQuest.App\\AwsQuest.App.csproj" }, "lines": ["<AssemblyName>AwsAdminQuest</AssemblyName>", "<TargetFramework>net10.0-windows", "<UseWindowsForms>true</UseWindowsForms>", "<ApplicationIcon>app.ico</ApplicationIcon>"] },
+            { "text": "Core にカタログと控えを埋め込む", "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\AwsQuest.Core.csproj" }, "lines": ["<TargetFramework>net10.0</TargetFramework>", "<EmbeddedResource", "  Include=\"Data\\baseline\\*.txt\"", "  LogicalName=\"baseline/%(Filename).txt\" />"], "mark": "EXE だけで基準を持つ" },
+            { "text": "控えの改行を変えないよう .gitattributes を書く", "screen": { "type": "editor", "title": ".gitattributes" }, "lines": ["*.png binary", "src/AwsQuest.Core/Data/baseline/*.txt -text", "src/AwsQuest.Core/Data/*.json -text"], "stamp": "4 プロジェクト" }
+          ],
+          "ok": ["Core は net10.0、App とテストは net10.0-windows", "外部 NuGet パッケージを使っていない"],
+          "pit": ["控えの改行が CRLF に変わるとハッシュが合わなくなる"],
+          "ref": ["aws-admin-quest\\AwsQuest.slnx", "aws-admin-quest\\src\\AwsQuest.Core\\AwsQuest.Core.csproj", "aws-admin-quest\\.gitattributes"]
+        },
+        {
+          "title": "本文の整え方と一節の探し方を作る",
+          "aim": "取ってきた本文を正規化してハッシュを取り、一節が今も載っているかをネットワークなしで確かめられるようにする。",
+          "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Official\\OfficialText.cs" },
+          "ops": [
+            { "text": "docs の .html は公式の Markdown 版を取る", "lines": ["public static string FetchUrlOf(string url) =>", "  url.StartsWith(\"https://docs.aws…\")", "  && url.EndsWith(\".html\")", "    ? url[..^5] + \".md\" : url;"] },
+            { "text": "改行・行末・空行だけそろえてハッシュを取る", "lines": ["Normalize(raw, isHtml)", "Sha256(normalized)"], "note": { "title": "HTML のページ", "text": "料金・SLA などはタグを外した文字で比べる", "tone": "blue" } },
+            { "text": "強調記号と空白の違いを無視して一節を探す", "lines": ["Squash(normalized).Contains(", "    Squash(anchor), Ordinal);"], "mark": "* ` \\ を外して比べる" },
+            { "text": "値の取り出しと「近い行」を用意する", "boxes": [ { "title": "Extract", "text": "Pattern のグループ 1", "tone": "green" }, { "title": "Nearest", "text": "一節の単語が多い行", "tone": "orange" } ] }
+          ],
+          "ok": ["同じ本文なら CRLF でも LF でもハッシュが同じ"],
+          "pit": ["Markdown の強調が付いただけで「変化」と判定しないようにする"],
+          "ref": ["aws-admin-quest\\src\\AwsQuest.Core\\Official\\OfficialText.cs"]
+        },
+        {
+          "title": "tools/Capture で控えを取り込む",
+          "aim": "カタログの全出典を実際に取り直し、本文の控えとハッシュを作り、一節が見つからない事実を一覧にする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（aws-admin-quest）" },
+          "ops": [
+            { "text": "控えを消して全部取り直す", "lines": ["> dotnet run --project tools/Capture -- . --fresh", "  [1/217] dx-quotas (… 文字)", "  更新履歴 …: 最新 …", "  料金 Direct Connect (東京リージョン)"] },
+            { "text": "同時に 6 本ずつ取り、本文を baseline に書く", "screen": { "type": "explorer", "title": "src\\AwsQuest.Core\\Data\\baseline" }, "files": ["acm-char.txt", "acm-export.txt", "acm-renew.txt", "alb-hc.txt", "…（217 個）"], "mark": "SemaphoreSlim(6)" },
+            { "text": "一節が無い・値が違う事実を問題として数える", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（aws-admin-quest）" }, "lines": ["出典 217 ページ・事実 842 件・問題 0 件"] },
+            { "text": "問題は last-problems.txt にも書き出す", "files": ["tools/Capture/last-problems.txt"], "stamp": "控えを作成" }
+          ],
+          "ok": ["問題 0 件で終わり、終了コードが 0", "baseline の txt が出典と同じ 217 個ある"],
+          "pit": ["last-problems.txt はコミットしない（tools\\Capture\\.gitignore）"],
+          "ref": ["aws-admin-quest\\tools\\Capture\\Program.cs", "aws-admin-quest\\src\\AwsQuest.Core\\Official\\Capture.cs"]
+        }
+      ]
+    },
+    {
+      "title": "題材の基盤と道具を作る（Core）",
+      "steps": [
+        {
+          "title": "通信を 1 区間ずつたどる",
+          "aim": "題材の基盤をモデルにし、8 本の通信がどこを通り、壊すとどこで止まるかを計算できるようにする。",
+          "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Net\\NetworkModel.cs" },
+          "ops": [
+            { "text": "ルートテーブルは最長一致で引く", "lines": ["Routes.Where(r => r.Dest.Contains(ip))", "  .OrderByDescending(r => r.Dest.Prefix)", "  .FirstOrDefault();"] },
+            { "text": "練習用の故障と iPad 案を旗にする", "lines": ["DxDown = 1, NatDeleted = 2,", "TgwDefaultRouteMissing = 4,", "AppSgAlbRuleMissing = 8,", "DbNaclDeny = 16,", "AllowedPrefixMissing = 32,", "ClientVpnPlanned = 64, ClientVpnTgw = 128,"] },
+            { "text": "確かめる通信 8 本を並べる", "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Net\\Tracer.cs" }, "columns": ["通信", "届くか"], "rows": [["インターネット → ALB → アプリ", "+届く"], ["アプリ → RDS", "+届く"], ["オンプレの PC → RDS (直接)", "!届かない"], ["iPad (社外) → アプリ", "!届かない"]] },
+            { "text": "戻りの経路が始めた所まで届くかも見る", "boxes": [ { "title": "SG", "text": "ステートフル", "tone": "blue" }, { "title": "ACL", "text": "番号順に判定", "tone": "orange" }, { "title": "戻り", "text": "経路だけ確かめる", "tone": "green" } ], "stamp": "経路の計算" }
+          ],
+          "ok": ["既定の構成では 8 本すべて設計どおり"],
+          "pit": ["TGW 直接アタッチ案は送信元 IP が保たれ、各 VPC に戻り経路が要る"],
+          "ref": ["aws-admin-quest\\src\\AwsQuest.Core\\Net\\NetworkModel.cs", "aws-admin-quest\\src\\AwsQuest.Core\\Net\\Tracer.cs"]
+        },
+        {
+          "title": "CloudWatch アラームの評価を再現する",
+          "aim": "欠けたデータの扱い 4 種を、公式ドキュメントの表どおりに再現し、表に無い組み合わせは推定と分ける。",
+          "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Monitor\\AlarmEvaluator.cs" },
+          "ops": [
+            { "text": "欠けたデータの扱いを 4 種用意する", "lines": ["public enum MissingData", "{ Missing, Ignore, Breaching, NotBreaching }"] },
+            { "text": "評価の入口を作る", "lines": ["public static AlarmResult Evaluate(", "  IReadOnlyList<DataPoint> range,", "  int n, int m, MissingData treat,", "  AlarmState current)"] },
+            { "text": "公式の表の行をそのままテストにする", "screen": { "type": "editor", "title": "tests\\AwsQuest.Tests\\CoreTests.cs" }, "lines": ["Row(\"0 - X - X\", 3, 3, \"OK\", …);", "Row(\"- - - - -\", 3, 3,", "    \"INSUFFICIENT\", \"retain\", …);", "Row(\"0 X X - X\", 3, 3, \"ALARM\", …);"], "mark": "3/3 と 2/3 の 10 行" },
+            { "text": "文章から決めきれない組み合わせは推定にする", "lines": ["Documented = false  // 画面に「推定」"], "stamp": "公式の表どおり" }
+          ],
+          "ok": ["公式の表 10 行 × 扱い 4 種がすべて一致する"],
+          "pit": ["欠けがあっても実データが N 点あれば、扱いの設定は使わない"],
+          "ref": ["aws-admin-quest\\src\\AwsQuest.Core\\Monitor\\AlarmEvaluator.cs", "aws-admin-quest\\tests\\AwsQuest.Tests\\CoreTests.cs"]
+        },
+        {
+          "title": "iPad 接続案と運用表をまとめる",
+          "aim": "iPad 接続案を公式の事実だけで判定し、運用の見張りどころを合図と最初の一手で一覧にする。",
+          "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Plan\\Plans.cs" },
+          "ops": [
+            { "text": "案ごとに判定と根拠の key を持たせる", "lines": ["record RemoteOption(string Name,", "  Verdict Ipad, string Why,", "  string[] Keys, string[] Open, …);"] },
+            { "text": "12 案を「可・条件付き・不可・対象外」で並べる", "columns": ["案", "判定"], "rows": [["WorkSpaces Personal (DCV)", "+可"], ["WorkSpaces Applications", "+可"], ["Client VPN + OpenVPN", "?条件付き"], ["Client VPN + SAML", "!不可"], ["Site-to-Site VPN", "対象外"]] },
+            { "text": "確かめられなかった点は Open に分ける", "note": { "title": "未確認・範囲外", "text": "理由は公式の事実だけで書く", "tone": "orange" } },
+            { "text": "運用表 13 項目を書く", "columns": ["どこ", "合図"], "rows": [["Direct Connect の接続", "ConnectionState が 0"], ["ALB のターゲット", "ヘルスチェックの失敗"], ["公式情報", "要確認・更新履歴の新着"]], "stamp": "12 案・13 項目" }
+          ],
+          "ok": ["案と運用表の根拠の key がすべてカタログにある"],
+          "pit": ["運用表の「最初の一手」は想定。合図と出典だけが公式"],
+          "ref": ["aws-admin-quest\\src\\AwsQuest.Core\\Plan\\Plans.cs"]
+        }
+      ]
+    },
+    {
+      "title": "公式情報を取り直して反映する",
+      "steps": [
+        {
+          "title": "取り直して 4 種に判定する",
+          "aim": "出典・更新履歴・What's New・料金表を取り直し、基準と比べて変化なし・本文に変化・要確認・取得失敗に分ける。",
+          "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Official\\Verifier.cs" },
+          "ops": [
+            { "text": "本文を正規化し、事実ごとに一節と値を確かめる", "lines": ["var found = OfficialText.Contains(text, f.Anchor);", "Extracted = OfficialText.Extract(text, f.Pattern),", "Nearest = found ? [] : Nearest(text, f.Anchor),"] },
+            { "text": "ハッシュと事実の結果で判定する", "columns": ["判定", "条件"], "rows": [["+変化なし", "本文も一節も同じ"], ["本文に変化", "一節と値はそのまま"], ["?要確認", "一節が無い・値が変化"], ["!取得失敗", "取れなかった"]] },
+            { "text": "更新履歴と新着と料金を読む", "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Official\\Feeds.cs" }, "boxes": [ { "title": "RssParser", "text": "基準日より新しい項目", "tone": "blue" }, { "title": "Filter", "text": "関係する 47 語で拾う", "tone": "green" }, { "title": "PriceListParser", "text": "東京の CSV から単価", "tone": "purple" } ] },
+            { "text": "変わった行は行差分で見せる", "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Official\\LineDiff.cs" }, "lines": ["LineDiff.Compute(oldText, newText)", "LineDiff.Hunks(diff, context: 2)"], "stamp": "判定 4 種" }
+          ],
+          "ok": ["控えをそのまま比べると全部「変化なし」になる"],
+          "pit": ["比べる処理は Compare に分け、ネットワークなしでテストする"],
+          "ref": ["aws-admin-quest\\src\\AwsQuest.Core\\Official\\Verifier.cs", "aws-admin-quest\\src\\AwsQuest.Core\\Official\\Feeds.cs", "aws-admin-quest\\src\\AwsQuest.Core\\Official\\LineDiff.cs"]
+        },
+        {
+          "title": "反映・保存・報告書を作る",
+          "aim": "確かめた変化を次の基準として保存し、台詞の値に差し込み、結果を HTML の報告書に書き出せるようにする。",
+          "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Official\\OfficialState.cs" },
+          "ops": [
+            { "text": "反映した本文と値を利用者のフォルダーに保存する", "lines": ["%APPDATA%\\AwsAdminQuest\\official"], "style": "plain" },
+            { "text": "台詞の {key} を今の値に置き換える", "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Official\\FactBook.cs" }, "lines": ["public string Fill(string text) =>", "  Placeholder().Replace(text, m =>", "    Knows(key) ? Value(key) : m.Value);"], "mark": "反映すると台詞がすぐ変わる" },
+            { "text": "確認結果を HTML の報告書にする", "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Official\\ReportWriter.cs" }, "lines": ["Report(VerifyReport r, OfficialCatalog c)", "CatalogDoc(c, usage, notes)"] },
+            { "text": "コマンドラインからも確かめられるようにする", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（aws-admin-quest）" }, "lines": ["> dist/AwsAdminQuest.exe --verify report.html", "要確認・取得失敗があれば終了コード 1"], "stamp": "定期実行に対応" }
+          ],
+          "ok": ["反映すると次の比較の基準と台詞の値が変わり、取消で戻る"],
+          "pit": ["自動撮影・テスト中は保存しない（InMemory を使う）"],
+          "ref": ["aws-admin-quest\\src\\AwsQuest.Core\\Official\\OfficialState.cs", "aws-admin-quest\\src\\AwsQuest.Core\\Official\\FactBook.cs", "aws-admin-quest\\src\\AwsQuest.App\\Program.cs"]
+        }
+      ]
+    },
+    {
+      "title": "ゲームを作る（App）",
+      "steps": [
+        {
+          "title": "ドット絵の描画エンジンを作る",
+          "aim": "384×216 のキャンバスに 16 色で描いて整数倍で拡大し、音もその場で作って鳴らす。",
+          "screen": { "type": "editor", "title": "src\\AwsQuest.App\\Engine\\PixelCanvas.cs" },
+          "ops": [
+            { "text": "低解像度のキャンバスを用意する", "lines": ["public const int W = 384;", "public const int H = 216;", "Buffer = new Bitmap(W, H, Format32bppRgb);"] },
+            { "text": "16 色のパレットとドット絵を Core に置く", "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Pixel\\Sprites.cs" }, "lines": ["// 16 色パレット (PICO-8 と同じ並び)", "0xFF000000, 0xFF1D2B53, 0xFF7E2553, …", "// '.' と ' ' は透明 (-1)"] },
+            { "text": "矩形波の音を WAV にして鳴らす", "screen": { "type": "editor", "title": "src\\AwsQuest.App\\Engine\\Sfx.cs" }, "note": { "title": "音声ファイルなし", "text": "8bit モノラルの WAV をその場で組み立てる", "tone": "green" } },
+            { "text": "画面 1 枚を Scene にし、Game で切り替える", "screen": { "type": "editor", "title": "src\\AwsQuest.App\\Engine\\Game.cs" }, "boxes": [ { "title": "Scene", "text": "タイトル・マップ・…", "tone": "blue" }, { "title": "Game", "text": "共有する進み具合と事実", "tone": "purple" }, { "title": "GameForm", "text": "3 倍で表示・F11 全画面", "tone": "gray" } ], "flow": true, "stamp": "エンジン" }
+          ],
+          "ok": ["文字がアンチエイリアスなしのドット文字で描かれる"],
+          "pit": ["アルファ付きの形式だと GDI の文字が抜ける。Format32bppRgb にする"],
+          "ref": ["aws-admin-quest\\src\\AwsQuest.App\\Engine\\PixelCanvas.cs", "aws-admin-quest\\src\\AwsQuest.App\\Engine\\Sfx.cs", "aws-admin-quest\\src\\AwsQuest.Core\\Pixel\\Sprites.cs"]
+        },
+        {
+          "title": "12 ステージの台本を書く",
+          "aim": "1 コマ = 場面と台詞の組で 12 ステージを書き、台詞の拠りどころをカタログの key で示す。",
+          "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Content\\StageCatalog.cs" },
+          "ops": [
+            { "text": "コマ・クイズ・用語の形を決める", "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Content\\Models.cs" }, "lines": ["record Beat(string Scene, string Speaker,", "  string Text, string[]? Refs = null);", "record QuizQuestion(…, int Answer, …);", "record Term(string Word, …, int Stage);"] },
+            { "text": "台詞に事実を差し込み、Refs で出典を示す", "screen": { "type": "editor", "title": "src\\AwsQuest.Core\\Content\\StageCatalog.cs" }, "lines": ["new(\"s1_map\", Senpai, \"… TY2 の", "  関連リージョンは東京だ。\", [\"dx.loc.ty2\"]),", "new(\"s1_fresh\", Senpai, \"… {catalog.date}", "  に公式サイトで確かめた。…\"),"], "mark": "{key} は今の値に置き換わる" },
+            { "text": "4 つの章に 12 ステージを並べる", "columns": ["章", "ステージ"], "rows": [["着任", "1 基盤の地図"], ["運用監視", "2 専用線〜7 費用の番人"], ["新規構築", "8 統制と IaC〜10 監視"], ["検討事項", "11 iPad・12 情報の鮮度"]] },
+            { "text": "数をそろえる", "columns": ["中身", "数"], "rows": [["コマ", "+92"], ["クイズ", "+36 問"], ["用語", "+68 語"]], "stamp": "12 ステージ" }
+          ],
+          "ok": ["台詞は会話窓 3 行（全角 29 字 × 3）に収まる"],
+          "pit": ["新規構築と検討事項の章は、運用監視を終えなくても始められるようにする"],
+          "ref": ["aws-admin-quest\\src\\AwsQuest.Core\\Content\\StageCatalog.cs", "aws-admin-quest\\src\\AwsQuest.Core\\Content\\Models.cs"]
+        },
+        {
+          "title": "コマの絵と各画面を作る",
+          "aim": "92 コマを時刻だけで決まる絵として描き、タイトルから管理コンソール・公式情報の確認までの画面をつなぐ。",
+          "screen": { "type": "editor", "title": "src\\AwsQuest.App\\Art\\StageArt.cs" },
+          "ops": [
+            { "text": "場面名ごとに描画関数を 1 つ登録する", "screen": { "type": "editor", "title": "src\\AwsQuest.App\\Art\\StageArt.Ops.cs" }, "lines": ["Painters[\"s1_office\"] = (c, t, x) =>", "Painters[\"s1_map\"] = (c, t, x) =>", "Painters[\"s1_vpcs\"] = (c, t, x) =>"] },
+            { "text": "多くのコマは同じ構成図の強調を変えて描く", "screen": { "type": "stage", "title": "構成図（StageArt.Topo.cs）" }, "boxes": [ { "title": "本社", "tone": "gray" }, { "title": "Equinix TY2", "tone": "orange" }, { "title": "DX ゲートウェイ", "tone": "blue" }, { "title": "Transit Gateway", "tone": "purple" }, { "title": "公開 / 非公開 VPC", "tone": "green" } ], "flow": true },
+            { "text": "8 つの画面を作る", "screen": { "type": "explorer", "title": "src\\AwsQuest.App\\Scenes" }, "files": ["TitleScene.cs", "MapScene.cs", "StageScene.cs", "QuizScene.cs", "ResultScene.cs", "GlossaryScene.cs", "ConsoleScene.cs", "OfficialScene.cs"] },
+            { "text": "管理コンソールに 5 つのタブを置く", "screen": { "type": "viewer", "title": "AWS 管理者クエスト - 管理コンソール" }, "menu": { "items": ["経路", "アラーム", "iPad 案", "料金", "運用表"], "selected": 0 } },
+            { "text": "公式情報の確認に 4 つの見方とキーを置く", "screen": { "type": "viewer", "title": "AWS 管理者クエスト - 公式情報の確認" }, "columns": ["キー", "働き"], "rows": [["Enter", "取り直して比べる"], ["D", "差分を見る"], ["A / B", "反映 / 一括反映"], ["X", "取り消す"], ["R", "報告書を開く"]], "stamp": "画面完成" }
+          ],
+          "ok": ["台本の場面名と描画関数が一対一で対応する"],
+          "pit": ["絵は t だけで決める。前のコマからの差分で動かすと撮影で絵がずれる"],
+          "ref": ["aws-admin-quest\\src\\AwsQuest.App\\Art\\StageArt.cs", "aws-admin-quest\\src\\AwsQuest.App\\Art\\StageArt.Topo.cs", "aws-admin-quest\\src\\AwsQuest.App\\Scenes\\ConsoleScene.cs", "aws-admin-quest\\src\\AwsQuest.App\\Scenes\\OfficialScene.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "自前のテストランナーで確かめる",
+          "aim": "外部パッケージなしのテストで、公式の表・経路・判定・控え・台本・画面・撮影までまとめて確かめる。",
+          "screen": { "type": "editor", "title": "tests\\AwsQuest.Tests\\TestRunner.cs" },
+          "ops": [
+            { "text": "[Test] 属性と最小の Assert を自作する", "lines": ["public sealed class TestAttribute : Attribute", "public static void True(bool cond, …)", "public static void Equal<T>(T expected, T actual)"] },
+            { "text": "全部のテストを流す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（aws-admin-quest）" }, "lines": ["> dotnet run --project tests/AwsQuest.Tests", "  公式の表_3of3", "  全出典の控えの本文があり_ハッシュが合い…", "  全場面を色々な時刻で描け_会話窓に…"] },
+            { "text": "名前で絞って流す", "lines": ["> dotnet run --project tests/AwsQuest.Tests -- --filter Alarm"] },
+            { "text": "公式サイトに実際に取りに行くテストを流す", "lines": ["> dotnet run --project tests/AwsQuest.Tests -- --live", "  変化なし 217 / 本文に変化 0 / 要確認 0 …"], "mark": "--live のときだけ通信", "stamp": "55 件" }
+          ],
+          "ok": ["失敗が 0 件", "--live で 217 ページすべて「変化なし」（2026-10-12）"],
+          "pit": ["--live を付けないときはネットワークを使わない。通常の確認はこちら"],
+          "ref": ["aws-admin-quest\\tests\\AwsQuest.Tests\\Program.cs", "aws-admin-quest\\tests\\AwsQuest.Tests\\AppTests.cs", "aws-admin-quest\\tests\\AwsQuest.Tests\\CoreTests.cs"]
+        },
+        {
+          "title": "アイコン・画面写真・調査メモを生成する",
+          "aim": "アイコン・全 113 画面の PNG・事前調査の一覧を、手作業ではなくコマンドで作り直せるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（aws-admin-quest）" },
+          "ops": [
+            { "text": "主人公のドット絵から app.ico を作る", "lines": ["> dotnet run --project tests/AwsQuest.Tests -- --make-icon src/AwsQuest.App/app.ico", "+アイコンを書き出しました"], "note": { "title": "IconMaker", "text": "16・32・48・256 の 4 サイズ", "tone": "gray" } },
+            { "text": "窓を開かずに全画面を PNG に撮る", "screen": { "type": "editor", "title": "src\\AwsQuest.App\\Shots.cs" }, "lines": ["Shot(\"00_title\", new TitleScene(game));", "Shot(\"01_map\", new MapScene(game, 5), 0.5);", "Shot($\"s{stage.No:00}_{b + 1:00}_…\", s, 4.5);", "Shot(\"95_console_0b_専用線断\", console);", "Shot(\"96_official_3_diff\", official);"] },
+            { "text": "撮った PNG を確かめる", "screen": { "type": "explorer", "title": "docs\\screenshots" }, "files": ["00_title.png", "01_map.png", "s01_02_s1_map.png", "90_quiz.png", "95_console_0_経路.png", "96_official_3_diff.png", "…（113 個）"], "mark": "--shots で自動撮影" },
+            { "text": "事前調査の一覧を HTML に書き出す", "screen": { "type": "browser", "title": "docs/調査メモ.html" }, "heading": "AWS 公式情報の事前調査", "lines": ["調査日 2026-10-12・出典 217・事実 842 件", "確かめきれなかったこと", "事実ごとに台詞・クイズで使った数"], "stamp": "--research" }
+          ],
+          "ok": ["画面写真が 113 個そろう（2 + 92 + 4 + 5 + 3 + 4 + 3）"],
+          "pit": ["撮影中は progress.json を保存しない（テストで確かめる）"],
+          "ref": ["aws-admin-quest\\src\\AwsQuest.App\\Shots.cs", "aws-admin-quest\\src\\AwsQuest.App\\Usage.cs", "aws-admin-quest\\tests\\AwsQuest.Tests\\IconMaker.cs", "aws-admin-quest\\docs\\調査メモ.html"]
+        },
+        {
+          "title": "dist に発行して起動.cmd で動かす",
+          "aim": "Release で dist に発行し、起動.cmd をダブルクリックするだけで遊べるようにする。",
+          "screen": { "type": "editor", "title": "起動.cmd" },
+          "ops": [
+            { "text": "dist が無ければ発行してから起動する", "lines": ["if not exist \"dist\\AwsAdminQuest.exe\" (", "  dotnet publish src\\AwsQuest.App", "    -c Release -o dist -nologo -v:q", ")", "start \"\" \"dist\\AwsAdminQuest.exe\""] },
+            { "text": "dist の中身を確かめる", "screen": { "type": "explorer", "title": "aws-admin-quest\\dist" }, "files": ["AwsAdminQuest.exe", "AwsAdminQuest.dll", "AwsQuest.Core.dll", "AwsAdminQuest.runtimeconfig.json", "AwsAdminQuest.deps.json"] },
+            { "text": "起動.cmd をダブルクリックする", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\aws-admin-quest" }, "files": ["dist/", "docs/", "src/", "tests/", "tools/", "README.md", "起動.cmd"], "click": "ダブルクリック" },
+            { "text": "進み具合が保存されることを確かめる", "lines": ["%APPDATA%\\AwsAdminQuest\\progress.json"], "style": "plain", "stamp": "起動" }
+          ],
+          "ok": ["タイトル画面が開き、次の起動で進み具合が残っている"],
+          "pit": ["dist は .gitignore 対象。直したら dist を消すか発行し直す"],
+          "ref": ["aws-admin-quest\\起動.cmd", "aws-admin-quest\\.gitignore", "aws-admin-quest\\README.md"]
+        }
+      ]
+    },
+    {
+      "title": "iPad 接続の提案資料",
+      "steps": [
+        {
+          "title": "カタログから提案資料を生成する",
+          "aim": "iPad 接続案 12 案を 3 案に絞った 16 枚の PowerPoint を、カタログの事実だけで書けるスクリプトで作る。",
+          "screen": { "type": "editor", "title": "docs\\提案資料\\build_ipad_deck.js" },
+          "ops": [
+            { "text": "カタログを読み、key ごとに事実を引けるようにする", "lines": ["const CATALOG = JSON.parse(", "  fs.readFileSync(…official-catalog.json));", "for (const s of CATALOG.sources)", "  for (const f of s.facts) FACT[f.key] = …;"] },
+            { "text": "カタログに無い事実は止める", "lines": ["const f = FACT[k];", "if (!f) throw new Error(\"カタログに無い事実: \" + k);"], "mark": "確かめた事実しか書けない" },
+            { "text": "5 つの節にスライドを並べる", "boxes": [ { "title": "はじめに", "tone": "gray" }, { "title": "現状と絞り込み", "tone": "blue" }, { "title": "3 つの候補", "tone": "green" }, { "title": "比較と判断", "tone": "orange" }, { "title": "次の一歩と出典", "tone": "purple" } ], "flow": true },
+            { "text": "スクリプトを流して書き出す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（aws-admin-quest）" }, "lines": ["> node docs/提案資料/build_ipad_deck.js", "書き出し: …iPad接続方式の比較とご提案.pptx", "  出典 32 件・事実 62 件"] },
+            { "text": "できた資料を確かめる", "screen": { "type": "explorer", "title": "docs\\提案資料" }, "files": ["build_ipad_deck.js", "iPad接続方式の比較とご提案.pptx"], "stamp": "16 枚" }
+          ],
+          "ok": ["出典が各スライドの下とノートに自動で入る", "README に作り直しのコマンドがある"],
+          "pit": ["pptxgenjs・react-icons・sharp が要る。NODE_PATH で node_modules を指す"],
+          "ref": ["aws-admin-quest\\docs\\提案資料\\build_ipad_deck.js", "aws-admin-quest\\docs\\提案資料\\iPad接続方式の比較とご提案.pptx", "aws-admin-quest\\README.md"]
+        }
+      ]
+    }
+  ]
+}

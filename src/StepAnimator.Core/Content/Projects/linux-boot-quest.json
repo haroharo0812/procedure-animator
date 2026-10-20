@@ -1,0 +1,229 @@
+{
+  "id": "linux-boot-quest",
+  "title": "ブートクエスト Linux 編 ～電源ボタンからアプリまで～",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "mixed",
+  "summary": "物理 PC の起動（UEFI → shim → GRUB → カーネル → initramfs → systemd）を一次情報で調べ、この PC の WSL で sysfs・udev・systemd・ミドルウェアを実測して比べる 10 ステージのドット絵ゲームと実機ラボを作った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "WSL2", "シェルスクリプト"],
+  "chapters": [
+    {
+      "title": "起動の流れを調べる",
+      "steps": [
+        {
+          "title": "物理 PC の起動を一次情報で調べる",
+          "aim": "電源から systemd までの段階を、UEFI 仕様・カーネル文書・man ページなどの出典つきで調査メモに並べる。",
+          "screen": { "type": "doc", "title": "docs\\調査メモ.md" },
+          "ops": [
+            { "text": "UEFI の段階と起動先の選び方を書く", "heading": "■ 1. 電源から UEFI まで", "columns": ["事実", "出典"], "rows": [["SEC → PEI → DXE → BDS", "TianoCore EDK II"], ["BootOrder で起動先", "UEFI 2.10 第 3 章"], ["ACPI 表で構成を渡す", "ACPI 6.5"]] },
+            { "text": "shim から GRUB・カーネルへの信頼の鎖を書く", "heading": "■ 2. ブートローダー", "rows": [["shim は MS の UEFI CA で署名", "shim の README"], ["GRUB の linux / initrd", "GRUB マニュアル"], ["UEFI CA 2011 は 2026-06-27 まで", "Microsoft サポート"]] },
+            { "text": "initramfs・sysfs・udev・systemd を書く", "heading": "■ 3〜5. カーネルと systemd", "lines": ["switch_root で本物のルートへ乗り換える", "/sys/devices が本体、/sys/bus はリンク", "local-fs → sysinit → basic → multi-user"] },
+            { "text": "ミドルウェアのプロセスの形を書く", "heading": "■ 6. ミドルウェア", "lines": ["PostgreSQL は接続ごとにプロセスを作る", "PostgreSQL 18 の io_method は worker・3 人"], "stamp": "出典つき" }
+          ],
+          "ok": ["事実ごとに出典の URL が付いている"],
+          "pit": ["報道記事（dracut の既定化など）は一次情報と区別して書く"],
+          "ref": ["linux-boot-quest\\docs\\調査メモ.md"]
+        },
+        {
+          "title": "この PC の WSL で実測する",
+          "aim": "WSL2 の VM と 4 つのディストリで、物理 PC との違いを実際の値で確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell" },
+          "ops": [
+            { "text": "ディストリの一覧を見る", "lines": ["> wsl -l -q", "Ubuntu-26.04", "AlmaLinux-9", "OracleLinux_9_1", "NetAppLab"] },
+            { "text": "カーネルとファームウェアを見る", "lines": ["> wsl -d Ubuntu-26.04 -u root -- uname -r", "6.18.33.2-microsoft-standard-WSL2", "*/sys/firmware/efi は無い・DMI not present"] },
+            { "text": "dmesg で VMBus と SCSI の時刻を見る", "columns": ["出来事", "時刻"], "rows": [["VMBus", "1.61 秒"], ["SCSI host0", "2.40 秒"], ["初期化の終わり", "2.51 秒"]] },
+            { "text": "名前空間を比べる", "boxes": [ { "title": "PID 名前空間", "text": "4 つとも別", "tone": "orange" }, { "title": "ネットワーク", "text": "4 つとも同じ", "tone": "green" } ] },
+            { "text": "確かめきれなかったことを末尾に書く", "screen": { "type": "doc", "title": "docs\\調査メモ.md" }, "heading": "■ 確かめきれなかったこと", "lines": ["Host Build 10.0.26100.9444 と出る理由", "blame の dev-sdd.device が 18.3 秒のわけ"], "stamp": "実測 2026-10-10" }
+          ],
+          "ok": ["物理 PC の話と WSL の実測が別の欄に分かれている"],
+          "pit": ["止まっているディストリを調べると起動し、SCSI のディスクが 1 台増える"],
+          "ref": ["linux-boot-quest\\docs\\調査メモ.md（7. この PC の WSL で実測したこと）"]
+        },
+        {
+          "title": "10 ステージを決める",
+          "aim": "各ステージで「物理 PC の話」と「この PC の WSL の実測」を対にして見せる構成にする。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "カーネルより前の 4 ステージを決める", "columns": ["#", "ステージ", "WSL の実測"], "rows": [["1", "電源と UEFI", "ACPI 表 6 枚"], ["2", "ブートローダー", "コマンドライン"], ["3", "カーネルの目覚め", "VMBus 1.61 秒"], ["4", "initramfs と PID 1", "VHDX は sda〜sdg"]] },
+            { "text": "デバイスと I/O の 3 ステージを決める", "rows": [["5", "デバイスの木 sysfs", "VMBus 機器 85 個"], ["6", "udev とドライバー", "lsmod は 13 個"], ["7", "I/O の旅", "読み取り +48 回"]] },
+            { "text": "ユーザー空間の 3 ステージを決める", "rows": [["8", "systemd とターゲット", "critical-chain"], ["9", "ミドルウェアの町", "Zabbix 52 プロセス"], ["10", "アプリと網", "80 番は別ディストリ"]], "stamp": "58 場面" }
+          ],
+          "ok": ["10 ステージすべてに実測の値が 1 つ以上ある"],
+          "pit": ["物理 PC の起動は WSL では実測できない。画面に「物理 PC（例）」と書く"],
+          "ref": ["linux-boot-quest\\README.md（ステージ）"]
+        }
+      ]
+    },
+    {
+      "title": "ソリューションを作る",
+      "steps": [
+        {
+          "title": "3 プロジェクトと控えの埋め込みを用意する",
+          "aim": "Core・App・Tests に分け、WSL が無い PC でも動くように実測の控え JSON を Core に埋め込む。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（linux-boot-quest）" },
+          "ops": [
+            { "text": "ソリューションと 3 プロジェクトを作る", "lines": ["> dotnet new sln -n LinuxBootQuest --format slnx", "> dotnet new classlib -n LinuxBootQuest.Core -o src\\LinuxBootQuest.Core", "> dotnet new winforms -n LinuxBootQuest.App -o src\\LinuxBootQuest.App", "> dotnet new console -n LinuxBootQuest.Tests -o tests\\LinuxBootQuest.Tests"] },
+            { "text": "Core に lab-snapshot.json を埋め込む", "screen": { "type": "editor", "title": "src\\LinuxBootQuest.Core\\LinuxBootQuest.Core.csproj" }, "lines": ["<!-- この PC の WSL で取った実測の控え -->", "<EmbeddedResource Include=\"Data\\lab-snapshot.json\"", "    LogicalName=\"lab-snapshot.json\" />"], "mark": "WSL が無くても動く" },
+            { "text": "Core のフォルダーを役割で分ける", "screen": { "type": "explorer", "title": "src\\LinuxBootQuest.Core" }, "files": ["Lab/", "Knowledge/", "Content/", "Data/", "Game/", "Pixel/"], "stamp": "3 プロジェクト" }
+          ],
+          "ok": ["LinuxBootQuest.slnx に 3 つのプロジェクトが入っている"],
+          "pit": ["外部 NuGet パッケージは使わない（テストも自前）"],
+          "ref": ["linux-boot-quest\\LinuxBootQuest.slnx", "linux-boot-quest\\src\\LinuxBootQuest.Core\\LinuxBootQuest.Core.csproj"]
+        }
+      ]
+    },
+    {
+      "title": "実機ラボを作る（Core/Lab）",
+      "steps": [
+        {
+          "title": "wsl.exe でスクリプトを流す WslRunner を作る",
+          "aim": "ディストリを列挙し、シェルスクリプトを標準入力で root として流せるようにする。",
+          "screen": { "type": "editor", "title": "src\\LinuxBootQuest.Core\\Lab\\WslRunner.cs" },
+          "ops": [
+            { "text": "wsl -l -q の UTF-16LE の出力から名前を取り出す", "lines": ["output.Replace(\"\\0\", \"\").Split('\\n')", "    .Select(l => l.Trim().TrimStart('\\uFEFF'))", "    .Where(l => l.Length > 0 && !IsExcluded(l))"] },
+            { "text": "Docker Desktop の内部用は対象外にする", "lines": ["name.StartsWith(\"docker-desktop\",", "    StringComparison.OrdinalIgnoreCase);"] },
+            { "text": "-u root で sh -s に渡す", "lines": ["var args = new List<string> { \"-d\", distro };", "if (asRoot) args.AddRange([\"-u\", \"root\"]);", "args.AddRange([\"--\", \"sh\", \"-s\"]);"], "mark": "見える範囲を広げる" },
+            { "text": "改行を LF にそろえる", "lines": ["script.Replace(\"\\r\\n\", \"\\n\")", "    .Replace(\"\\r\", \"\\n\").TrimEnd() + \"\\n\";"], "note": { "title": "CRLF のままだと", "text": "sh が $'\\r' で止まる", "tone": "orange" }, "stamp": "WSL を動かす" }
+          ],
+          "ok": ["wsl -l -q の 4 ディストリが一覧に出る"],
+          "pit": ["wsl.exe が無い PC もある。System フォルダーにあるかを先に見る"],
+          "ref": ["linux-boot-quest\\src\\LinuxBootQuest.Core\\Lab\\WslRunner.cs"]
+        },
+        {
+          "title": "読むだけの診断スクリプトを書く",
+          "aim": "dmesg・ファームウェア・sysfs・systemd・ss・ps を 1 行 1 項目の key=value で出す診断を作る。",
+          "screen": { "type": "editor", "title": "src\\LinuxBootQuest.Core\\Lab\\ProbeScript.cs" },
+          "ops": [
+            { "text": "出力の小道具 p() と has() を先頭に置く", "lines": ["p() { printf '%s=%s\\n' \"$1\" \"$(… | tr '\\n' ';')\"; }", "has() { command -v \"$1\" >/dev/null 2>&1; }"] },
+            { "text": "起動の記録とコマンドラインを読む", "lines": ["p kernel.cmdline \"$(cat /proc/cmdline)\"", "p dmesg \"$(dmesg | grep -E 'Hyper-V|hv_vmbus|scsi host0' …)\""] },
+            { "text": "ファームウェアが渡したものを読む", "lines": ["p fw.efi \"$([ -d /sys/firmware/efi ] && echo yes || echo no)\"", "p fw.acpi \"$(ls /sys/firmware/acpi/tables …)\"", "p fw.memmap \"$(for m in /sys/firmware/memmap/* …)\""] },
+            { "text": "デバイスと名前空間を読む", "lines": ["p vmbus \"$(for d in /sys/bus/vmbus/devices/* …)\"", "p ns.net \"$(readlink /proc/1/ns/net)\"", "p ns.pid \"$(readlink /proc/1/ns/pid)\""], "stamp": "書き換えなし" }
+          ],
+          "ok": ["スクリプトに書き換えの命令が無い（テストで確かめる）"],
+          "pit": ["値の中の改行は「;」、区切りは「|」にそろえないと読み取りが崩れる"],
+          "ref": ["linux-boot-quest\\src\\LinuxBootQuest.Core\\Lab\\ProbeScript.cs", "linux-boot-quest\\src\\LinuxBootQuest.Core\\Lab\\ProbeResult.cs"]
+        },
+        {
+          "title": "5 つの実験を作る",
+          "aim": "PostgreSQL の fork・ディスクの直接読み・udev・Web・起動の順番を実際に動かし、結果を読み解く。",
+          "screen": { "type": "editor", "title": "src\\LinuxBootQuest.Core\\Lab\\ProbeScript.cs" },
+          "ops": [
+            { "text": "実験を 5 つ並べる", "columns": ["実験", "確かめること"], "rows": [["pgfork", "postmaster の子が増えるか"], ["dd", "32MB 直接読みの回数と割り込み"], ["udev", "modalias からドライバーを引く"], ["web", "80・3000・8080 番の持ち主"], ["order", "journalctl -b の順番"]] },
+            { "text": "ディスクを 32MB だけ直接読む", "lines": ["root=$(findmnt -no SOURCE / | head -1)", "p stat0 \"$(cat /sys/block/$dev/stat …)\"", "dd if=$root of=/dev/null bs=1M count=32 iflag=direct", "p stat1 \"$(cat /sys/block/$dev/stat …)\""] },
+            { "text": "結果を ExperimentReader で読み解く", "screen": { "type": "editor", "title": "src\\LinuxBootQuest.Core\\Lab\\ExperimentReader.cs" }, "lines": ["public sealed record DdResult(string Device,", "    long Reads, long Sectors, int Ms, …)", "public bool BackendIsChild => Children.Any(", "    c => c.Pid == Backend && c.Ppid == Postmaster);"] },
+            { "text": "作者の PC の結果を確かめる", "boxes": [ { "title": "pgfork", "text": "PID 3696 の親は postmaster（48）", "tone": "green" }, { "title": "dd", "text": "+48 回・99ms・HYP +49", "tone": "blue" } ], "stamp": "5 つの実験" }
+          ],
+          "ok": ["実験 1 で新しいバックエンドの親が postmaster になる"],
+          "pit": ["実験 4 は HTTP の GET なので、相手のアクセスログに 1 行残る"],
+          "ref": ["linux-boot-quest\\src\\LinuxBootQuest.Core\\Lab\\ProbeScript.cs", "linux-boot-quest\\src\\LinuxBootQuest.Core\\Lab\\ExperimentReader.cs"]
+        },
+        {
+          "title": "結果の保存と控えの作り直しを作る",
+          "aim": "診断結果を lab.json に残し、初回は控え、診断後はこの PC の結果に切り替える。",
+          "screen": { "type": "editor", "title": "src\\LinuxBootQuest.Core\\Lab\\LabSnapshot.cs" },
+          "ops": [
+            { "text": "ディストリごとの結果を差し替えで持つ", "lines": ["public List<ProbeResult> Results { get; set; } = [];", "public void Upsert(ProbeResult r)", "public bool SharedNet => … NetNs … Distinct().Count() == 1"] },
+            { "text": "保存先を AppData にする", "lines": ["%APPDATA%\\LinuxBootQuest\\lab.json"], "style": "plain", "mark": "控えの結果は混ぜない" },
+            { "text": "Tests の --capture で控えを作り直す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（linux-boot-quest）" }, "lines": ["> dotnet run --project tests\\LinuxBootQuest.Tests -- --capture .", "ラボの控え: 4 ディストリビューション"], "stamp": "控え" }
+          ],
+          "ok": ["WSL が無い PC でも控え（Ubuntu・AlmaLinux・Oracle Linux）で全画面が出る"],
+          "pit": ["不完全な結果は控えに入れない（IsComplete で弾く）"],
+          "ref": ["linux-boot-quest\\src\\LinuxBootQuest.Core\\Lab\\LabSnapshot.cs", "linux-boot-quest\\tests\\LinuxBootQuest.Tests\\Program.cs"]
+        }
+      ]
+    },
+    {
+      "title": "知識と台本を書く",
+      "steps": [
+        {
+          "title": "起動の知識を出典つきでまとめる",
+          "aim": "UEFI の段階・shim/GRUB の鎖・systemd のターゲット・VMBus のドライバーを BootFacts に持たせる。",
+          "screen": { "type": "editor", "title": "src\\LinuxBootQuest.Core\\Knowledge\\BootFacts.cs" },
+          "ops": [
+            { "text": "物理 PC の信頼の鎖を表にする", "lines": ["PhysicalChain = [(Stage, File, CheckedBy)…]", "UefiCa2011Expires = new(2026, 6, 27);"] },
+            { "text": "WSL の起動の鎖とターゲットを表にする", "lines": ["WslChain = [(Step, What)…]", "Targets = [(Target, Meaning)…]"] },
+            { "text": "機器の名前を引く辞書を作る", "boxes": [ { "title": "VmbusDrivers", "text": "hv_storvsc など", "tone": "blue" }, { "title": "VirtioTypes", "text": "virtio-fs など", "tone": "green" }, { "title": "AcpiTables", "text": "APIC・DSDT など", "tone": "gray" }, { "title": "PgProcesses", "text": "checkpointer など", "tone": "purple" } ], "stamp": "知識" }
+          ],
+          "ok": ["ラボの画面で ID から名前が引ける"],
+          "pit": ["ESP のフォルダー名は Ubuntu の例。ディストリごとに違う"],
+          "ref": ["linux-boot-quest\\src\\LinuxBootQuest.Core\\Knowledge\\BootFacts.cs"]
+        },
+        {
+          "title": "台詞に実測値を差し込む台本を書く",
+          "aim": "10 ステージ・58 場面の台詞に {acpi.count} などの差し込みを入れ、LabFacts が実測値で埋める。",
+          "screen": { "type": "editor", "title": "src\\LinuxBootQuest.Core\\Content\\StageCatalog.cs" },
+          "ops": [
+            { "text": "案内役ピコと UEFI・カーネルの台詞を書く", "lines": ["new(\"l1_wsl\", Pico, \"…この VM には EFI が{efi}。\"),", "new(\"l1_acpi\", Pico, \"…この VM の表は {acpi} の {acpi.count} 枚。\"),"] },
+            { "text": "差し込みを LabFacts が解決する", "screen": { "type": "editor", "title": "src\\LinuxBootQuest.Core\\Content\\LabFacts.cs" }, "lines": ["public const string Missing = \"(未取得)\";", "public ProbeResult? PgHost => …WithMaster(\"postgres\");", "public ProbeResult? WebHost => …WithMaster(\"nginx: master\");"] },
+            { "text": "--facts で差し込み後の全台詞を確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（linux-boot-quest）" }, "lines": ["> dotnet run --project tests\\LinuxBootQuest.Tests -- --facts", "[l1_acpi] …この VM の表は … の 6 枚。"], "stamp": "差し込み済み" }
+          ],
+          "ok": ["控えで「(未取得)」が 1 つも出ない"],
+          "pit": ["値を持つディストリが別々（PostgreSQL は AlmaLinux など）。探し方を分ける"],
+          "ref": ["linux-boot-quest\\src\\LinuxBootQuest.Core\\Content\\StageCatalog.cs", "linux-boot-quest\\src\\LinuxBootQuest.Core\\Content\\LabFacts.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "58 場面のドット絵を描く",
+          "aim": "場面名ごとの描画関数を 3 つのファイルに分けて書き、t 秒だけで絵が決まるようにする。",
+          "screen": { "type": "editor", "title": "src\\LinuxBootQuest.App\\Art\\StageArt.cs" },
+          "ops": [
+            { "text": "場面名と描画関数の表を作る", "lines": ["[\"l1_power\"] = L1Power, [\"l1_uefi\"] = L1Uefi, …", "[\"l5_chain\"] = L5Chain, [\"l6_modalias\"] = L6Modalias, …", "[\"l7_dd\"] = L7Dd, [\"l8_chain\"] = L8Chain, …", "[\"l10_shared\"] = L10Shared, [\"l10_end\"] = L10End,"] },
+            { "text": "ステージ 1〜3・4〜6・7〜10 でファイルを分ける", "screen": { "type": "explorer", "title": "src\\LinuxBootQuest.App\\Art" }, "files": ["StageArt.cs", "StageArt.S1.cs", "StageArt.S4.cs", "StageArt.S7.cs"] },
+            { "text": "sysfs の道を根まで描く", "screen": { "type": "stage", "title": "l5_chain ルートのディスクの道" }, "boxes": [ { "title": "sde", "tone": "blue" }, { "title": "sd", "tone": "blue" }, { "title": "hv_storvsc", "tone": "green" }, { "title": "VMBus", "text": "MSFT1000", "tone": "purple" }, { "title": "ACPI", "tone": "gray" } ], "flow": true, "stamp": "58 場面" }
+          ],
+          "ok": ["控えでも空のデータでも全場面が描ける"],
+          "pit": ["空のデータだと文字が短くなり、配置がずれやすい"],
+          "ref": ["linux-boot-quest\\src\\LinuxBootQuest.App\\Art\\StageArt.cs", "linux-boot-quest\\src\\LinuxBootQuest.App\\Art\\StageArt.S4.cs"]
+        },
+        {
+          "title": "8 タブの実機ラボ画面を作る",
+          "aim": "選んだディストリを診断し、結果を 8 つのタブで見せ、実験を数字キーで流せるようにする。",
+          "screen": { "type": "viewer", "title": "ブートクエスト Linux 編 - 実機ラボ" },
+          "ops": [
+            { "text": "タブを 8 つ並べる", "boxes": [ { "title": "概要" }, { "title": "起動" }, { "title": "機器" }, { "title": "ドライバ" }, { "title": "systemd" }, { "title": "ミドル" }, { "title": "実験", "tone": "orange" }, { "title": "比較", "tone": "green" } ] },
+            { "text": "Enter で選んだディストリを診断する", "button": "診断", "click": "Enter" },
+            { "text": "キーを割り当てる", "columns": ["キー", "動き"], "rows": [["A", "全ディストリを診断"], ["1〜5", "実験を実行"], ["← / 右クリック", "タブ切替"], ["L", "タイトルからラボへ"]], "stamp": "実機ラボ" }
+          ],
+          "ok": ["診断した時点でこの PC の結果に切り替わる"],
+          "pit": ["診断は数秒かかる。待つ間も描画を止めない"],
+          "ref": ["linux-boot-quest\\src\\LinuxBootQuest.App\\Scenes\\LabScene.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "48 件のテストと結合テストを流す",
+          "aim": "読み取り・理屈どおりの実測・描画に加え、この PC の WSL で診断と dd 実験を本当に流す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（linux-boot-quest）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet run --project tests\\LinuxBootQuest.Tests"] },
+            { "text": "控えの実測が理屈どおりかを確かめる", "checks": ["ネットワーク名前空間は共通", "PID 名前空間は別", "hv_storvsc は組み込みで lsmod に出ない", "バックエンドの親は postmaster"] },
+            { "text": "WSL がある PC では結合テストも通る", "lines": ["  ✓ この PC の WSL で診断を流す", "  ✓ ディスクの読み取り実験を流す", "+48 件 合格"], "mark": "WSL が無ければ省略", "stamp": "テスト合格" }
+          ],
+          "ok": ["48 件すべて合格"],
+          "pit": ["結合テストはディストリを起こす。止まっている VM が起動する"],
+          "ref": ["linux-boot-quest\\tests\\LinuxBootQuest.Tests\\CoreTests.cs", "linux-boot-quest\\tests\\LinuxBootQuest.Tests\\AppTests.cs"]
+        },
+        {
+          "title": "発行し、全画面を撮って README を書く",
+          "aim": "dist に発行して起動.cmd から起動し、--shots で 72 画面を撮って README に並べる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（linux-boot-quest）" },
+          "ops": [
+            { "text": "dist に発行する", "lines": ["> dotnet publish src\\LinuxBootQuest.App -c Release -o dist"], "progress": "発行" },
+            { "text": "全画面を書き出す（この PC は調べない）", "lines": ["> dist\\LinuxBootQuest.exe --shots docs\\screenshots"] },
+            { "text": "撮れた画像を確かめる", "screen": { "type": "explorer", "title": "linux-boot-quest\\docs\\screenshots" }, "files": ["00_title.png", "s01_04_l1_wsl.png", "s05_04_l5_chain.png", "s07_04_l7_dd.png", "95_lab_7_比較.png"] },
+            { "text": "README にラボの注意を書く", "screen": { "type": "doc", "title": "README.md" }, "lines": ["診断と実験はファイルや設定を書き換えない", "root（wsl -u root）で流す", "止まっているディストリは起動する"], "stamp": "完成" }
+          ],
+          "ok": ["起動.cmd のダブルクリックでタイトルが出る"],
+          "pit": ["--shots は控えで撮る。この PC の値は画像に入れない"],
+          "ref": ["linux-boot-quest\\起動.cmd", "linux-boot-quest\\src\\LinuxBootQuest.App\\Shots.cs", "linux-boot-quest\\README.md"]
+        }
+      ]
+    }
+  ]
+}

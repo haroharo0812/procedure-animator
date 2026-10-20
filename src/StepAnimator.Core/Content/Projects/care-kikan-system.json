@@ -1,0 +1,258 @@
+{
+  "id": "care-kikan-system",
+  "title": "高齢者ケア事業 基幹システム",
+  "category": "業務システム（C# / .NET）",
+  "kind": "dev",
+  "summary": "介護保険事業の利用者・ケアプラン・サービス記録・請求・法令点検を一気通貫で扱う WinForms と SQL Server のアプリを、定義駆動の汎用画面と制度マスタで作り、全画面の自動撮影で確かめた流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "SQL Server", "xUnit"],
+  "chapters": [
+    {
+      "title": "業務の範囲と根拠を決める",
+      "steps": [
+        {
+          "title": "扱う業務の流れを決める",
+          "aim": "利用者からケアプラン・記録・請求・法令点検までを 1 つのアプリで通して扱う、という範囲を決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "業務の流れを 5 段に決める", "boxes": [ { "title": "利用者", "tone": "gray" }, { "title": "ケアプラン", "tone": "blue" }, { "title": "サービス記録", "tone": "blue" }, { "title": "請求", "tone": "green" }, { "title": "法令点検", "tone": "orange" } ], "flow": true },
+            { "text": "対象のサービスを決める", "heading": "■ 対象", "lines": ["居宅・通所・施設・居住系の介護保険サービス", "サービス種類 10 種（訪問介護 11 〜 地域密着型通所介護 78）"] },
+            { "text": "動かす環境を決める", "heading": "■ 環境", "lines": ["C# Windows フォーム（.NET 10）", "SQL Server Express（.\\SQLEXPRESS）"], "mark": "デスクトップ + SQL Server" },
+            { "text": "権限を 4 つに分ける", "columns": ["権限", "強さ"], "rows": [["管理者", "3"], ["事業所長", "2"], ["職員", "1（記録系）"], ["事務", "1（請求・マスタ）"]], "stamp": "範囲決定" }
+          ],
+          "ok": ["業務の流れ・対象サービス・環境・権限がメモにある"],
+          "pit": ["請求だけ先に作ると、記録や計画との突合が後付けになる"],
+          "ref": ["care-kikan-system\\README.md", "care-kikan-system\\src\\CareErp.Core\\Meta\\EntityDef.cs"]
+        },
+        {
+          "title": "法令・基準の根拠を一覧にする",
+          "aim": "期限や計算のルールごとに根拠の条文と、システムでどう扱うかを対にして一覧にする。",
+          "screen": { "type": "editor", "title": "src\\CareErp.App\\Forms\\Views.cs（LawView）" },
+          "ops": [
+            { "text": "ルールごとに「領域・中身・根拠・システムでの扱い・URL」を持つ", "lines": ["public static readonly (string Area, string Rule,", "    string Basis, string InSystem, string Url)[] Items ="] },
+            { "text": "主なルールを書き出す", "columns": ["領域", "根拠", "システムでの扱い"], "rows": [["指定・更新", "介護保険法 第70条の2", "6 か月前から警告"], ["区分支給限度基準額", "厚生省告示第33号", "月末側から超過を割当て"], ["請求", "請求に関する命令 第3条", "翌月 10 日の締切を表示"], ["身体的拘束等", "基準 第11条 ほか", "三要件なしは登録拒否"], ["安全管理", "安全管理ガイドライン 7.0版", "5 回失敗で 15 分ロック"]] },
+            { "text": "全部で 22 項目にそろえる", "stamp": "根拠 22 項目" }
+          ],
+          "ok": ["どのルールにも根拠と URL がある"],
+          "pit": ["記録の保存年数は自治体の条例で違う。国の基準だけで決めない"],
+          "ref": ["care-kikan-system\\src\\CareErp.App\\Forms\\Views.cs"]
+        }
+      ]
+    },
+    {
+      "title": "ソリューションと DB を作る",
+      "steps": [
+        {
+          "title": "Core・App・Tests の 3 プロジェクトを作る",
+          "aim": "データと計算の Core、画面の App、xUnit の Tests に分け、.slnx に src と tests のフォルダーで入れる。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\care-kikan-system" },
+          "ops": [
+            { "text": "フォルダーの形を決める", "lines": ["care-kikan-system/", "  CareErp.slnx", "  src/", "    CareErp.Core/", "    CareErp.App/", "  tests/", "    CareErp.Tests/"], "style": "tree" },
+            { "text": "Core に SQL Server の接続部品を入れる", "screen": { "type": "editor", "title": "src\\CareErp.Core\\CareErp.Core.csproj" }, "lines": ["<TargetFramework>net10.0-windows</TargetFramework>", "<PackageReference Include=\"Microsoft.Data.SqlClient\"", "                  Version=\"7.0.2\" />", "<EmbeddedResource Include=\"Data\\Schema.sql\" />"], "mark": "スキーマを埋め込む" },
+            { "text": "App を WinForms にし、既定の文字と DPI を決める", "screen": { "type": "editor", "title": "src\\CareErp.App\\CareErp.App.csproj" }, "lines": ["<OutputType>WinExe</OutputType>", "<UseWindowsForms>true</UseWindowsForms>", "<ApplicationDefaultFont>Meiryo UI, 9pt</ApplicationDefaultFont>", "<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>", "<ApplicationIcon>app.ico</ApplicationIcon>"] },
+            { "text": "Tests に xUnit を入れ、Core を参照する", "screen": { "type": "editor", "title": "tests\\CareErp.Tests\\CareErp.Tests.csproj" }, "lines": ["<PackageReference Include=\"xunit\" Version=\"2.9.3\" />", "<PackageReference Include=\"xunit.runner.visualstudio\"", "                  Version=\"3.1.4\" />", "<ProjectReference Include=\"..\\..\\src\\CareErp.Core\\…\" />"], "stamp": "3 プロジェクト" }
+          ],
+          "ok": ["CareErp.slnx を開くと /src/ と /tests/ に 3 つが並ぶ"],
+          "pit": ["Tests は App ではなく Core だけを参照し、画面なしで計算を確かめる"],
+          "ref": ["care-kikan-system\\CareErp.slnx", "care-kikan-system\\src\\CareErp.App\\CareErp.App.csproj"]
+        },
+        {
+          "title": "テーブルを設計して Schema.sql に書く",
+          "aim": "マスタ 11 表と業務データ 15 表を、何度流しても壊れない「無ければ作る」の SQL で書く。",
+          "screen": { "type": "editor", "title": "src\\CareErp.Core\\Data\\Schema.sql" },
+          "ops": [
+            { "text": "どの表も「無ければ作る」で書き、GO で区切る", "lines": ["IF OBJECT_ID('dbo.M_ServiceType') IS NULL", "CREATE TABLE dbo.M_ServiceType (", "    ServiceTypeCode CHAR(2) NOT NULL PRIMARY KEY,", "    LaborRatio      INT     NOT NULL, -- 70/55/45", "    LimitApplies    BIT     NOT NULL,", "    CopayApplies    BIT     NOT NULL );", "GO"] },
+            { "text": "マスタ（M_）と業務データ（T_）に分ける", "columns": ["区分", "主な表"], "rows": [["制度マスタ", "M_ServiceType・M_ServiceCode・M_TreatmentRate"], ["事業所・職員", "M_Office・M_Staff"], ["利用者・計画", "T_Client・T_Contract・T_CarePlan"], ["記録・請求", "T_ServiceRecord・T_Billing・T_Shift"], ["リスク管理", "T_Incident・T_Complaint・T_Restraint"], ["監査", "T_AuditLog"]] },
+            { "text": "操作ログはトリガーで変更・削除を拒む", "lines": ["CREATE TRIGGER dbo.TR_T_AuditLog_ReadOnly", "ON dbo.T_AuditLog INSTEAD OF UPDATE, DELETE AS", "    RAISERROR(N'操作ログは変更・削除できません。', 16, 1);"], "mark": "追記のみ", "stamp": "26 表" }
+          ],
+          "ok": ["Schema.sql を 2 回流してもエラーにならない"],
+          "pit": ["CREATE TRIGGER はバッチの先頭が必要なので EXEC('…') で包む"],
+          "ref": ["care-kikan-system\\src\\CareErp.Core\\Data\\Schema.sql"]
+        },
+        {
+          "title": "起動時に DB を自動で用意する",
+          "aim": "DB が無ければ作り、埋め込んだスキーマを GO ごとに流し、制度マスタと初期管理者を入れる。",
+          "screen": { "type": "editor", "title": "src\\CareErp.Core\\Data\\DbInitializer.cs" },
+          "ops": [
+            { "text": "接続文字列は appsettings.json に持ち、無ければ既定値で作る", "screen": { "type": "editor", "title": "src\\CareErp.Core\\Data\\AppSettings.cs" }, "lines": ["Server=.\\SQLEXPRESS;Database=CareErpDb;", "Integrated Security=True;TrustServerCertificate=True;"] },
+            { "text": "master につないで DB が無ければ作る", "screen": { "type": "editor", "title": "src\\CareErp.Core\\Data\\DbInitializer.cs" }, "lines": ["b.InitialCatalog = \"master\";", "IF DB_ID(@n) IS NULL EXEC('CREATE DATABASE [' + @n + ']')"] },
+            { "text": "埋め込みの Schema.sql を GO で分けて流す", "lines": ["[GeneratedRegex(@\"^\\s*GO\\s*$\", RegexOptions.Multiline …)]", "foreach (var batch in GoSplitter().Split(sql) …)", "    new SqlCommand(batch, con).ExecuteNonQuery();"] },
+            { "text": "流す順番を決める", "boxes": [ { "title": "RunSchema", "tone": "blue" }, { "title": "SeedMasters", "text": "既存の行は上書きしない", "tone": "green" }, { "title": "SampleData", "text": "事業所 0 件のときだけ", "tone": "gray" }, { "title": "EnsureAdmin", "text": "管理者がいなければ作る", "tone": "orange" } ], "flow": true, "stamp": "自動で準備" }
+          ],
+          "ok": ["空の SQL Server で起動すると CareErpDb ができる"],
+          "pit": ["制度マスタを毎回上書きすると、改定に合わせて直した値が消える"],
+          "ref": ["care-kikan-system\\src\\CareErp.Core\\Data\\DbInitializer.cs", "care-kikan-system\\src\\CareErp.Core\\Data\\AppSettings.cs"]
+        },
+        {
+          "title": "制度マスタとサンプルデータを入れる",
+          "aim": "令和6年度改定をもとにした制度の値と、警告が出るように期限切れを混ぜた架空のデータを用意する。",
+          "screen": { "type": "editor", "title": "src\\CareErp.Core\\Data\\RegulatoryData.cs" },
+          "ops": [
+            { "text": "判定に使う日数・月数を設定として持つ", "columns": ["キー", "値", "意味"], "rows": [["CertWarnDays", "60", "認定満了の警告"], ["PlanWarnDays", "30", "計画終了の警告"], ["IncidentFirstReportDays", "5", "事故の第一報"], ["DesignationWarnMonths", "6", "指定満了の警告"], ["LifeIntervalMonths", "3", "LIFE 提出間隔"]] },
+            { "text": "サービス種類と処遇改善加算率を入れる", "lines": ["new(\"11\", \"訪問介護\", \"居宅\", 70, true, true, \"居宅\"),", "new(\"51\", \"介護福祉施設サービス\", \"施設\", 45, …),", "R6(\"11\", 0.245m, 0.224m, 0.182m, 0.145m);", "R8(\"11\", 0.270m, 0.287m, 0.249m, 0.266m, …);"], "mark": "202406〜 と 202606〜" },
+            { "text": "架空の法人に 5 事業所を置く", "screen": { "type": "editor", "title": "src\\CareErp.Core\\Data\\SampleData.cs" }, "lines": ["var rnd = new Random(20261005);", "Office(\"hv\", \"1370100011\", \"ケアステーションさくら\", \"11\", …);", "Office(\"dc\", \"1370100029\", \"デイサービスさくら\", \"15\", …);"] },
+            { "text": "ダッシュボードの警告が出るよう、期限切れや未実施を混ぜる", "note": { "title": "乱数の種を固定", "text": "何度入れても同じデータになる", "tone": "blue" }, "stamp": "データ投入" }
+          ],
+          "ok": ["サービス種類 10 件・事業所 5 件・利用者 41 件が入る"],
+          "pit": ["サービス項目コードは国保連の正式コード表と突合していない（識別用）"],
+          "ref": ["care-kikan-system\\src\\CareErp.Core\\Data\\RegulatoryData.cs", "care-kikan-system\\src\\CareErp.Core\\Data\\SampleData.cs"]
+        }
+      ]
+    },
+    {
+      "title": "業務データを定義で扱う（Meta）",
+      "steps": [
+        {
+          "title": "画面と SQL を 1 つの定義から作る",
+          "aim": "入力項目と一覧の SQL を EntityDef に書けば、汎用の一覧と入力画面がそのまま使えるようにする。",
+          "screen": { "type": "editor", "title": "src\\CareErp.Core\\Meta\\EntityDef.cs" },
+          "ops": [
+            { "text": "入力項目の種類を 10 個に決める", "lines": ["public enum FieldKind { Text, Memo, Int, Decimal,", "    Date, DateTime, Time, Bool, Choice, Lookup }"] },
+            { "text": "1 つの業務データの定義に必要なものを並べる", "lines": ["public required string Table { get; init; }", "public required string ListSql { get; init; }", "public required IReadOnlyList<FieldDef> Fields { get; init; }", "public bool Sensitive { get; init; } // 閲覧もログ", "public string EditRole { get; init; } = Roles.Staff;", "public Action<…, ValidationResult>? Validate { get; init; }"] },
+            { "text": "検査の結果を「エラー」と「警告」に分ける", "boxes": [ { "title": "Errors", "text": "あれば保存しない", "tone": "red" }, { "title": "Warnings", "text": "確認のうえ保存できる", "tone": "orange" } ], "stamp": "定義駆動" }
+          ],
+          "ok": ["FieldDef の Column が実テーブルの列名と一致する"],
+          "pit": ["定義と表の列名がずれると実行時まで気づかない。テストで全定義を確かめる"],
+          "ref": ["care-kikan-system\\src\\CareErp.Core\\Meta\\EntityDef.cs", "care-kikan-system\\src\\CareErp.Core\\Meta\\EntityRepository.cs"]
+        },
+        {
+          "title": "25 の業務データを定義し、入力ルールを書く",
+          "aim": "利用者・計画・記録・リスク管理・運営基準・制度マスタを定義し、法令のルールを入力の検査に入れる。",
+          "screen": { "type": "editor", "title": "src\\CareErp.Core\\Meta\\Entities.cs" },
+          "ops": [
+            { "text": "定義をグループに分けて並べる", "columns": ["グループ", "主な定義"], "rows": [["利用者", "利用者・契約・重要事項説明"], ["計画・記録", "ケアプラン・モニタリング・提供記録"], ["リスク管理", "事故・苦情・身体的拘束等"], ["運営基準", "委員会・研修・指針"], ["制度マスタ", "単位数表・加算率・人員基準"], ["管理", "操作ログ"]] },
+            { "text": "身体的拘束等は三要件がそろわないと保存しない", "lines": ["if (v[\"Urgency\"] is not true", "    || v[\"NonAlternative\"] is not true", "    || v[\"Temporary\"] is not true)", "    r.Errors.Add(\"三要件(切迫性・非代替性・一時性)を…\");", "if (v[\"FamilyExplainedOn\"] == null)", "    r.Warnings.Add(\"本人・家族への説明…\");"], "mark": "法令を入力で守る" },
+            { "text": "提供記録は認定期間とサービス種類を突合する", "lines": ["Validate = (v, db, r) => ServiceRecordRules.Check(v, db, r),"], "stamp": "25 定義" }
+          ],
+          "ok": ["個人情報を含む定義に Sensitive = true が付いている"],
+          "pit": ["記録類は保存義務がある。削除せず状態や終了日で管理するよう促す"],
+          "ref": ["care-kikan-system\\src\\CareErp.Core\\Meta\\Entities.cs"]
+        }
+      ]
+    },
+    {
+      "title": "計算と点検を作る（Services）",
+      "steps": [
+        {
+          "title": "月次の請求額を計算する",
+          "aim": "限度額超過・処遇改善加算・地域単価・負担割合から、保険請求額と利用者負担を 1 円単位で出す。",
+          "screen": { "type": "editor", "title": "src\\CareErp.Core\\Services\\BillingCalculator.cs" },
+          "ops": [
+            { "text": "限度超過の単位は月末に近い実績から割り当てる", "lines": ["var remainingOver = Math.Max(0, limitTotal - limitUnits);", "foreach (var l in all.Where(l => l.LimitApplies)", "         .OrderByDescending(l => l.ServiceDate))"] },
+            { "text": "加算は限度内の単位に率を掛けて四捨五入する", "lines": ["var treatment = (int)Math.Round(withinLimit * rate,", "    MidpointRounding.AwayFromZero);"] },
+            { "text": "費用総額と保険請求額は 1 円未満を切り捨てる", "lines": ["var totalCost = (int)Math.Floor(insuredUnits * unitPrice);", "var benefitRate = copay ? (10 - copayRate) / 10m : 1m;", "var claim = (int)Math.Floor(totalCost * benefitRate);"], "mark": "負担 = 総額 − 請求" },
+            { "text": "加算率は提供月で引き、改定前は「イ・ロ」を外して探す", "screen": { "type": "editor", "title": "src\\CareErp.Core\\Services\\TreatmentRates.cs" }, "lines": ["foreach (var g in new[] { grade,", "    grade.TrimEnd('イ', 'ロ'), \"一律\" }.Distinct())"], "stamp": "請求計算" }
+          ],
+          "ok": ["負担割合が 1〜3 割の外なら例外になる"],
+          "pit": ["確定済みの請求行は再計算で上書きしない"],
+          "ref": ["care-kikan-system\\src\\CareErp.Core\\Services\\BillingCalculator.cs", "care-kikan-system\\src\\CareErp.Core\\Services\\TreatmentRates.cs", "care-kikan-system\\src\\CareErp.Core\\Services\\BillingService.cs"]
+        },
+        {
+          "title": "人員基準と法令の期限を点検する",
+          "aim": "勤務実績から常勤換算を出して基準と比べ、認定・計画・事故・委員会などの期限切れを警告にまとめる。",
+          "screen": { "type": "editor", "title": "src\\CareErp.Core\\Services\\StaffingCalculator.cs" },
+          "ops": [
+            { "text": "常勤換算は小数第 2 位以下を切り捨てる", "lines": ["var denominator = weeklyHours * daysInMonth / 7m;", "return Math.Floor(totalHours / denominator * 10m) / 10m;"] },
+            { "text": "必要数は最低人数と「利用者◯人ごとに 1」の大きい方", "lines": ["var byRatio = Math.Ceiling(clients / clientsPerStaff.Value);", "return Math.Max(minFte, byRatio);"] },
+            { "text": "点検を 10 の観点で流す", "screen": { "type": "editor", "title": "src\\CareErp.Core\\Services\\ComplianceService.cs" }, "lines": ["CertAndCopay(today, list); Plans(today, list);", "Monitoring(today, list);   Incidents(today, list);", "Restraints(today, list);  Periodic(today, list);", "Guidelines(list);         OfficeAndStaff(today, list);", "Life(today, list);        Staffing(today, list);"] },
+            { "text": "警告を 3 段階に分けて並べる", "boxes": [ { "title": "期限超過", "tone": "red" }, { "title": "要対応", "tone": "orange" }, { "title": "注意", "tone": "blue" } ], "stamp": "法令点検" }
+          ],
+          "ok": ["サンプルデータでダッシュボードに 3 段階の警告が出る"],
+          "pit": ["日数・月数をコードに直書きせず M_Setting から読む（条例差を設定で吸収）"],
+          "ref": ["care-kikan-system\\src\\CareErp.Core\\Services\\StaffingCalculator.cs", "care-kikan-system\\src\\CareErp.Core\\Services\\ComplianceService.cs"]
+        },
+        {
+          "title": "ログインと操作ログを作る",
+          "aim": "パスワードを PBKDF2 で守り、失敗が続けばロックし、利用者情報の閲覧・更新・出力を記録する。",
+          "screen": { "type": "editor", "title": "src\\CareErp.Core\\Services\\AuthService.cs" },
+          "ops": [
+            { "text": "5 回失敗で 15 分ロックする", "lines": ["public const int MaxFailures = 5;", "public static readonly TimeSpan LockTime =", "    TimeSpan.FromMinutes(15);"] },
+            { "text": "パスワードは 8 文字以上・英字と数字を含む", "screen": { "type": "editor", "title": "src\\CareErp.Core\\Services\\PasswordHasher.cs" }, "lines": ["/// PBKDF2(SHA-256)。形式: 反復回数.salt.hash", "public static string? CheckPolicy(string password)"] },
+            { "text": "誰がいつ何をしたかを T_AuditLog に足す", "screen": { "type": "editor", "title": "src\\CareErp.Core\\Services\\AuditService.cs" }, "lines": ["public void Write(string action, string target,", "                  string? key, string? detail)", "// ログイン / 閲覧 / 登録 / 更新 / 削除 / 出力 / 計算"], "mark": "トリガーで変更不可", "stamp": "安全管理" }
+          ],
+          "ok": ["T_AuditLog を UPDATE するとエラーで拒まれる"],
+          "pit": ["初期管理者のパスワードは初回ログイン後に変える"],
+          "ref": ["care-kikan-system\\src\\CareErp.Core\\Services\\AuthService.cs", "care-kikan-system\\src\\CareErp.Core\\Services\\AuditService.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "ログイン画面と主画面を作る",
+          "aim": "起動で DB を準備してログインし、左のメニューの木から業務ごとの画面を切り替える主画面を作る。",
+          "screen": { "type": "viewer", "title": "高齢者ケア事業 基幹システム — ログイン" },
+          "ops": [
+            { "text": "ログイン ID とパスワードを入れる", "fields": [ { "label": "ログインID", "value": "admin" }, { "label": "パスワード", "value": "********" } ], "button": "ログイン" },
+            { "text": "左にメニューの木を置く", "screen": { "type": "viewer", "title": "高齢者ケア事業 基幹システム — システム管理者(管理者)" }, "lines": ["ダッシュボード", "利用者・サービス", "請求", "リスク管理・権利擁護", "運営基準(委員会・研修)", "職員・人員基準", "制度マスタ", "マスタ・管理"], "style": "tree" },
+            { "text": "下の帯にログイン者・DB・日付を出す", "lines": ["ログイン: admin(管理者)  DB: .\\SQLEXPRESS / CareErpDb"], "style": "plain" },
+            { "text": "DB に接続できないときは理由を出して終わる", "screen": { "type": "dialog", "title": "起動エラー" }, "lines": ["データベースを準備できませんでした。", "SQL Server(.\\SQLEXPRESS)が起動しているか、", "appsettings.json の接続文字列を確認してください。"], "stamp": "主画面" }
+          ],
+          "ok": ["ログアウトするとログイン画面に戻り、操作ログに残る"],
+          "pit": ["メニューは権限で絞る。操作ログは管理者にだけ出す"],
+          "ref": ["care-kikan-system\\src\\CareErp.App\\Program.cs", "care-kikan-system\\src\\CareErp.App\\Forms\\MainForm.cs", "care-kikan-system\\src\\CareErp.App\\Forms\\LoginForm.cs"]
+        },
+        {
+          "title": "汎用の一覧・入力画面と請求画面を作る",
+          "aim": "定義から一覧と入力ダイアログを組み立て、請求だけは計算・確定・CSV 出力の専用画面にする。",
+          "screen": { "type": "viewer", "title": "高齢者ケア事業 基幹システム — 利用者" },
+          "ops": [
+            { "text": "一覧の上にボタンと絞り込みを並べる", "boxes": [ { "title": "新規", "tone": "green" }, { "title": "編集", "tone": "blue" }, { "title": "削除", "tone": "red" }, { "title": "再読込", "tone": "gray" }, { "title": "CSV出力", "tone": "purple" } ] },
+            { "text": "事業所長未満には被保険者番号を伏せ字で見せる", "columns": ["列", "職員・事務", "事業所長以上"], "rows": [["被保険者番号", "?伏せ字", "+そのまま"]], "mark": "個人識別符号" },
+            { "text": "請求画面に月次の操作を並べる", "screen": { "type": "viewer", "title": "高齢者ケア事業 基幹システム — 月次請求・会計連携" }, "boxes": [ { "title": "請求計算", "tone": "blue" }, { "title": "確定", "tone": "green" }, { "title": "請求済にする", "tone": "green" }, { "title": "明細CSV", "tone": "gray" }, { "title": "会計連携CSV", "tone": "purple" } ], "flow": true },
+            { "text": "人員基準の画面に給与連携 CSV を置く", "button": "給与連携CSV", "stamp": "画面完成" }
+          ],
+          "ok": ["編集権限が無いと「参照」ボタンになり、閲覧のみと出る"],
+          "pit": ["確定・確定取消・請求済は事業所長以上だけが押せる"],
+          "ref": ["care-kikan-system\\src\\CareErp.App\\Forms\\EntityListView.cs", "care-kikan-system\\src\\CareErp.App\\Forms\\EditDialog.cs", "care-kikan-system\\src\\CareErp.App\\Forms\\Views.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "計算と DB のテストを流す",
+          "aim": "請求・常勤換算・番号形式などの計算と、テスト専用 DB での一覧 SQL・入力ルール・ログを確かめる。",
+          "screen": { "type": "editor", "title": "tests\\CareErp.Tests\\DatabaseTests.cs" },
+          "ops": [
+            { "text": "テスト専用 DB を作り直し、2 回流して冪等性も見る", "lines": ["Database=CareErpDb_Test;", "DROP DATABASE CareErpDb_Test;", "DbInitializer.EnsureDatabase(ConnectionString);", "// 2回流しても壊れないこと(冪等性)", "DbInitializer.EnsureDatabase(ConnectionString);"] },
+            { "text": "テストを 2 つのファイルに分ける", "columns": ["ファイル", "主なテスト"], "rows": [["CalculatorTests.cs（17）", "限度超過は月末側から・常勤換算の切捨て"], ["", "第1号は 65 歳到達日から・指定は 6 年"], ["DatabaseTests.cs（13）", "全画面の一覧 SQL が実行できる"], ["", "身体的拘束は三要件なしで保存不可"], ["", "操作ログは変更も削除もできない"]] },
+            { "text": "テストを流す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（care-kikan-system）" }, "lines": ["> dotnet test CareErp.slnx"], "progress": "テスト", "stamp": "テスト合格" }
+          ],
+          "ok": ["全テストが成功する"],
+          "pit": ["DB のテストは .\\SQLEXPRESS が動いていないと失敗する"],
+          "ref": ["care-kikan-system\\tests\\CareErp.Tests\\CalculatorTests.cs", "care-kikan-system\\tests\\CareErp.Tests\\DatabaseTests.cs"]
+        },
+        {
+          "title": "全画面を自動で撮影して確かめる",
+          "aim": "--shots で起動すると全画面と代表的な入力ダイアログを順に開いて PNG に保存し、結果を書き出す。",
+          "screen": { "type": "editor", "title": "src\\CareErp.App\\ScreenShots.cs" },
+          "ops": [
+            { "text": "画面外に表示し、DrawToBitmap で描いて保存する", "lines": ["foreach (var key in main.ScreenKeys.ToList())", "{", "    main.SelectNode(key);", "    Capture(main, Path.Combine(dir,", "        $\"{n:00}_{Safe(main.ScreenTitle(key))}.png\"));", "}"], "mark": "作業を邪魔しない" },
+            { "text": "撮影モードで起動する", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（care-kikan-system）" }, "lines": ["> CareErp.App.exe --shots shots"] },
+            { "text": "result.txt で全画面の結果を確かめる", "screen": { "type": "editor", "title": "shots\\result.txt" }, "lines": ["failures=0", "OK  client     利用者  rows=41", "OK  record     サービス提供記録  rows=1224", "OK  billing    月次請求・会計連携", "OK  dialog:restraint"] },
+            { "text": "35 枚の画面写真がそろう", "screen": { "type": "explorer", "title": "C:\\Users\\…\\care-kikan-system\\shots" }, "files": ["00_ログイン.png", "01_ダッシュボード.png", "08_月次請求_会計連携.png", "16_人員基準チェック.png", "32_身体的拘束_三要件エラー.png", "33_提供記録_突合エラー.png", "result.txt"], "stamp": "failures=0" }
+          ],
+          "ok": ["result.txt の先頭が failures=0"],
+          "pit": ["NG の行は例外の型と文言が出るので、その画面から直す"],
+          "ref": ["care-kikan-system\\src\\CareErp.App\\ScreenShots.cs", "care-kikan-system\\shots\\result.txt"]
+        },
+        {
+          "title": "依存の脆弱性を直して発行する",
+          "aim": "推移的に入る古いパッケージを修正版で上書きし、publish に発行して README を整える。",
+          "screen": { "type": "editor", "title": "src\\CareErp.Core\\CareErp.Core.csproj" },
+          "ops": [
+            { "text": "SqlClient が引き込む Pkcs 9.0.x の脆弱性に気づく", "lines": ["GHSA-846f-f764-76mx / GHSA-2fmv-rv2c-59x7"], "style": "plain", "mark": "推移的な依存" },
+            { "text": "修正版を直接指定して上書きする", "lines": ["<PackageReference", "  Include=\"System.Security.Cryptography.Pkcs\"", "  Version=\"10.0.13\" />"] },
+            { "text": "publish フォルダーに発行する", "screen": { "type": "explorer", "title": "C:\\Users\\…\\care-kikan-system\\publish" }, "files": ["CareErp.App.exe", "CareErp.Core.dll", "Microsoft.Data.SqlClient.dll", "appsettings.json", "runtimes/"], "progress": "発行" },
+            { "text": "README にフォルダー構成と開き方を書く", "screen": { "type": "doc", "title": "README.md" }, "columns": ["フォルダ", "内容"], "rows": [["src/CareErp.Core", "ドメイン・データアクセス"], ["src/CareErp.App", "WinForms 画面"], ["tests/CareErp.Tests", "単体テスト"], ["shots/", "画面キャプチャ"]], "stamp": "完成" }
+          ],
+          "ok": ["publish の CareErp.App.exe が起動して DB を用意する"],
+          "pit": ["publish・bin・obj はリポジトリに含めない（.gitignore）"],
+          "ref": ["care-kikan-system\\src\\CareErp.Core\\CareErp.Core.csproj", "care-kikan-system\\README.md", "care-kikan-system\\.gitignore"]
+        }
+      ]
+    }
+  ]
+}

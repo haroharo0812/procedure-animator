@@ -1,0 +1,242 @@
+{
+  "id": "entra-ad-spec-viewer",
+  "title": "調査結果ビューアー（SpecViewer）",
+  "category": "ビューアー・開発支援ツール",
+  "kind": "mixed",
+  "summary": "技術仕様書・パラメータシート・出典一覧表の 3 点セット HTML を 12 フォルダー分そのまま読む WinForms ビューアーを作り、MS Learn との日付の突き合わせ・日付の書き戻し・値の照合を CLI まで広げた流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "xUnit", "PowerShell"],
+  "chapters": [
+    {
+      "title": "要件と土台を決める",
+      "steps": [
+        {
+          "title": "読むもの・見せるものを決める",
+          "aim": "3 点セット HTML をコピーせずに直接読み、同じ構成の調査結果フォルダーなら切り替えて見られる、という方針を決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "読み込む 3 種類の HTML をファイル名で見分けると決める", "heading": "■ 読み込むもの", "columns": ["種類", "ファイル名"], "rows": [["技術仕様書", "01_*technical_spec*.html"], ["パラメータシート", "02_*parameter_sheet*.html"], ["出典一覧表", "03_*source_list*.html"]] },
+            { "text": "既定は entra-ad-spec-sheets、ほかのフォルダーにも切り替えると決める", "heading": "■ 対象", "lines": ["既定: entra-ad-spec-sheets", "Power Platform・Intune・Fabric・Oracle ほか", "04_〜06_ の 2 組目は「第 2 編」で切り替え"] },
+            { "text": "データベースを使わず、F5 で読み直すと決める", "heading": "■ 方針", "lines": ["HTML を直したら F5 で最新になる", "外部ライブラリは使わない（HTML も自前で読む）"], "mark": "コピーを持たない", "stamp": "方針決定" }
+          ],
+          "ok": ["3 種類のファイル名の規則がメモにある"],
+          "pit": ["成果物ごとに HTML の作りが違う前提で決める（1 つの形に決め打ちしない）"],
+          "ref": ["entra-ad-spec-viewer\\README.md"]
+        },
+        {
+          "title": "ソリューションと 3 つのプロジェクトを作る",
+          "aim": "画面に依存しない Core、WinForms の App、xUnit の Tests に分け、Core を実データでテストできるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（entra-ad-spec-viewer）" },
+          "ops": [
+            { "text": "ソリューションを作る", "lines": ["> dotnet new sln -n SpecViewer --format slnx"] },
+            { "text": "Core と App と Tests を作る", "lines": ["> dotnet new classlib -n SpecViewer.Core -o src\\SpecViewer.Core", "> dotnet new winforms -n SpecViewer.App -o src\\SpecViewer.App", "> dotnet new xunit -n SpecViewer.Tests -o tests\\SpecViewer.Tests"] },
+            { "text": "Core をフォルダーで分ける", "screen": { "type": "explorer", "title": "src\\SpecViewer.Core" }, "lines": ["SpecViewer.Core/", "  Html/      最小 HTML スキャナー", "  Parsing/   仕様書・パラメータ・出典", "  Analysis/  横断検索・期日", "  Export/    CSV 書き出し", "  Model/"], "stamp": "土台完成" }
+          ],
+          "ok": ["SpecViewer.slnx に 3 つのプロジェクトが入っている"],
+          "pit": ["App だけ net10.0-windows。Core は画面の参照を持たせない"],
+          "ref": ["entra-ad-spec-viewer\\SpecViewer.slnx", "entra-ad-spec-viewer\\src\\SpecViewer.Core\\SpecViewer.Core.csproj"]
+        }
+      ]
+    },
+    {
+      "title": "3 点セット HTML を読む（Core）",
+      "steps": [
+        {
+          "title": "最小の HTML スキャナーを作る",
+          "aim": "外部ライブラリなしで、タグ・属性・文字を順に読み、インライン書式や入れ子のタグを崩さずに文字にする。",
+          "screen": { "type": "editor", "title": "src\\SpecViewer.Core\\Html\\HtmlScanner.cs" },
+          "ops": [
+            { "text": "タグと文字を順に取り出す HtmlScanner を作る", "files": ["HtmlScanner.cs", "HtmlText.cs"] },
+            { "text": "段落・箇条書き・表・注記ボックス・バッジをモデルに入れる", "screen": { "type": "editor", "title": "src\\SpecViewer.Core\\Model\\DocumentModel.cs" }, "boxes": [ { "title": "段落", "tone": "blue" }, { "title": "箇条書き", "tone": "blue" }, { "title": "表", "tone": "green" }, { "title": "注記・注意", "tone": "orange" }, { "title": "バッジ", "tone": "purple" } ] },
+            { "text": "インライン書式と入れ子のタグをテストで固める", "screen": { "type": "editor", "title": "tests\\SpecViewer.Tests\\HtmlLayerTests.cs" }, "lines": ["[Fact] インライン書式を保つ", "[Fact] 入れ子のタグを閉じ直す"], "stamp": "自前で読む" }
+          ],
+          "ok": ["HtmlLayerTests がすべて通る"],
+          "pit": ["閉じタグの抜けた HTML でも止まらないようにする"],
+          "ref": ["entra-ad-spec-viewer\\src\\SpecViewer.Core\\Html\\HtmlScanner.cs", "entra-ad-spec-viewer\\src\\SpecViewer.Core\\Html\\HtmlText.cs", "entra-ad-spec-viewer\\tests\\SpecViewer.Tests\\HtmlLayerTests.cs"]
+        },
+        {
+          "title": "版ごとに作りの違う HTML を読み分ける",
+          "aim": "章見出し・パラメータの表・出典 ID の書き方が成果物ごとに違っても、同じモデルに読み込めるようにする。",
+          "screen": { "type": "editor", "title": "src\\SpecViewer.Core\\Parsing\\SourceParser.cs" },
+          "ops": [
+            { "text": "章見出しは 2 通りの書き方を拾う", "screen": { "type": "editor", "title": "src\\SpecViewer.Core\\Parsing\\SpecParser.cs" }, "lines": ["div.doc > h2", "main > section > h2.ch"], "style": "plain" },
+            { "text": "パラメータは 1 枚の表でも、区分ごとの表でも読む", "screen": { "type": "editor", "title": "src\\SpecViewer.Core\\Parsing\\ParameterParser.cs" }, "lines": ["1 枚の大きな表＋区分行", "区分ごとに表を分割（Fabric）", "列の並びは見出し行から取る"], "style": "bullets" },
+            { "text": "出典 ID の形を 4 通り受け付ける", "screen": { "type": "editor", "title": "src\\SpecViewer.Core\\Parsing\\SourceParser.cs" }, "columns": ["形式", "例"], "rows": [["S-01", "entra-ad"], ["S01", "oracle"], ["R-12", "別形式"], ["No.／ページ名／URL", "Fabric・D365"]] },
+            { "text": "URL 列は見出しで探し、無い表は出典に数えない", "lines": ["URL 列が最後とは限らない", "ID 列だけの「未確認事項の一覧」を除く"], "style": "bullets", "mark": "出典の数え過ぎを防ぐ", "stamp": "版違いに対応" }
+          ],
+          "ok": ["URL 列が最後でない成果物でも URL が 1 件も欠けない"],
+          "pit": ["表の最後の列を URL と決め打ちすると、別の成果物で URL が空になる"],
+          "ref": ["entra-ad-spec-viewer\\src\\SpecViewer.Core\\Parsing\\SpecParser.cs", "entra-ad-spec-viewer\\src\\SpecViewer.Core\\Parsing\\ParameterParser.cs", "entra-ad-spec-viewer\\src\\SpecViewer.Core\\Parsing\\SourceParser.cs"]
+        },
+        {
+          "title": "調査結果フォルダーを探して読み込む",
+          "aim": "Desktop\\Calude 直下から 3 点セットのあるフォルダーを見つけ、2 組あるものは第 2 編として切り替えられるようにする。",
+          "screen": { "type": "editor", "title": "src\\SpecViewer.Core\\Parsing\\DatasetLoader.cs" },
+          "ops": [
+            { "text": "直下のフォルダーを探して 3 点セットを判別する", "lines": ["探索先: C:\\Users\\HideoA\\Desktop\\Calude", "フォルダー数: 12"], "style": "plain" },
+            { "text": "実際に読み込めた件数を確かめる", "screen": { "type": "doc", "title": "build\\dataset-probe.txt" }, "columns": ["フォルダー", "章", "パラメータ", "出典"], "rows": [["configmgr", "25", "626", "57"], ["entra-ad", "20", "355", "47"], ["fabric", "25", "570", "60"], ["mde", "26", "607", "61"], ["postgresql", "27", "587", "65"]] },
+            { "text": "2 組ある成果物を第 2 編として切り替える", "lines": ["dynamics365: 本編 ／ PP 観点編", "windows11-enterprise: 本編 ／ レジストリ編"], "style": "bullets", "stamp": "12 フォルダー 14 セット" }
+          ],
+          "ok": ["12 フォルダー・14 セットがすべて読める"],
+          "pit": ["dataset-probe.txt はテスト実行時に作り直される。手で直さない"],
+          "ref": ["entra-ad-spec-viewer\\src\\SpecViewer.Core\\Parsing\\DatasetLoader.cs", "entra-ad-spec-viewer\\build\\dataset-probe.txt"]
+        }
+      ]
+    },
+    {
+      "title": "分析と画面を作る",
+      "steps": [
+        {
+          "title": "期日の抽出と横断検索を作る",
+          "aim": "本文から日付を拾って残り日数を出し、3 文書を空白区切りの AND で串刺し検索できるようにする。",
+          "screen": { "type": "editor", "title": "src\\SpecViewer.Core\\Analysis\\DeadlineScanner.cs" },
+          "ops": [
+            { "text": "2 種類の日付の書き方を正規表現で拾う", "lines": ["IsoDate = new(@\"(20\\d{2})-(\\d{1,2})-(\\d{1,2})\")", "JpDate = new(@\"(20\\d{2})\\s*年\\s*(\\d{1,2})\\s*月…\")"] },
+            { "text": "本日からの残り日数で色を分ける", "lines": ["public int DaysFrom(DateOnly today)", "    => Date.DayNumber - today.DayNumber;"], "columns": ["残り", "色"], "rows": [["30 日以内", "!赤"], ["120 日以内", "?黄"]] },
+            { "text": "横断検索のインデックスを作り、CSV 出力も足す", "files": ["SearchIndex.cs", "CsvWriter.cs"], "stamp": "期日と検索" }
+          ],
+          "ok": ["概要タブに期日のある記述が残り日数つきで並ぶ"],
+          "pit": ["「12 か月ローリング」のような相対表現は拾えない（制限事項に書く）"],
+          "ref": ["entra-ad-spec-viewer\\src\\SpecViewer.Core\\Analysis\\DeadlineScanner.cs", "entra-ad-spec-viewer\\src\\SpecViewer.Core\\Analysis\\SearchIndex.cs", "entra-ad-spec-viewer\\src\\SpecViewer.Core\\Export\\CsvWriter.cs"]
+        },
+        {
+          "title": "主画面と本文のレンダラーを作る",
+          "aim": "5 つのタブで概要・本文・パラメータ・出典・検索を見せ、本文は表や注記ボックスまで再現して描く。",
+          "screen": { "type": "viewer", "title": "調査結果ビューアー - entra-ad-spec-sheets" },
+          "ops": [
+            { "text": "タブを並べる", "boxes": [ { "title": "① 概要", "tone": "blue" }, { "title": "② 技術仕様書", "tone": "blue" }, { "title": "③ パラメータ", "tone": "green" }, { "title": "④ 出典", "tone": "green" }, { "title": "⑤ 横断検索", "tone": "purple" } ] },
+            { "text": "② は左に目次、右に DocumentView で本文を描く", "screen": { "type": "editor", "title": "src\\SpecViewer.App\\Controls\\DocumentView.cs" }, "lines": ["段落・箇条書き・表", "注記／注意ボックス・バッジ", "章単位でテキストをコピー"], "style": "bullets" },
+            { "text": "③ を区分・未確認のみ・変更不可のみで絞り込む", "screen": { "type": "viewer", "title": "③ パラメータ" }, "checks": ["-未確認のみ", "-変更不可のみ"], "fields": [ { "label": "キーワード", "value": "条件付きアクセス" } ] },
+            { "text": "④ は出典から根拠のパラメータを逆引きする", "screen": { "type": "viewer", "title": "④ 出典" }, "lines": ["ダブルクリックで既定のブラウザー", "この出典を根拠にしているパラメータ"], "style": "bullets" },
+            { "text": "フォルダーと文字サイズを settings.json に残す", "lines": ["%LOCALAPPDATA%\\SpecViewer\\settings.json"], "style": "plain", "stamp": "5 タブ" }
+          ],
+          "ok": ["第 5 章の表と注意ボックスが HTML と同じ並びで出る", "Ctrl + / Ctrl - で文字サイズが変わる"],
+          "pit": ["色は AppTheme にまとめる。タブごとに書くと配色がそろわない"],
+          "ref": ["entra-ad-spec-viewer\\src\\SpecViewer.App\\MainForm.cs", "entra-ad-spec-viewer\\src\\SpecViewer.App\\Controls\\DocumentView.cs", "entra-ad-spec-viewer\\src\\SpecViewer.App\\AppTheme.cs"]
+        },
+        {
+          "title": "アイコンと起動用のファイルを用意する",
+          "aim": "書類と虫眼鏡のアイコンを自前で描いて EXE に埋め込み、起動.cmd とショートカットで起動できるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（entra-ad-spec-viewer）" },
+          "ops": [
+            { "text": "アイコンを生成する（公式アイコンは使わない）", "lines": ["> powershell -ExecutionPolicy Bypass -File build\\make-icon.ps1", "+src\\SpecViewer.App\\app.ico"] },
+            { "text": "起動.cmd は publish が無いときだけ発行する", "screen": { "type": "editor", "title": "起動.cmd" }, "lines": ["if not exist \"%EXE%\" (", "  dotnet publish src\\SpecViewer.App\\… -o publish", ")", "start \"\" \"%EXE%\""] },
+            { "text": "デスクトップにショートカットを作る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> powershell -ExecutionPolicy Bypass -File tools\\create-shortcut.ps1", "+作成しました: …\\調査結果ビューアー.lnk"], "stamp": "起動" }
+          ],
+          "ok": ["ショートカットにアプリのアイコンが出る"],
+          "pit": ["アイコンを変えたら 起動.cmd /rebuild で publish を作り直す"],
+          "ref": ["entra-ad-spec-viewer\\build\\make-icon.ps1", "entra-ad-spec-viewer\\起動.cmd", "entra-ad-spec-viewer\\tools\\create-shortcut.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "MS Learn との更新確認を足す",
+      "steps": [
+        {
+          "title": "出典ページを取得して日付を突き合わせる",
+          "aim": "出典の URL から ms.date と本文を取り、成果物に書いた更新日と比べて 5 つの状態に分ける。",
+          "screen": { "type": "editor", "title": "src\\SpecViewer.Core\\Learn\\LearnPageFetcher.cs" },
+          "ops": [
+            { "text": "取ってくるものを決める", "columns": ["項目", "取得元"], "rows": [["記事の日付", "meta ms.date"], ["ページ再発行日", "meta updated_at"], ["本文テキスト", "<main> の h1 以降"]] },
+            { "text": "状態を決める", "screen": { "type": "editor", "title": "src\\SpecViewer.Core\\Learn\\LearnModels.cs" }, "lines": ["UpdateStatus.UpToDate => \"最新\",", "UpdateStatus.Outdated => \"更新あり\",", "UpdateStatus.ContentChanged => \"本文変更\",", "UpdateStatus.Unknown => \"日付不明\",", "UpdateStatus.Failed => \"取得失敗\","] },
+            { "text": "基準は ms.date にし、updated_at だけの変化は備考にする", "note": { "title": "updated_at を基準にしない", "text": "テンプレート更新でも動くため、変わっていないページまで更新扱いになる", "tone": "orange" }, "lines": ["備考: ページ再発行あり"], "style": "plain", "stamp": "突き合わせ" }
+          ],
+          "ok": ["ms.date が記載より新しい出典だけが「更新あり」になる"],
+          "pit": ["プロキシ認証が要る環境では取得に失敗する"],
+          "ref": ["entra-ad-spec-viewer\\src\\SpecViewer.Core\\Learn\\LearnPageFetcher.cs", "entra-ad-spec-viewer\\src\\SpecViewer.Core\\Learn\\UpdateChecker.cs", "entra-ad-spec-viewer\\src\\SpecViewer.Core\\Learn\\LearnModels.cs"]
+        },
+        {
+          "title": "スナップショットを残して本文の差分を出す",
+          "aim": "出典ごとに直近 5 世代の本文を残し、前回取得時からの行差分を出せるようにする。",
+          "screen": { "type": "editor", "title": "src\\SpecViewer.Core\\Learn\\SnapshotStore.cs" },
+          "ops": [
+            { "text": "1 出典につき直近 5 世代までにする", "lines": ["public const int HistoryLimit = 5;"] },
+            { "text": "データセットごとにフォルダーを分ける", "lines": ["%LOCALAPPDATA%\\SpecViewer\\snapshots\\", "  <フォルダー名>_<編番号>\\<出典ID>.json"], "style": "plain" },
+            { "text": "本文が同じなら世代を増やさず日時だけ更新する", "mark": "同じ本文で世代を埋めない", "lines": ["本文が前回と同じ → 日時だけ更新"], "style": "bullets" },
+            { "text": "TextDiff で行差分を出す", "files": ["TextDiff.cs"], "stamp": "5 世代" }
+          ],
+          "ok": ["2 回目の取得で「本文変更」の行に差分が出る"],
+          "pit": ["初回取得は比べる相手が無いので差分は出ない"],
+          "ref": ["entra-ad-spec-viewer\\src\\SpecViewer.Core\\Learn\\SnapshotStore.cs", "entra-ad-spec-viewer\\src\\SpecViewer.Core\\Learn\\TextDiff.cs"]
+        },
+        {
+          "title": "⑥ タブから取得し、日付を HTML に書き戻す",
+          "aim": "［最新情報を取得］のときだけ通信し、更新のあった出典の「文書更新日」セルだけを、元の書き方のまま書き換える。",
+          "screen": { "type": "viewer", "title": "⑥ 更新確認（MS Learn）" },
+          "ops": [
+            { "text": "1 件ごとの間隔を決めて取得する", "fields": [ { "label": "間隔（ms）", "value": "400" } ], "button": "最新情報を取得", "click": "クリック" },
+            { "text": "出典ごとの状態を並べる", "progress": "取得" },
+            { "text": "［日付を HTML に反映］を押す", "button": "日付を HTML に反映", "screen": { "type": "dialog", "title": "確認" }, "lines": ["文書更新日のセルだけを書き換えます", "書き換え前に .bak_yyyyMMddHHmmss を作ります"] },
+            { "text": "元のセルの区切りと改行を引き継ぐ", "screen": { "type": "editor", "title": "src\\SpecViewer.Core\\Learn\\SourceDateUpdater.cs" }, "lines": ["2024-12-19<br>（更新 2026-08-31）", "2026-06-23<br>(2026-08-14)", "2026-08-11／2026-09-09"], "style": "plain", "mark": "書き方を壊さない", "stamp": "日付だけ反映" }
+          ],
+          "ok": ["本文とパラメータの値は書き換わっていない", ".bak_ のバックアップができている"],
+          "pit": ["値まで自動で直さない。どう直すかは人が判断する"],
+          "ref": ["entra-ad-spec-viewer\\src\\SpecViewer.App\\Controls\\UpdateCheckView.cs", "entra-ad-spec-viewer\\src\\SpecViewer.Core\\Learn\\SourceDateUpdater.cs"]
+        }
+      ]
+    },
+    {
+      "title": "CLI で全フォルダーを確かめる",
+      "steps": [
+        {
+          "title": "画面なしで更新確認と日付反映をする",
+          "aim": "画面と同じ Core を呼ぶ CLI を作り、全フォルダーの更新確認と日付の反映をまとめて行えるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - コマンド プロンプト（entra-ad-spec-viewer）" },
+          "ops": [
+            { "text": "CLI をビルドする", "lines": ["> dotnet build tools\\SpecViewer.Cli\\SpecViewer.Cli.csproj"] },
+            { "text": "全フォルダーを確認して CSV に出す", "lines": ["> SpecViewer.Cli.exe check --delay 300 --csv build\\update-check-all.csv", "  出典  21 / 更新あり  0 / 本文変更  0", "+CSV を書き出しました"] },
+            { "text": "まず --dry-run で反映内容を見る", "lines": ["> SpecViewer.Cli.exe apply-date --folder entra-ad-spec-sheets --source S-10 --dry-run"] },
+            { "text": "更新ありの出典をまとめて反映する", "lines": ["> SpecViewer.Cli.exe apply-date --folder all --source all"], "mark": "1 ファイルにバックアップ 1 つ", "stamp": "全フォルダー" }
+          ],
+          "ok": ["update-check-all.csv に全フォルダーの状態と影響パラメータが並ぶ"],
+          "pit": ["反映の前に必ず --dry-run で確かめる"],
+          "ref": ["entra-ad-spec-viewer\\tools\\SpecViewer.Cli\\Program.cs", "entra-ad-spec-viewer\\build\\update-check-all.csv"]
+        },
+        {
+          "title": "記録した値が本文に残っているかを照合する",
+          "aim": "日付を直しただけでは本文が古いままなので、値の数字と英字語が取得し直した本文にあるかを見て 3 つに分ける。",
+          "screen": { "type": "terminal", "title": "ターミナル - コマンド プロンプト（entra-ad-spec-viewer）" },
+          "ops": [
+            { "text": "通信せずに照合する", "lines": ["> SpecViewer.Cli.exe verify --folder mde --all-sources --csv build\\値の照合.csv"] },
+            { "text": "表記違いで要確認が増えないよう照合語を絞る", "screen": { "type": "editor", "title": "src\\SpecViewer.Core\\Learn\\ValueVerifier.cs" }, "lines": ["日付は照合語にしない", "2 桁以下の数字は使わない", "ドメインと URL は外す", "M365 → Microsoft 365、HKLM → HKEY_LOCAL_MACHINE", "50,000,000 と 50 million を同じに扱う"], "style": "bullets" },
+            { "text": "全 12 フォルダーの結果をまとめる", "screen": { "type": "doc", "title": "build\\値の照合_報告.md" }, "columns": ["判定", "件数"], "rows": [["+一致", "3,974"], ["照合語なし", "1,932"], ["本文なし", "221"], ["?要確認", "344"]], "stamp": "6,471 行" }
+          ],
+          "ok": ["要確認の内訳（目次ページの出典 68 件など）が報告にある"],
+          "pit": ["新しい値は決めない。消えていたら原典を読んで人が直す", "1 行に複数の出典があるときは、すべての本文を見る"],
+          "ref": ["entra-ad-spec-viewer\\src\\SpecViewer.Core\\Learn\\ValueVerifier.cs", "entra-ad-spec-viewer\\build\\値の照合_報告.md"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて記録する",
+      "steps": [
+        {
+          "title": "実データでテストする",
+          "aim": "パーサー・集計・期日・検索・CSV に加えて、実際の 12 フォルダーの件数と更新確認をテストで固める。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（entra-ad-spec-viewer）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet test tests\\SpecViewer.Tests\\SpecViewer.Tests.csproj"], "progress": "テスト 177 件" },
+            { "text": "entra-ad-spec-sheets の件数を確かめる", "columns": ["項目", "期待値"], "rows": [["章 / 表", "20 / 22"], ["パラメータ / 区分", "355 / 17"], ["出典", "47"], ["未確認 / 変更不可", "5 / 13"]] },
+            { "text": "ほかのフォルダーの既知の件数と一致させる", "lines": ["configmgr 626/57・fabric 570/60・mde 607/61", "oracle の出典を 66 → 79 に更新"], "style": "bullets" },
+            { "text": "合格を確かめる", "lines": ["+成功! -失敗: 0、合格: 177"], "stamp": "テスト合格" }
+          ],
+          "ok": ["パラメータの出典 ID がすべて出典一覧にある"],
+          "pit": ["成果物に出典を足したら既知の件数も直す", "実データが無い環境ではその分のテストを読み飛ばす"],
+          "ref": ["entra-ad-spec-viewer\\tests\\SpecViewer.Tests\\AnalysisAndRealDataTests.cs", "entra-ad-spec-viewer\\tests\\SpecViewer.Tests\\LearnUpdateTests.cs", "entra-ad-spec-viewer\\tests\\SpecViewer.Tests\\ParserTests.cs"]
+        },
+        {
+          "title": "画面を撮影して README にまとめる",
+          "aim": "UI Automation でタブを切り替えて撮影し、使い方・読めるデータ・制限事項を README に残す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（entra-ad-spec-viewer）" },
+          "ops": [
+            { "text": "各タブを切り替えて PrintWindow で撮る", "lines": ["> powershell -File tools\\capture.ps1", "> powershell -File tools\\capture-scenarios.ps1", "> powershell -File tools\\capture-update-check.ps1"] },
+            { "text": "撮った画像を確かめる", "screen": { "type": "explorer", "title": "build\\screenshots" }, "files": ["01_① 概要.png", "02_② 技術仕様書.png", "03_③ パラメータ.png", "09_横断検索_結果.png", "12_別データセット_Fabric_概要.png", "16_更新確認_取得後.png"] },
+            { "text": "README に章立てをそろえる", "screen": { "type": "doc", "title": "README.md" }, "lines": ["1. 動かし方　2. 画面構成", "3. 更新確認　4. 読み込めるデータ", "5. 構成　6. ビルドとテスト　7. 制限事項"], "stamp": "完成" }
+          ],
+          "ok": ["README の件数表が dataset-probe.txt と一致する"],
+          "pit": ["読み取り専用であること・通信するのは ⑥ だけであることを明記する"],
+          "ref": ["entra-ad-spec-viewer\\tools\\capture.ps1", "entra-ad-spec-viewer\\tools\\capture-update-check.ps1", "entra-ad-spec-viewer\\README.md"]
+        }
+      ]
+    }
+  ]
+}

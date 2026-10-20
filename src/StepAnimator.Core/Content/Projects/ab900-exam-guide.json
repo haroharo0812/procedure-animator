@@ -1,0 +1,169 @@
+{
+  "id": "ab900-exam-guide",
+  "title": "AB-900 合格対策ガイド（解説編・出題編）",
+  "category": "学習ガイド・試験対策",
+  "kind": "research",
+  "summary": "AB-900（Copilot とエージェント管理の基礎）の公式 Study Guide に沿って全サブスキルの解説編を書き、採点つきの出題編に第 1 回・第 2 回の計 78 問を足し、運用方針を README にまとめた流れ",
+  "tech": ["HTML", "CSS", "JavaScript", "Markdown", "Microsoft Learn"],
+  "chapters": [
+    {
+      "title": "目的と範囲を決める",
+      "steps": [
+        {
+          "title": "公式 Study Guide と認定ページを確かめる",
+          "aim": "準拠する Study Guide の改訂日と、試験の基本情報・出題比率を公式ページで確かめる。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/…/study-guides/ab-900" },
+          "ops": [
+            { "text": "Study Guide の改訂日を確かめる", "heading": "■ 準拠元", "lines": ["Skills measured as of July 22, 2026", "作成時点の最新改訂版（2026-07-26 確認）"] },
+            { "text": "試験の基本情報を表に控える", "columns": ["項目", "値"], "rows": [["合格点", "700 / 1000 点"], ["試験時間", "45 分"], ["提供言語", "!英語のみ"], ["有効期限", "+失効なし"], ["問題数", "?公式非公表"]] },
+            { "text": "3 つのドメインの出題比率を控える", "columns": ["ドメイン", "比率"], "rows": [["1 中核機能とオブジェクト", "30–35%"], ["2 データ保護・ガバナンス", "+35–40%"], ["3 Copilot・エージェント管理", "25–30%"]], "mark": "最大はドメイン 2", "stamp": "範囲決定" }
+          ],
+          "ok": ["合格点・時間・言語・比率が公式ページと一致する"],
+          "pit": ["英語のみの試験。希望言語がないときは 30 分延長を申請できる点も控える"],
+          "ref": ["ab900-exam-guide\\README.md（2. 試験の基本情報）"]
+        },
+        {
+          "title": "解説と出題をファイルで分ける",
+          "aim": "依頼時の指定に合わせ、解説編と出題編を別の HTML にし、出題編は毎回の依頼で回を足す方式にする。",
+          "screen": { "type": "doc", "title": "構成メモ.md - メモ帳" },
+          "ops": [
+            { "text": "2 つのファイルの役割を決める", "boxes": [ { "title": "ab900-kaisetsu.html", "text": "解説編（全サブスキル）", "tone": "blue" }, { "title": "ab900-mondai.html", "text": "出題編（第 n 回を追加）", "tone": "green" } ] },
+            { "text": "問題の配分を本番比率に合わせると決める", "lines": ["ドメイン1×13／ドメイン2×15／ドメイン3×11", "1 回 39 問前後"] },
+            { "text": "合格レベルの判断基準を決める", "note": { "title": "合格レベル", "text": "全サブスキルを網羅し、正答率 70% 超が安定したら到達と申告", "tone": "orange" }, "stamp": "方針決定" }
+          ],
+          "ok": ["2 ファイルの役割と、回の追加方式が決まっている"],
+          "pit": ["合格レベルの判断は目安。合格を保証するものではないと明記する"],
+          "ref": ["ab900-exam-guide\\README.md（4. 運用方針）"]
+        }
+      ]
+    },
+    {
+      "title": "解説編を書く",
+      "steps": [
+        {
+          "title": "冒頭と試験概要を書く",
+          "aim": "表紙・目次・試験概要の表を置き、解説専用であることと出題編の場所を冒頭で示す。",
+          "screen": { "type": "browser", "title": "ab900-kaisetsu.html" },
+          "ops": [
+            { "text": "表紙に試験名・作成日・準拠元を書く", "heading": "AB-900 合格ガイド【解説編】", "lines": ["作成日：2026年7月26日", "準拠：Skills measured as of July 22, 2026", "演習問題は別ファイル ab900-mondai.html"] },
+            { "text": "目次にドメインとサブスキルを並べる", "style": "tree", "lines": ["試験概要・受験情報", "ドメイン1（1-1〜1-3）", "ドメイン2（2-1〜2-4）", "ドメイン3（3-1〜3-3）", "公式学習リソース / 情報源と信頼度"] },
+            { "text": "試験概要を表にする", "columns": ["項目", "内容"], "rows": [["受験方法", "Pearson VUE / Certiport"], ["再受験", "初回は 24 時間後から"], ["出題対象", "GA 機能が原則"]], "stamp": "冒頭完成" }
+          ],
+          "ok": ["目次から各ドメインへ移動できる"],
+          "pit": ["新しい試験で受験報告が少ない。再現度に限界があることを冒頭に書く"],
+          "ref": ["ab900-exam-guide\\ab900-kaisetsu.html（冒頭・試験概要）"]
+        },
+        {
+          "title": "3 ドメイン 10 サブスキルを書く",
+          "aim": "Study Guide のサブスキルを項目に分け、出題可能性（高・中・低）・試験ポイント・Learn リンクを付ける。",
+          "screen": { "type": "editor", "title": "ab900-kaisetsu.html" },
+          "ops": [
+            { "text": "ドメイン 1 のサブスキルを書く", "columns": ["サブスキル", "主な項目"], "rows": [["1-1 中核オブジェクト", "ライセンス・各管理センター"], ["1-2 セキュリティ原則", "ゼロトラスト・認証方法"], ["1-3 中核セキュリティ", "Entra ID・条件付きアクセス・PIM"]] },
+            { "text": "ドメイン 2 のサブスキルを書く", "columns": ["サブスキル", "主な項目"], "rows": [["2-1 Purview", "秘密度ラベル・保持"], ["2-2 Copilot のデータ", "Graph グラウンディング"], ["2-3 リスクの特定", "DLP アラート・DSPM for AI"], ["2-4 過剰共有", "DAG レポート・SAM"]] },
+            { "text": "ドメイン 3 のサブスキルを書く", "columns": ["サブスキル", "主な項目"], "rows": [["3-1 機能理解", "Researcher・Analyst・PAYG"], ["3-2 Copilot 管理", "ライセンス・利用状況"], ["3-3 エージェント管理", "アクセス・承認・監視"]] },
+            { "text": "項目ごとに英語名と出題可能性を付ける", "style": "code", "lines": ["<h4>DSPM for AI による AI アクティビティ…", "  (DSPM for AI)", "  <span class=\"lv h\">出題可能性：高</span></h4>"], "mark": "小見出し 53 項目", "stamp": "本文完成" }
+          ],
+          "ok": ["10 のサブスキルすべてに項目と Learn リンクがある"],
+          "pit": ["英語のみの試験なので、項目名に英語名を必ず併記する"],
+          "ref": ["ab900-exam-guide\\ab900-kaisetsu.html"]
+        },
+        {
+          "title": "学習リソースと信頼度の注記を書く",
+          "aim": "公式学習パス・練習アセスメント・サンドボックスを並べ、推定を含む部分を巻末で明示する。",
+          "screen": { "type": "doc", "title": "ab900-kaisetsu.html（巻末）" },
+          "ops": [
+            { "text": "公式学習リソースを並べる", "heading": "■ 公式学習リソース（確認済みリンク）", "lines": ["公式学習パス 2 本・計 6 モジュール", "無料の公式練習アセスメント", "試験サンドボックス"] },
+            { "text": "情報源と信頼度を書き分ける", "boxes": [ { "title": "直接確認済み", "text": "Study Guide・認定ページ", "tone": "green" }, { "title": "AI の推定", "text": "出題可能性レベル", "tone": "orange" } ] },
+            { "text": "フッターに準拠元を書く", "lines": ["2026年7月26日作成", "出典：Microsoft Learn 公式 Study Guide／認定ページ"], "stamp": "解説編完成" }
+          ],
+          "ok": ["推定を含む情報が、どれか分かるように書かれている"],
+          "pit": ["Learn の URL は変わりやすい。Learn 内検索のリンクも併記する"],
+          "ref": ["ab900-exam-guide\\ab900-kaisetsu.html（公式学習リソース）"]
+        }
+      ]
+    },
+    {
+      "title": "出題編を作る",
+      "steps": [
+        {
+          "title": "第 1 回 39 問と採点のしくみを作る",
+          "aim": "問題を JavaScript の配列に書き、全回を通し番号で描いて一括採点するしくみを作る。",
+          "screen": { "type": "editor", "title": "ab900-mondai.html" },
+          "ops": [
+            { "text": "第 1 回の問題を DAY1 に書く", "style": "code", "lines": ["const DAY1 = [", " {d:\"D1\", type:\"single\",", "  q:\"…\", en:\"…\", opts:[…],", "  a:[1], exp:\"…\"},"] },
+            { "text": "全ドメインの中核論点を本番比率で出す", "columns": ["ドメイン", "第1回"], "rows": [["D1", "13 問"], ["D2", "15 問"], ["D3", "11 問"]] },
+            { "text": "描画と採点 grade() を書く", "style": "code", "lines": ["QUESTIONS.forEach(set=>{ … GIDX++ … });", "function grade(){ …全回を一括採点… }"], "mark": "通し番号方式" },
+            { "text": "第 1 回を登録する", "style": "code", "lines": ["{day:\"第1回\", list:DAY1, mount:\"quiz-day1\"}"], "stamp": "第1回 39問" }
+          ],
+          "ok": ["採点すると正答率・正誤マーク・全解説が出る"],
+          "pit": ["設問には英語キーワードを併記する（本試験は英語のみ）"],
+          "ref": ["ab900-exam-guide\\ab900-mondai.html（DAY1・grade）"]
+        },
+        {
+          "title": "第 2 回 39 問を足す",
+          "aim": "第 1 回で扱わなかった領域を重点に 39 問を書き、配列を足すだけで採点まで動くことを確かめる。",
+          "screen": { "type": "editor", "title": "ab900-mondai.html" },
+          "ops": [
+            { "text": "第 1 回で足りない領域を洗い出す", "lines": ["管理センター対応付け・Teams のグループとチャネル", "MDM/MAM・監査 Standard/Premium", "暗号化・Customer Lockbox・情報バリア", "エージェント種別・棚卸し"] },
+            { "text": "DAY2 に 39 問を書く", "style": "code", "lines": ["const DAY2 = [", "  // ドメイン1×13／2×15／3×11", "];"] },
+            { "text": "QUESTIONS と本文の枠に第 2 回を足す", "style": "code", "lines": ["{day:\"第2回\", list:DAY2, mount:\"quiz-day2\"}", "<div class=\"dayblock\"> … <div id=\"quiz-day2\">"], "mark": "grade() は変えない" },
+            { "text": "収録数を数える", "columns": ["形式", "問数"], "rows": [["択一", "67"], ["複数選択", "3"], ["はい/いいえ", "8"], ["合計", "+78"]], "stamp": "計 78 問" }
+          ],
+          "ok": ["第 1 回と第 2 回の 78 問が通し番号で並ぶ"],
+          "pit": ["mount の id と本文の div の id がずれると、その回が表示されない"],
+          "ref": ["ab900-exam-guide\\ab900-mondai.html（DAY2・QUESTIONS）"]
+        }
+      ]
+    },
+    {
+      "title": "解いて確かめる",
+      "steps": [
+        {
+          "title": "ブラウザーで解いて採点を確かめる",
+          "aim": "2 回分を通して解き、採点結果と 70% の合格ラインの表示を確かめる。",
+          "screen": { "type": "browser", "title": "ab900-mondai.html" },
+          "ops": [
+            { "text": "回ごとの見出しで配分を確かめる", "lines": ["第1回（2026年7月26日）全39問", "第2回（2026年7月27日）全39問"] },
+            { "text": "択一・複数選択・はい/いいえに答える", "checks": ["-A. 各ユーザーに個別に割り当てる", "B. グループベースライセンスを使う"] },
+            { "text": "「採点する」を押す", "button": "採点する", "click": "クリック" },
+            { "text": "正答率と合格ラインを確かめる", "lines": ["+結果：n / 78 問正解（n%）", "目安：本番合格ライン 70%（700/1000 点）"], "stamp": "採点確認" }
+          ],
+          "ok": ["78 問すべての解説が開き、正答率が出る"],
+          "pit": ["現時点は第 2 回まで。全サブスキル網羅前なので合格レベルは未達とする"],
+          "ref": ["ab900-exam-guide\\ab900-mondai.html"]
+        }
+      ]
+    },
+    {
+      "title": "運用を文書にまとめる",
+      "steps": [
+        {
+          "title": "README に成果物と運用方針を書く",
+          "aim": "成果物一覧・試験情報・使い方・運用方針・問題の足し方・情報源を 6 章の README にまとめる。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "章立てを決める", "style": "tree", "lines": ["1. 成果物一覧", "2. 試験の基本情報", "3. 使い方", "4. 運用方針（継続タスク）", "5. 技術メモ（問題追加の手順）", "6. 情報源と信頼度"] },
+            { "text": "収録状況を表にする", "columns": ["回", "追加日", "問題数"], "rows": [["第1回", "2026-07-26", "39 問"], ["第2回", "2026-07-27", "39 問"]] },
+            { "text": "問題の足し方を 4 手順で書く", "lines": ["① <script> に DAY3 = [ … ] を足す", "② QUESTIONS に第3回を登録する", "③ 本文に dayblock と quiz-day3 を足す", "④ grade() は変えない"], "mark": "次の回を足す手順", "stamp": "README 完成" }
+          ],
+          "ok": ["README だけ読めば第 3 回を足せる"],
+          "pit": ["次回の追加候補（eDiscovery など）も書いておくと引き継ぎやすい"],
+          "ref": ["ab900-exam-guide\\README.md"]
+        },
+        {
+          "title": "業務用の写しを置いて取り込む",
+          "aim": "README と同じ内容を業務の範囲学習用のファイル名でも置き、フォルダーを Git に取り込む。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\ab900-exam-guide" },
+          "ops": [
+            { "text": "README を ④業務対象試験範囲学習.md に写す", "files": ["README.md", "④業務対象試験範囲学習.md"], "mark": "中身は同じ" },
+            { "text": "フォルダーの中身を確かめる", "files": [".gitattributes", ".gitignore", "ab900-kaisetsu.html", "ab900-mondai.html"] },
+            { "text": "コミットを確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> git log --oneline", "f323a02 初期取り込み"], "stamp": "完了" }
+          ],
+          "ok": ["2 つの md の中身が同じになっている"],
+          "pit": ["片方だけ直すと内容がずれる。直したら両方を写し直す"],
+          "ref": ["ab900-exam-guide\\④業務対象試験範囲学習.md", "ab900-exam-guide\\README.md"]
+        }
+      ]
+    }
+  ]
+}

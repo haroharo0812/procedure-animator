@@ -1,0 +1,182 @@
+{
+  "id": "dynamics365-spec-sheets",
+  "title": "Dynamics 365 仕様調査 成果物（本編・Power Platform 観点編）",
+  "category": "技術仕様書・パラメータシート",
+  "kind": "research",
+  "summary": "Learn とライセンスガイド PDF の一次情報 69 件だけを根拠に、本編と Power Platform 観点編の 2 系統 × 3 冊（パラメータ計 748 項目）を作り、更新チェックで見つけた 3 ページを第 1.1 版に反映した流れ",
+  "tech": ["HTML", "CSS", "JavaScript", "Word", "Excel", "Microsoft Learn", "PDF"],
+  "chapters": [
+    {
+      "title": "調査の範囲と構成を決める",
+      "steps": [
+        {
+          "title": "本編と Power Platform 観点編の 2 系統に分ける",
+          "aim": "Dynamics 365 全体と、Power Platform 側で起きる論点を別の冊子にし、それぞれ 3 冊構成にする。",
+          "screen": { "type": "doc", "title": "調査メモ.md - メモ帳" },
+          "ops": [
+            { "text": "本編の対象を書く", "heading": "■ 本編：Dynamics 365", "lines": ["ライセンス体系・2 つの技術基盤・容量", "更新サイクル・セキュリティ・アプリ別仕様"] },
+            { "text": "別編の対象を書く", "heading": "■ 別編：Power Platform 観点", "lines": ["同梱の使用権・環境・容量・統制", "Power Apps／Automate／Pages／Copilot Studio"] },
+            { "text": "2 系統 × 3 冊の構成にする", "columns": ["番号", "冊子"], "rows": [["01／04", "技術仕様書"], ["02／05", "パラメータシート"], ["03／06", "出典一覧表"]] },
+            { "text": "ファイル名に系統の略号を入れる", "files": ["01_d365_technical_spec.html", "04_pp_technical_spec.html"], "stamp": "6 冊" }
+          ],
+          "ok": ["本編と観点編の対象と、6 冊のファイル名が決まっている"],
+          "pit": ["2 系統の境目があいまいだと同じ値を両方に書く。観点編は Power Platform 側の論点に絞る"],
+          "ref": ["dynamics365-spec-sheets\\index.html（成果物の構成）", "dynamics365-spec-sheets\\README.md"]
+        },
+        {
+          "title": "一次情報と表記の決まりを決める",
+          "aim": "根拠を Learn とライセンスガイド PDF に限り、未確認・食い違い・注意喚起の書き方を先にそろえる。",
+          "screen": { "type": "doc", "title": "調査メモ.md - メモ帳" },
+          "ops": [
+            { "text": "根拠にする情報源を決める", "columns": ["情報源", "例"], "rows": [["+Microsoft Learn", "learn.microsoft.com"], ["+ライセンスガイド PDF", "Dynamics 365 Licensing Guide"]] },
+            { "text": "記載の無い値と食い違う値の扱いを決める", "lines": ["数値の記載が無い → 「未確認」（赤字）", "公式どうしで食い違う → 両方を併記"], "style": "plain" },
+            { "text": "表記の決まりを書く", "columns": ["表記", "意味"], "rows": [["!未確認", "公式に記載が無い"], ["太字", "設計・見積りへの影響が大きい"], ["【重要】", "不可逆・停止を伴う"], ["【注意】【補足】", "本文中の注意喚起"]] },
+            { "text": "調査基準日を決める（初版 2026-09-20）", "stamp": "決まり" }
+          ],
+          "ok": ["README の「読み方」に書く 4 つの表記が決まっている"],
+          "pit": ["推測値で埋めない。記載が無ければ未確認、食い違えば両方を書く"],
+          "ref": ["dynamics365-spec-sheets\\README.md（読み方）"]
+        }
+      ]
+    },
+    {
+      "title": "出典を集める",
+      "steps": [
+        {
+          "title": "Learn と PDF から本文を取得する",
+          "aim": "値の根拠になるページと PDF の本文を実際に読み、本編 41 件・観点編 28 件の出典を集める。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/en-us/power-platform/admin/…" },
+          "ops": [
+            { "text": "本編の主な出典を読む", "columns": ["No.", "ページ名"], "rows": [["1", "What is Dynamics 365?"], ["2", "Licensing Guide｜March 2026（PDF）"], ["3", "Requests limits and allocations"], ["4", "Service protection API limits"]] },
+            { "text": "PDF はダウンロードして本文テキストを抽出する", "files": ["Dynamics-365-Licensing-Guide-March-2026-PUB.pdf"], "note": { "title": "全 73 ページ", "text": "表も含めて内容を確かめる", "tone": "orange" } },
+            { "text": "観点編の出典を集める", "columns": ["No.", "ページ名"], "rows": [["1", "Power Platform Licensing Guide（PDF）"], ["8", "Power Platform environments overview"], ["9", "Managed environments overview"]], "stamp": "41 ＋ 28 件" }
+          ],
+          "ok": ["本編 41 件・観点編 28 件の本文を読んである"],
+          "pit": ["PDF は版名（March 2026・September 2026 など）で特定する。出典名に版名とページ数を書く"],
+          "ref": ["dynamics365-spec-sheets\\03_d365_sources.html", "dynamics365-spec-sheets\\06_pp_sources.html"]
+        },
+        {
+          "title": "出典一覧表を 2 冊作る",
+          "aim": "1 件 1 行で、ページ名・URL・確認した内容・参照区分を並べ、キーワードで絞れるようにする。",
+          "screen": { "type": "editor", "title": "03_d365_sources.html" },
+          "ops": [
+            { "text": "表の列を決める", "columns": ["No.", "ページ名", "確認した内容", "参照区分"], "rows": [["3", "Requests limits …", "PPR の 24 時間上限", "B, F／第6章"], ["4", "Service protection …", "5 分 6,000 件ほか", "G／第7章"]] },
+            { "text": "参照区分に区分記号と章番号を書く", "lines": ["A〜R … パラメータシートの区分", "第○章 … 技術仕様書の章"], "style": "plain" },
+            { "text": "キーワード絞り込みを付ける", "fields": [ { "label": "キーワード", "value": "capacity" } ], "stamp": "2 冊" }
+          ],
+          "ok": ["03 に 41 行、06 に 28 行があり、すべてに参照区分がある"],
+          "pit": ["観点編の番号は観点編の中での通し番号。本編の番号と混同しない"],
+          "ref": ["dynamics365-spec-sheets\\03_d365_sources.html", "dynamics365-spec-sheets\\06_pp_sources.html"]
+        }
+      ]
+    },
+    {
+      "title": "パラメータシートを作る",
+      "steps": [
+        {
+          "title": "本編を 18 区分 447 項目で作る",
+          "aim": "ライセンスから Copilot まで A〜R の 18 区分に分け、項目・値・備考・出典番号を 1 行ずつ入れる。",
+          "screen": { "type": "editor", "title": "02_d365_parameter_sheet.html" },
+          "ops": [
+            { "text": "A〜R の区分を決める", "columns": ["区分", "名前", "項目"], "rows": [["A", "ライセンス体系", "36"], ["F", "Power Platform リクエスト", "32"], ["G", "サービス保護制限", "18"], ["J", "LCS → PPAC 移行", "17"], ["R", "Copilot・所在地・日付", "30"]] },
+            { "text": "1 行ずつ記入する", "columns": ["No.", "項目", "値・仕様", "出典"], "rows": [["A-1", "ライセンス単位", "ユーザー／デバイス／テナント", "2"], ["A-2", "Base ライセンス", "最初の 1 本", "2"]] },
+            { "text": "キーワード絞り込みを付ける", "fields": [ { "label": "キーワード", "value": "AOS" } ], "stamp": "447 項目" }
+          ],
+          "ok": ["18 区分の項目数の合計が 447"],
+          "pit": ["Base と Attach のように条件の付く値は、備考に条件を書く"],
+          "ref": ["dynamics365-spec-sheets\\02_d365_parameter_sheet.html"]
+        },
+        {
+          "title": "観点編を 14 区分 301 項目で作る",
+          "aim": "Power Platform 側の使用権・環境・容量・統制を A〜N の 14 区分にまとめる。",
+          "screen": { "type": "editor", "title": "05_pp_parameter_sheet.html" },
+          "ops": [
+            { "text": "A〜N の区分を決める", "columns": ["区分", "名前", "項目"], "rows": [["A", "同梱される使用権", "26"], ["E", "Power Automate 観点", "32"], ["I", "PPR 配分", "29"], ["N", "長期保持・管理・日付", "20"]] },
+            { "text": "アプリごとの使用権を 1 行ずつ書く", "columns": ["No.", "項目", "値・仕様"], "rows": [["A-4", "BC Premium／Essentials", "Apps・Automate・Pages あり"], ["A-9", "Customer Service Pro", "Apps・Pages なし"]] },
+            { "text": "2 冊の合計を数える", "boxes": [ { "title": "本編 447", "tone": "blue" }, { "title": "観点編 301", "tone": "green" }, { "title": "計 748 項目", "tone": "orange" } ], "flow": true, "stamp": "301 項目" }
+          ],
+          "ok": ["14 区分の合計が 301、2 冊で 748"],
+          "pit": ["本編と同じ値（例：サービス保護制限）は両方で同じ出典・同じ書き方にそろえる"],
+          "ref": ["dynamics365-spec-sheets\\05_pp_parameter_sheet.html"]
+        }
+      ]
+    },
+    {
+      "title": "技術仕様書を書く",
+      "steps": [
+        {
+          "title": "本編 24 章を書く",
+          "aim": "全体像 → 技術基盤 → ライセンス・容量 → 環境・更新 → セキュリティ → アプリ別 → 廃止予定の順に書く。",
+          "screen": { "type": "editor", "title": "01_d365_technical_spec.html（目次）" },
+          "ops": [
+            { "text": "前半に構成とライセンスを置く", "lines": ["第2章 2 つの技術基盤", "第3章 ライセンス体系（Base + Attach）", "第6章 PPR と 24 時間上限"], "style": "plain" },
+            { "text": "中盤に環境と更新を置く", "lines": ["第8章 環境（統合環境 UPE／USE／UDE）", "第9章 LCS → PPAC への移行", "第11章 One Version と版数ライフサイクル"], "style": "plain" },
+            { "text": "後半にアプリ別と未確認を置く", "lines": ["第18章 Sales／Customer Service", "第22章 Business Central", "*第24章 データ所在地・廃止予定・未確認事項"], "style": "plain" },
+            { "text": "冒頭に「本書の方針」の箱を置く", "boxes": [ { "title": "本書の方針", "text": "一次情報のみ・基準日・未確認の扱い", "tone": "blue" } ], "stamp": "24 章" }
+          ],
+          "ok": ["目次に 24 章が並び、冒頭に方針がある"],
+          "pit": ["2 つの技術基盤（Dataverse 系と F&O 系）を混ぜて書かない。章の中で必ず分ける"],
+          "ref": ["dynamics365-spec-sheets\\01_d365_technical_spec.html"]
+        },
+        {
+          "title": "観点編 18 章と入口を書く",
+          "aim": "Power Platform の各製品の観点で 18 章を書き、6 冊への入口となる index.html を作る。",
+          "screen": { "type": "editor", "title": "04_pp_technical_spec.html（目次）" },
+          "ops": [
+            { "text": "観点編の章を並べる", "lines": ["第1章 Dynamics 365 と Power Platform の関係", "第4章 同梱される Power Platform 使用権", "第10章 PPR の配分設計", "第18章 設計時の注意点と未確認事項"], "style": "plain" },
+            { "text": "index.html に 6 冊の規模を並べる", "screen": { "type": "browser", "title": "dynamics365-spec-sheets/index.html" }, "columns": ["冊子", "規模"], "rows": [["技術仕様書", "全 24 章"], ["パラメータシート", "18 区分・447 項目"], ["出典一覧表", "41 件"], ["観点編 技術仕様書", "全 18 章"], ["観点編 パラメータ", "14 区分・301 項目"], ["観点編 出典", "28 件"]] },
+            { "text": "主要な前提変更の節を足す", "lines": ["調査で判明した主要な前提変更（2026年9月時点）"], "stamp": "入口" }
+          ],
+          "ok": ["index.html から 6 冊が開け、規模が各冊子と同じ"],
+          "pit": ["本編と観点編で同じ論点の章がある（PPR・容量）。本文の値は両方そろえる"],
+          "ref": ["dynamics365-spec-sheets\\04_pp_technical_spec.html", "dynamics365-spec-sheets\\index.html"]
+        },
+        {
+          "title": "Word・Excel 版を作る",
+          "aim": "技術仕様書 2 冊を表紙・目次付きの Word に、パラメータシート 2 冊を区分別シートの Excel にする。",
+          "screen": { "type": "explorer", "title": "Desktop\\Calude\\dynamics365-spec-sheets" },
+          "ops": [
+            { "text": "技術仕様書を Word にする", "files": ["01_Dynamics365_技術仕様書.docx", "04_Dynamics365_技術仕様書_PowerPlatform観点編.docx"], "boxes": [ { "title": "表紙・改訂履歴", "tone": "blue" }, { "title": "目次フィールド", "tone": "gray" }, { "title": "付録A 出典一覧表", "tone": "orange" } ] },
+            { "text": "パラメータシートを Excel にする", "files": ["02_Dynamics365_パラメータシート.xlsx", "05_…_PowerPlatform観点編.xlsx"], "columns": ["シート", "中身"], "rows": [["表紙・目次", "シートへのリンク"], ["全項目一覧", "オートフィルター"], ["A_…〜R_…", "区分別"], ["出典一覧", "出典"]] },
+            { "text": "印刷を A4 横・見出し行の繰り返しにする", "checks": ["A4 横", "横方向に 1 ページに収める", "見出し行を繰り返す"], "stamp": "Word・Excel" }
+          ],
+          "ok": ["Word 2 冊と Excel 2 冊があり、Excel の全項目一覧の件数が HTML と同じ"],
+          "pit": ["Word の目次はフィールド。開いたら［参考資料］→［目次の更新］（F9）で作り直す"],
+          "ref": ["dynamics365-spec-sheets\\02_Dynamics365_パラメータシート.xlsx", "dynamics365-spec-sheets\\01_Dynamics365_技術仕様書.docx"]
+        }
+      ]
+    },
+    {
+      "title": "第 1.1 版に更新する",
+      "steps": [
+        {
+          "title": "更新チェックで変わったページを洗い出す",
+          "aim": "専用ビューアーの更新チェックで 69 件を取り直し、基準日より後に更新されたページを見つける。",
+          "screen": { "type": "terminal", "title": "ターミナル - dynamics365-spec-viewer" },
+          "ops": [
+            { "text": "d365speccheck で全 69 件を取り直す", "lines": ["> d365speccheck --folder dynamics365-spec-sheets"] },
+            { "text": "判定を読む", "columns": ["判定", "意味"], "rows": [["!基準日より新しい", "公開側の更新日が基準日より後"], ["?本文が変化", "前回取得とハッシュが違う"], ["!取得失敗", "HTTP エラー・タイムアウト"]] },
+            { "text": "基準日より新しい 3 ページを確かめる", "columns": ["出典", "ページ"], "rows": [["3", "Requests limits and allocations"], ["9", "LCS project creation freeze"], ["28", "Security concepts in Dataverse"]], "stamp": "3 ページ" }
+          ],
+          "ok": ["読み直すべき 3 ページが分かっている"],
+          "pit": ["タスクスケジューラで毎日実行できる。要確認が出たときだけメールで知らせる設定にする"],
+          "ref": ["dynamics365-spec-viewer\\README.md（最新情報の更新）"]
+        },
+        {
+          "title": "3 ページの内容を本編・観点編に反映する",
+          "aim": "変わった内容を両系統の章とパラメータに反映し、基準日を進めて第 1.1 版にする。",
+          "screen": { "type": "editor", "title": "02_d365_parameter_sheet.html" },
+          "ops": [
+            { "text": "出典 3 の変更を反映する", "lines": ["per flow プランはレガシー、後継は Process", "250,000 件/24 時間・1 フローに最大 10 本", "PPR 容量アドオンは割り当て不可（修正）"], "style": "plain" },
+            { "text": "出典 9・28 の変更を反映する", "lines": ["環境移行は 2026 年 9 月にパブリックプレビュー", "フィルター付きテーブルレコード所有（プレビュー）"], "style": "plain" },
+            { "text": "調査基準日を進め、改訂履歴に 1 行足す", "columns": ["版", "日付", "内容"], "rows": [["1.0", "2026-09-20", "初版（728 項目）"], ["1.1", "2026-09-29", "+3 ページを反映（748 項目）"]], "mark": "進めないと毎回検出される" },
+            { "text": "HTML・Word・Excel をそろえて記録する", "screen": { "type": "terminal", "title": "ターミナル - dynamics365-spec-sheets" }, "lines": ["> git log --oneline", "5097014 README を追加（成果物一覧・読み方・…）", "5dcf4fb 第1.1版: 更新のあった出典3ページの内容を反映", "c66151b 初期取り込み"], "stamp": "第 1.1 版" }
+          ],
+          "ok": ["基準日が 2026-09-29 になり、改訂履歴と README に第 1.1 版の内容がある"],
+          "pit": ["本編だけ直して観点編を忘れやすい。出典 3 は両方の PPR の章に効く"],
+          "ref": ["dynamics365-spec-sheets\\README.md（改訂履歴・更新の進め方）", "dynamics365-spec-sheets\\02_d365_parameter_sheet.html"]
+        }
+      ]
+    }
+  ]
+}

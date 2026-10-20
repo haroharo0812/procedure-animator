@@ -1,0 +1,193 @@
+{
+  "id": "sensor-ai-home-lab",
+  "title": "センサー AI 実験ラボ 調査・構築提案書（個人実験編）",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "空調メンテナンス業に役立つセンサー×AI を自宅で試すため、国内外の予知保全事例・技術・部材価格を調べて検証し、初期費用 約 1 万円・月額 0 円のラボ構成と、フェーズ 0〜3 の構築手順・安全ルールを HTML の提案書にまとめた流れ",
+  "tech": ["HTML", "Python", "MicroPython", "Docker", "MQTT", "InfluxDB", "Grafana"],
+  "chapters": [
+    {
+      "title": "目的と調べ方を決める",
+      "steps": [
+        {
+          "title": "提案書の性格と調査の進め方を決める",
+          "aim": "会社への提案書ではなく個人ラボの立ち上げ手順書と位置づけ、広く調べてから主張を 1 件ずつ検証する進め方を決める。",
+          "screen": { "type": "doc", "title": "調査計画.md - メモ帳" },
+          "ops": [
+            { "text": "目的を書く", "heading": "■ 目的", "lines": ["空調メンテ業に役立つ「センサー×AI」を", "個人が自宅で最小コストで実験する"] },
+            { "text": "調査の方法を決める", "heading": "■ 調査方法", "lines": ["マルチエージェント Web 調査（10 方面）", "Web 調査 441 回"] },
+            { "text": "主張を敵対的に検証する", "columns": ["検証", "件数"], "rows": [["検証したクレーム", "28"], ["confirmed", "+27"], ["refuted → 訂正", "!1"]] },
+            { "text": "確度のバッジを決める", "boxes": [{ "title": "実ページ確認", "tone": "green" }, { "title": "検索結果ベース", "tone": "blue" }, { "title": "未確認・推定", "tone": "orange" }, { "title": "訂正", "tone": "red" }], "stamp": "方針決定" }
+          ],
+          "ok": ["表紙に作成日（2026-08-28）・調査方法・バッジの凡例がある"],
+          "pit": ["価格は閲覧日時点の参考価格（税込）と必ず書く"],
+          "ref": ["sensor-ai-home-lab\\index.html（表紙）", "sensor-ai-home-lab\\README.md"]
+        }
+      ]
+    },
+    {
+      "title": "調査編 A〜D を書く",
+      "steps": [
+        {
+          "title": "ダイキンの取り組みを一次資料で押さえる",
+          "aim": "最重要ベンチマークとしてダイキンの遠隔監視と AI 故障診断を一次資料で確かめ、商品と価格感を表にする。",
+          "screen": { "type": "browser", "title": "www.daikin.co.jp" },
+          "ops": [
+            { "text": "遠隔監視と AI 診断の歩みを書く", "lines": ["エアネット（1993年〜）遠隔監視×故障予知", "異常前 30 分解析（2022）", "ハイブリッド AI 故障診断（2025）"] },
+            { "text": "公表値を拾う", "boxes": [{ "title": "70%", "text": "遠隔予知できる故障", "tone": "blue" }, { "title": "80%", "text": "年 4 回点検併用の未然防止", "tone": "green" }] },
+            { "text": "商品と価格感を表にする", "columns": ["サービス", "価格（公表分）"], "rows": [["エアネット", "非公表（見積り制）"], ["DK-CONNECT", "edge 39 万円＋月 3,000 円〜"], ["アシスネット", "?年 7,200 円/台（訂正済）"], ["Kirei ウォッチ", "非公表"]], "stamp": "一次資料確認" }
+          ],
+          "ok": ["価格の行に条件（税別・工事費込み など）が書いてある"],
+          "pit": ["アシスネットの料金条件は当初誤り。一次資料の価格欄で直した"],
+          "ref": ["sensor-ai-home-lab\\index.html（1. 調査編A）"]
+        },
+        {
+          "title": "国内外のメーカーと後付けセンサー型を比べる",
+          "aim": "国内メーカー・法制度・欧米大手・スタートアップを並べ、個人ラボの手本になる後付けセンサーの類型を整理する。",
+          "screen": { "type": "doc", "title": "2. 調査編B / 3. 調査編C" },
+          "ops": [
+            { "text": "国内メーカーは同じ構造だと示す", "columns": ["社名", "サービス"], "rows": [["三菱電機", "MELく〜るLINK"], ["日立", "exiida 遠隔監視・予兆診断"], ["パナソニック", "HVAC CLOUD"]] },
+            { "text": "欧米大手の動きを並べる", "columns": ["企業", "取り組み"], "rows": [["Carrier", "Abound＋BluEdge"], ["Trane", "BrainBox AI を買収"], ["Johnson Controls", "OpenBlue"], ["Honeywell", "Forge"]], "clear": true },
+            { "text": "後付けセンサーの 3 類型を置く", "boxes": [{ "title": "① 振動×AI 診断", "text": "Augury など", "tone": "blue" }, { "title": "② 無線レトロフィット", "text": "75F など", "tone": "green" }, { "title": "③ 電流波形", "text": "Verdigris など", "tone": "purple" }], "stamp": "縮小再現の手本" }
+          ],
+          "ok": ["3 類型それぞれに「ラボでの縮小再現」の列がある"],
+          "pit": ["第三者推定の価格は「推定」と分けて書く"],
+          "ref": ["sensor-ai-home-lab\\index.html（2. 調査編B・3. 調査編C）"]
+        },
+        {
+          "title": "技術手法・公開データ・DIY 事例を集める",
+          "aim": "買う前に始められる公開データセットと、再現手順のある DIY 事例を入手先付きで集める。",
+          "screen": { "type": "doc", "title": "4. 調査編D 技術手法" },
+          "ops": [
+            { "text": "異常音のデータセットを表にする", "columns": ["データセット", "入手先"], "rows": [["MIMII（日立）", "Zenodo 3384388"], ["ToyADMOS2（NTT）", "GitHub/Zenodo"], ["DCASE Task 2", "Zenodo＋公式 AE"]] },
+            { "text": "DIY の先行事例を並べる", "lines": ["SORACOM レシピ: モーター音から AI で異常検知", "Edge Impulse: 振動＋異常検知", "DigiKey: ESP32＋加速度計 4 部作"] },
+            { "text": "振動・電流・冷凍サイクルの手法を節に分ける", "files": ["4-2 振動診断（ISO 基準）", "4-3 電流・電力", "4-4 冷凍サイクル簡易診断"], "stamp": "入手先確認済" }
+          ],
+          "ok": ["データセットに入手先（Zenodo の番号など）が書いてある"],
+          "pit": ["MIMII の fan は圧縮で約 10 GB。ダウンロードに時間がかかる"],
+          "ref": ["sensor-ai-home-lab\\index.html（4. 調査編D）"]
+        }
+      ]
+    },
+    {
+      "title": "ラボ構成と購入リストを提案する",
+      "steps": [
+        {
+          "title": "構成方針とフェーズを決める",
+          "aim": "調査結果から、PC を中枢に小型ノードを貼る構成と、0 円から始めるフェーズ 0〜3 を決める。",
+          "screen": { "type": "stage", "title": "0. 結論サマリー 推奨フェーズ構成" },
+          "ops": [
+            { "text": "フェーズを 4 段に並べる", "boxes": [{ "title": "フェーズ0", "text": "PC だけで異常音検知 0 円", "tone": "green" }, { "title": "フェーズ1", "text": "2 ノード 約 1 万円", "tone": "blue" }, { "title": "フェーズ2", "text": "電流＋基盤 ＋約 5 千円", "tone": "purple" }, { "title": "フェーズ3", "text": "熱画像・AI レポート", "tone": "gray" }], "flow": true },
+            { "text": "構成方針を 4 つ書く", "screen": { "type": "doc", "title": "5-1 構成方針" }, "lines": ["中枢は手持ちの Windows PC（Docker＋Python）", "測るのは外側から非侵襲のみ", "被験機は エアコン・扇風機・冷蔵庫 の 3 台", "無線機器は技適取得の正規流通品だけ"] },
+            { "text": "ラズパイ高騰を理由に添える", "note": { "title": "2026年8月の市況", "text": "Pi 5 8GB は約 3.5 万円（発売時の 2 倍超）", "tone": "orange" }, "stamp": "月額 0 円" }
+          ],
+          "ok": ["結論の 1 文が「ラズパイを買う」から始めない、になっている"],
+          "pit": ["冷房データは季節に左右される。扇風機・冷蔵庫で通年試す"],
+          "ref": ["sensor-ai-home-lab\\index.html（0. 結論サマリー・5-1）"]
+        },
+        {
+          "title": "購入リストを型番・価格付きで作る",
+          "aim": "フェーズごとの購入リストを型番・参考価格・購入先・確度付きで作り、買わない品目は理由を書く。",
+          "screen": { "type": "doc", "title": "5-2〜5-5 購入リスト" },
+          "ops": [
+            { "text": "フェーズ1 のリストを作る", "columns": ["品名", "型番", "参考価格"], "rows": [["室外機ノード", "M5StickS3", "4,290円"], ["室内機ノード", "Raspberry Pi Pico 2 W", "1,375円"], ["温度プローブ×4", "DS18B20 防水", "約 2,000円"], ["基準温湿度", "AE-SHT31", "950円"]] },
+            { "text": "フェーズ2 の電流計測を足す", "columns": ["品名", "型番", "確度"], "rows": [["スマートプラグ", "SwitchBot プラグミニ", "?価格未確認"], ["CT クランプ", "SCT-013-030", "+実ページ確認"], ["AD コンバータ", "ADS1115", "+実ページ確認"]], "clear": true },
+            { "text": "あえて買わない品目を書く", "lines": ["!Raspberry Pi 5 8GB/16GB（メモリ高騰）", "!Raspberry Pi Zero 2 W（国内品薄）", "!差圧センサー D6F-PH（生産終了）"], "stamp": "合計 約 1 万円" }
+          ],
+          "ok": ["全品目に購入先と確度のバッジがある"],
+          "pit": ["DS18B20 は偽チップが混じる。届いたら氷水と沸騰水で校正"],
+          "ref": ["sensor-ai-home-lab\\index.html（5-2〜5-5）"]
+        }
+      ]
+    },
+    {
+      "title": "構築手順 Step 0〜7 を書く",
+      "steps": [
+        {
+          "title": "Step 0：PC で異常音検知 AI を動かす",
+          "aim": "部材を買う前に、MIMII の fan の音で、正常音だけで学習する異常検知を PC 上で動かす。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell" },
+          "ops": [
+            { "text": "Python と作業フォルダーを用意する", "lines": ["> winget install Python.Python.3.11", "> mkdir C:\\lab\\sound; cd C:\\lab\\sound", "> python -m venv venv; .\\venv\\Scripts\\Activate.ps1", "> pip install numpy librosa soundfile scikit-learn matplotlib"] },
+            { "text": "log-mel 特徴と IsolationForest で学習する", "screen": { "type": "editor", "title": "anomaly_sound.py" }, "lines": ["def feat(path):", "    y, sr = librosa.load(path, sr=16000)", "    m = librosa.feature.melspectrogram(y=y, sr=sr, n_mels=64)", "    db = librosa.power_to_db(m)", "    return np.hstack([db.mean(axis=1), db.std(axis=1)])", "model = IsolationForest(n_estimators=300).fit(normal)"] },
+            { "text": "AUC で確かめる", "lines": ["print(\"AUC =\", round(roc_auc_score(labels, scores), 3))", "# 0.8 前後出れば成功"], "mark": "DCASE ベースラインは約 0.77" },
+            { "text": "並行してスマホで室外機の正常音を録る", "lines": ["毎日ほぼ同時刻・同位置・30 秒", "20260828_2100_outdoor_normal.m4a"], "style": "plain", "stamp": "費用 0 円" }
+          ],
+          "ok": ["AUC が 0.8 前後になる"],
+          "pit": ["正常音だけで学習する。異常音は評価にしか使わない"],
+          "ref": ["sensor-ai-home-lab\\index.html（6. Step 0）"]
+        },
+        {
+          "title": "Step 1・2：室内機と室外機のノードを作る",
+          "aim": "Pico 2 W と DS18B20×4 で温度差 ΔT を、M5StickS3 で振動と騒音を毎分 MQTT で送る。",
+          "screen": { "type": "editor", "title": "main.py（Pico 2 W / MicroPython）" },
+          "ops": [
+            { "text": "プローブ 4 本を GP22 に並列でつなぐ", "lines": ["赤(VCC)→3V3 / 黒→GND / 黄(DATA)→GP22", "① 吸込 ② 吹出 ③ 液管 ④ ガス管"], "style": "plain" },
+            { "text": "ΔT を計算して送る", "lines": ["ow = ds18x20.DS18X20(onewire.OneWire(machine.Pin(22)))", "ow.convert_temp(); time.sleep_ms(750)", "data[\"dT\"] = round(data[\"suction\"] - data[\"blow\"], 2)", "c.publish(b\"lab/aircon/temp\", json.dumps(data))", "time.sleep(60)"], "style": "code" },
+            { "text": "室外機ノードで振動 RMS を送る", "screen": { "type": "editor", "title": "M5StickS3（UIFlow2）" }, "lines": ["ax, ay, az = Imu.getAccel()", "mag = math.sqrt(ax*ax + ay*ay + az*az) - 1.0", "rms = math.sqrt(s/n)", "c.publish(b\"lab/aircon/vib\", json.dumps({\"rms_g\": rms}))"], "stamp": "2 ノード" }
+          ],
+          "ok": ["冷房時の ΔT の目安が 10℃ 以上と書いてある"],
+          "pit": ["UIFlow2 の API 名は版で変わる。公式ドキュメントで確かめる"],
+          "ref": ["sensor-ai-home-lab\\index.html（6. Step 1・Step 2）"]
+        },
+        {
+          "title": "Step 3・4：電流計測と Docker の基盤を作る",
+          "aim": "電流はスマートプラグ → CT クランプの 2 段階で測り、PC 上に Docker で無料の収集・可視化基盤を立てる。",
+          "screen": { "type": "editor", "title": "docker-compose.yml" },
+          "ops": [
+            { "text": "CT は片線分離ケーブルの片線だけを挟む", "note": { "title": "分電盤は開けない", "text": "往復 2 線を挟むと磁界が相殺されゼロになる", "tone": "red" } },
+            { "text": "4 つのサービスを書く", "lines": ["services:", "  mosquitto:", "    image: eclipse-mosquitto:2", "  influxdb:", "    image: influxdb:2.7", "  nodered:", "    image: nodered/node-red:latest", "  grafana:", "    image: grafana/grafana-oss:latest"], "style": "code" },
+            { "text": "起動してつなぐ", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（C:\\lab）" }, "lines": ["> docker compose up -d", "InfluxDB :8086 → 組織 lab・バケット aircon", "Node-RED :1880 → mqtt in → json → influxdb out", "Grafana :3000 → 4 パネルを 1 画面に"], "stamp": "月額 0 円" }
+          ],
+          "ok": ["Grafana に ΔT・振動・電力・異常スコアの 4 パネルが並ぶ"],
+          "pit": ["InfluxDB 3 Core は検索 72 時間の制限がある。2.x を使う"],
+          "ref": ["sensor-ai-home-lab\\index.html（6. Step 3・Step 4）"]
+        },
+        {
+          "title": "Step 5〜7：異常検知・疑似異常・日次レポート",
+          "aim": "ダイキンのハイブリッド AI を縮小再現し、安全な疑似異常で検知を確かめ、集計値だけで日次レポートを作る。",
+          "screen": { "type": "editor", "title": "hybrid_diag.py" },
+          "ops": [
+            { "text": "正常期間で回帰モデルを作り、乖離をルールで切り分ける", "lines": ["m_temp = GradientBoostingRegressor().fit(", "    df_norm[Xcols], df_norm[\"blow_temp\"])", "if t > 2 and p > 1: print(\"フィルター目詰まり疑い\")", "elif t > 2 and p < -1: print(\"冷媒量低下の傾向疑い\")", "elif v > 3: print(\"機械系点検推奨\")"], "style": "code" },
+            { "text": "可逆で非破壊の疑似異常だけを作る", "screen": { "type": "doc", "title": "Step 6 疑似異常実験" }, "columns": ["疑似異常", "模擬する故障"], "rows": [["フィルターの 50% を紙で覆う", "目詰まり"], ["吸込口を段ボールでマスク", "熱交換器汚れ"], ["扇風機の羽根にテープ 1 片", "ファン アンバランス"]] },
+            { "text": "集計値だけを渡して日次レポートを作る", "screen": { "type": "editor", "title": "daily_report.py" }, "lines": ["client = anthropic.Anthropic()", "msg = client.messages.create(", "    model=\"claude-haiku-4-5-20251001\", max_tokens=800,", "    messages=[{\"role\": \"user\", \"content\": ...}])"], "stamp": "月 200 円前後" }
+          ],
+          "ok": ["疑似異常ごとに「期待される検知経路」が書いてある"],
+          "pit": ["音声波形などの生データは送らない（コストとプライバシー）"],
+          "ref": ["sensor-ai-home-lab\\index.html（6. Step 5〜Step 7）"]
+        }
+      ]
+    },
+    {
+      "title": "価値・安全・ロードマップで仕上げる",
+      "steps": [
+        {
+          "title": "実験テーマの価値と安全ルールを書く",
+          "aim": "各実験が商用サービスの縮小再現であることを対応表で示し、冷媒・電気・電波の法令に基づく安全ルールを決める。",
+          "screen": { "type": "doc", "title": "7. 対応表 / 8. 安全・法令・運用ルール" },
+          "ops": [
+            { "text": "実験テーマと商用サービスを対応させる", "columns": ["実験テーマ", "同じ構造の商用"], "rows": [["① ΔT＋電力の常時監視", "ダイキン ハイブリッド AI"], ["② 異常音検知", "Carrier×Augury"], ["③ 振動 RMS＋FFT", "Augury Halo"], ["④ 電流波形", "Verdigris"]] },
+            { "text": "安全ルールを法令根拠付きで書く", "lines": ["!冷媒回路を開けない・サービスポートに触れない", "!分電盤を開けない・200V 回路は CT 対象外", "!技適の無い無線ボードは使わない"], "clear": true },
+            { "text": "自宅でできないことを書く", "note": { "title": "家庭用実験の射程", "text": "業務用固有部位は公開データセットで補う", "tone": "gray" }, "stamp": "必読" }
+          ],
+          "ok": ["安全ルールの各節に法令根拠の確認バッジがある"],
+          "pit": ["本業で扱える技能があっても、自宅実験の範囲からは外す"],
+          "ref": ["sensor-ai-home-lab\\index.html（7・8）"]
+        },
+        {
+          "title": "ロードマップ・訂正・出典を付けて仕上げる",
+          "aim": "季節を考えた週単位のロードマップを置き、訂正と未確認事項、主要出典を付けて 1 ファイルの HTML にする。",
+          "screen": { "type": "doc", "title": "9. ロードマップ / 10. 未確認事項・訂正" },
+          "ops": [
+            { "text": "季節に合わせたロードマップを書く", "columns": ["時期", "マイルストーン", "費用"], "rows": [["Week 1（9月上旬）", "MIMII fan で AUC 0.8", "+0円"], ["Week 2〜3", "2 ノード稼働", "約 1 万円"], ["Week 3〜4", "電流＋Docker 基盤", "＋約 5 千円"], ["Month 2（10月）", "回帰ベースライン日次運転", "+0円"]] },
+            { "text": "訂正 1 件と未確認事項を書く", "lines": ["?訂正: アシスネットの料金条件（工事費・通信費込み）", "ほかの 27 クレームは一次資料と一致"], "style": "plain" },
+            { "text": "出典の内訳を確かめる", "boxes": [{ "title": "daikin.co.jp", "text": "13 件", "tone": "blue" }, { "title": "github.com", "text": "6 件", "tone": "gray" }, { "title": "秋月電子", "text": "6 件", "tone": "gray" }, { "title": "スイッチサイエンス", "text": "5 件", "tone": "gray" }], "stamp": "外部リンク 88" }
+          ],
+          "ok": ["訂正した箇所に「訂正」のバッジが付いている"],
+          "pit": ["在庫と価格は日々変わる。閲覧日を価格の横に残す"],
+          "ref": ["sensor-ai-home-lab\\index.html（9〜11）"]
+        }
+      ]
+    }
+  ]
+}

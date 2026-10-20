@@ -1,0 +1,211 @@
+{
+  "id": "windows-boot-quest",
+  "title": "ブートクエスト Windows 編 ～電源ボタンからアプリまで～",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "mixed",
+  "summary": "電源ボタン → UEFI → Secure Boot → bootmgfw・winload → カーネルとデバイスの木 → セッション → サービス → SQL Server → アプリまでを一次情報で調べ、この PC を管理者権限なしで読む実機ラボつきの 10 ステージのドット絵ゲームにした流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "Win32 API", "PowerShell 5.1"],
+  "chapters": [
+    {
+      "title": "Windows の起動を調べる",
+      "steps": [
+        {
+          "title": "電源から Secure Boot までを調べる",
+          "aim": "ATX 電源の信号・リセットベクタ・UEFI の段階・Secure Boot の鍵を、Intel・UEFI・Microsoft の一次情報で確かめる。",
+          "screen": { "type": "doc", "title": "docs\\調査メモ.md" },
+          "ops": [
+            { "text": "電源ボタンから最初の命令までを書く", "heading": "■ 1. 電源ボタンから CPU の最初の命令まで", "columns": ["事実", "出典"], "rows": [["PS_ON# を Low にして電源を起こす", "Intel ATX3 ガイド"], ["PWR_OK までの T3 は 100〜250 ms", "同上 Rev 2.1a"], ["リセットベクタ 0xFFFFFFF0", "Intel SDM"]] },
+            { "text": "UEFI の段階と ExitBootServices を書く", "heading": "■ 2. UEFI ファームウェア", "lines": ["SEC → PEI → DXE → BDS → TSL → RT", "PEI は DRAM の前に Cache as RAM を使う", "ExitBootServices で Runtime Services だけ残る"] },
+            { "text": "Secure Boot の鍵と 2011 年証明書の期限を書く", "heading": "■ 3. 鍵と信頼", "columns": ["証明書", "期限"], "rows": [["KEK CA 2011", "!2026-06-24"], ["UEFI CA 2011", "!2026-06-27"], ["Windows Production PCA 2011", "!2026-10-19"]] },
+            { "text": "TPM の PCR の番号を書く", "lines": ["PCR 0 ファームウェア / 4 ブートローダー", "PCR 7 Secure Boot の状態"], "stamp": "出典つき" }
+          ],
+          "ok": ["事実ごとに出典の URL がある"],
+          "pit": ["Boot Guard や ME・PSP は機種で違う。ゲームでは概要だけにする"],
+          "ref": ["windows-boot-quest\\docs\\調査メモ.md（1〜3）"]
+        },
+        {
+          "title": "ローダーから SQL Server・アプリまでを調べる",
+          "aim": "ブートマネージャー・カーネル・PnP・IRP・セッション・サービス・SQL Server・.NET の起動を Learn などで確かめる。",
+          "screen": { "type": "doc", "title": "docs\\調査メモ.md" },
+          "ops": [
+            { "text": "ローダーの段階を書く", "heading": "■ 4. ブートマネージャーとローダー", "boxes": [ { "title": "bootmgfw.efi", "text": "BCD を読む", "tone": "blue" }, { "title": "winload.efi", "text": "BOOT_START を読む", "tone": "green" }, { "title": "ntoskrnl.exe", "tone": "purple" } ], "flow": true },
+            { "text": "デバイスと I/O の仕組みを書く", "heading": "■ 5〜6. カーネルとデバイス・I/O", "lines": ["PDO・FDO・フィルターのデバイススタック", "開始の種類 0 BOOT 〜 4 DISABLED", "IRP を上から下へ渡し IoCompleteRequest で戻す"] },
+            { "text": "セッション・サービス・SQL Server を書く", "heading": "■ 7〜8. セッションとサービス・SQL Server", "lines": ["svchost は 3.5GB 超で 1 サービス 1 プロセス", "tempdb は起動のたびに作り直す", "SQL Browser が UDP 1434 でポートを教える"] },
+            { "text": "一次情報でないものは「とされる」と書く", "lines": ["?smss の分身がセッションを作って終わる（Wikipedia）"], "mark": "ゲームでも「とされる」", "stamp": "調査メモ" }
+          ],
+          "ok": ["一次情報でない事実に印が付いている"],
+          "pit": ["Kernel-Boot イベント 30・27 は公式の説明が無い。実測で読み取ったと書く"],
+          "ref": ["windows-boot-quest\\docs\\調査メモ.md（4〜9）"]
+        },
+        {
+          "title": "この PC で実測する",
+          "aim": "作者の PC（Intel N95 / Windows 11 26H2）で、ファームウェアの時刻・デバイスツリー・サービス・SQL Server を実際に読む。",
+          "screen": { "type": "doc", "title": "docs\\調査メモ.md" },
+          "ops": [
+            { "text": "FPDT の時刻を控える", "heading": "■ 10. この PC で実測したこと", "columns": ["出来事", "リセット後"], "rows": [["ResetEnd", "40 ms"], ["LoadOSImage", "6,311 ms"], ["ExitBootServices", "7,675 ms"]] },
+            { "text": "デバイスとディスクの道を控える", "lines": ["デバイスツリー 127 個・深さ 8", "KOWIN の SSD → SATA AHCI（storahci）→ PCIe → ACPI"] },
+            { "text": "サービスと SQL Server を控える", "lines": ["自動 89（うち遅延 23）・svchost 79 個", "SQL Server 2022 Express は起動 3 分 4 秒後", "TCP 60388・SQL Browser が UDP 1434"] },
+            { "text": "確かめきれなかったことを書く", "heading": "■ 確かめきれなかったこと", "lines": ["?BootType の 0 / 1 / 2 の意味（有志の資料）", "?Kernel-Boot イベント 30・27 の項目の意味"], "stamp": "実測 2026-10-10" }
+          ],
+          "ok": ["実測値に取った日と PC が書いてある"],
+          "pit": ["csrss の親 PID のプロセスは存在しないことがある。誤りではない"],
+          "ref": ["windows-boot-quest\\docs\\調査メモ.md（10. この PC で実測したこと）"]
+        }
+      ]
+    },
+    {
+      "title": "構成を決めて土台を作る",
+      "steps": [
+        {
+          "title": "10 ステージを決める",
+          "aim": "電源ボタンからアプリまでを 10 ステージに割り、それぞれにこの PC の実測値を 1 つ以上入れる。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "OS の前の 4 ステージを決める", "columns": ["#", "ステージ", "この PC の実測"], "rows": [["1", "電源ボタン", "CPU・メモリ"], ["2", "UEFI ファームウェア", "ACPI 表 28 個"], ["3", "鍵と信頼", "Secure Boot・VBS"], ["4", "ブートマネージャーとローダー", "パーティション"]] },
+            { "text": "カーネルとユーザーモードの 4 ステージを決める", "rows": [["5", "カーネルとデバイスの木", "デバイス 127 個"], ["6", "ドライバーと I/O の旅", "ディスクの道"], ["7", "セッションの誕生", "生まれた秒"], ["8", "サービスの国", "svchost 79"]] },
+            { "text": "ミドルウェアとアプリの 2 ステージを決める", "rows": [["9", "ミドルウェア SQL Server", "起動 3 分 4 秒後"], ["10", "アプリの一生", "DLL の読み込み順"]], "stamp": "57 場面" }
+          ],
+          "ok": ["10 ステージすべてに実測の列が埋まっている"],
+          "pit": ["Linux の起動は別アプリ（linux-boot-quest）に分ける"],
+          "ref": ["windows-boot-quest\\README.md（ステージ）"]
+        },
+        {
+          "title": "ソリューションを作る",
+          "aim": "Core（Lab・Knowledge・Content・Data）・App・Tests の 3 プロジェクトを作り、控えの JSON を埋め込む。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（windows-boot-quest）" },
+          "ops": [
+            { "text": "ソリューションと 3 プロジェクトを作る", "lines": ["> dotnet new sln -n WinBootQuest --format slnx", "> dotnet new classlib -n WinBootQuest.Core -o src\\WinBootQuest.Core", "> dotnet new winforms -n WinBootQuest.App -o src\\WinBootQuest.App", "> dotnet new console -n WinBootQuest.Tests -o tests\\WinBootQuest.Tests"] },
+            { "text": "Core のフォルダーを分ける", "screen": { "type": "explorer", "title": "src\\WinBootQuest.Core" }, "files": ["Lab/", "Knowledge/", "Content/", "Data/", "Game/", "Pixel/"] },
+            { "text": "作者の PC の控えを Data に置く", "files": ["Data/machine-snapshot.json"], "mark": "シリアルらしき部分は伏せる", "stamp": "土台" }
+          ],
+          "ok": ["WinBootQuest.slnx に 3 つのプロジェクトが入っている"],
+          "pit": ["外部 NuGet パッケージは使わない。P/Invoke も自前で書く"],
+          "ref": ["windows-boot-quest\\WinBootQuest.slnx", "windows-boot-quest\\src\\WinBootQuest.Core\\WinBootQuest.Core.csproj"]
+        }
+      ]
+    },
+    {
+      "title": "この PC を調べる実機ラボを作る",
+      "steps": [
+        {
+          "title": "Windows の API でファームウェアとデバイスツリーを読む",
+          "aim": "管理者権限なしで、UEFI か・ACPI 表・SMBIOS・デバイスツリー全体を数ミリ秒で読む。",
+          "screen": { "type": "editor", "title": "src\\WinBootQuest.Core\\Lab\\NativeProbe.cs" },
+          "ops": [
+            { "text": "ファームウェアの種類と表を読む API を宣言する", "lines": ["[DllImport(\"kernel32.dll\", SetLastError = true)]", "static extern bool GetFirmwareType(out uint type);", "static extern uint EnumSystemFirmwareTables(…);", "static extern uint GetSystemFirmwareTable(…);"] },
+            { "text": "SMBIOS の生データを構造に分ける", "lines": ["public sealed record SmbiosStructure(", "    int Type, int Handle, IReadOnlyList<string> Strings);", "public static byte[] RawSmbios()"] },
+            { "text": "cfgmgr32 でデバイスツリーをたどる", "lines": ["[DllImport(\"cfgmgr32.dll\", CharSet = CharSet.Unicode)]", "static extern int CM_Locate_DevNodeW(out uint devInst, …);", "static extern int CM_Get_Child(out uint child, …);"], "mark": "根から子・兄弟へ" },
+            { "text": "作者の PC の結果を確かめる", "boxes": [ { "title": "UEFI", "text": "AMI 5.27", "tone": "blue" }, { "title": "SMBIOS", "text": "構造 118 個", "tone": "green" }, { "title": "ACPI", "text": "表 28 個", "tone": "orange" }, { "title": "デバイス", "text": "127 個・深さ 8", "tone": "purple" } ], "stamp": "API を直接" }
+          ],
+          "ok": ["管理者でなくても全部読める"],
+          "pit": ["Confirm-SecureBootUEFI は管理者が必要。Secure Boot はレジストリの値を見る"],
+          "ref": ["windows-boot-quest\\src\\WinBootQuest.Core\\Lab\\NativeProbe.cs"]
+        },
+        {
+          "title": "PowerShell 5.1 の診断スクリプトを流す",
+          "aim": "CIM・Kernel-Boot のイベント・サービス・待ち受けポート・SQL Server を、読むだけのスクリプトで約 15 秒で集める。",
+          "screen": { "type": "editor", "title": "src\\WinBootQuest.Core\\Lab\\PowerShellRunner.cs" },
+          "ops": [
+            { "text": "スクリプトを -EncodedCommand で渡す", "lines": ["Convert.ToBase64String(Encoding.Unicode.GetBytes(script));", "\"-NoProfile\", \"-NonInteractive\",", "\"-ExecutionPolicy\", \"Bypass\", \"-EncodedCommand\", …"], "mark": "一時ファイルを作らない" },
+            { "text": "CIM でハードとOSを読む", "screen": { "type": "editor", "title": "src\\WinBootQuest.Core\\Lab\\ProbeScript.cs" }, "lines": ["$b = Get-CimInstance Win32_BIOS", "$cs = Get-CimInstance Win32_ComputerSystem", "$os = Get-CimInstance Win32_OperatingSystem"] },
+            { "text": "Kernel-Boot のイベントから起動の記録を読む", "lines": ["Get-WinEvent -FilterHashtable @{ LogName = 'System';", "  ProviderName = 'Microsoft-Windows-Kernel-Boot';", "  Id = $id } -MaxEvents 1   # 30 = 計測 / 27 = オプション"] },
+            { "text": "結果を machine.json に残す", "lines": ["%APPDATA%\\WinBootQuest\\machine.json"], "style": "plain", "stamp": "約 15 秒" }
+          ],
+          "ok": ["Enter で調べ直すとこの PC の値に切り替わる"],
+          "pit": ["出力は UTF-8 で受ける。スクリプト側で OutputEncoding を UTF-8 にする"],
+          "ref": ["windows-boot-quest\\src\\WinBootQuest.Core\\Lab\\PowerShellRunner.cs", "windows-boot-quest\\src\\WinBootQuest.Core\\Lab\\ProbeScript.cs"]
+        },
+        {
+          "title": "5 つの実験を作る",
+          "aim": "プロセスの親子・SQL Server への接続経路・サービスの依存・ポートの持ち主・ドライバーの実体を確かめる実験を作る。",
+          "screen": { "type": "editor", "title": "src\\WinBootQuest.Core\\Lab\\ProbeScript.cs" },
+          "ops": [
+            { "text": "実験を 5 つ並べる", "columns": ["実験", "作者の PC の結果"], "rows": [["child 親子", "cmd.exe → conhost・PING"], ["sqlconn 接続", "共有メモリ 112ms・TCP 119ms"], ["deps 依存", "SQL Server → KEYISO"], ["ports 持ち主", "5432 などは wslrelay"], ["driver 実体", "storahci・rt640x64"]] },
+            { "text": "SQL Server に 2 通りでつないで経路を見る", "lines": ["SELECT net_transport + '/' + auth_scheme …", "  FROM sys.dm_exec_connections WHERE session_id=@@SPID", "& $sqlcmd -S '.\\SQLEXPRESS' -E -C … -Q $q", "& $sqlcmd -S \"tcp:127.0.0.1,$port\" -E -C … -Q $q"] },
+            { "text": "実験 1 だけが cmd と ping を起動すると明記する", "note": { "title": "書き換えなし", "text": "ほかはすべて読むだけ", "tone": "green" }, "stamp": "5 つの実験" }
+          ],
+          "ok": ["共有メモリと TCP の両方で NTLM と出る"],
+          "pit": ["名前付きインスタンスは動的ポート。ポートは毎回調べて使う"],
+          "ref": ["windows-boot-quest\\src\\WinBootQuest.Core\\Lab\\ProbeScript.cs", "windows-boot-quest\\src\\WinBootQuest.Core\\Lab\\MachineSnapshot.cs"]
+        },
+        {
+          "title": "識別子を伏せて控えを作る",
+          "aim": "この PC を調べて実験も流し、デバイス ID の末尾や SMBIOS のシリアル欄を伏せてから控えに保存する。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（windows-boot-quest）" },
+          "ops": [
+            { "text": "--capture で控えを作り直す", "lines": ["> dotnet run --project tests\\WinBootQuest.Tests -- --capture .", "控え: 値 … / デバイス 127 / ACPI 28 / SMBIOS 118 / 実験 5"] },
+            { "text": "シリアルらしき末尾を (省略) にする", "screen": { "type": "editor", "title": "tests\\WinBootQuest.Tests\\Program.cs" }, "lines": ["var looksSerial = tail.Length >= 8 &&", "    tail.Count(char.IsAsciiHexDigit) >= tail.Length - 4;", "return looksSerial ? id[..(last + 1)] + \"(省略)\" : id;"], "mark": "Sanitizer.Apply" },
+            { "text": "控えに注記を入れる", "lines": ["m.Note = \"作者の PC (Intel N95 / Windows 11) で", "  2026-10-10 に取った控え。…末尾は伏せてある\";"], "stamp": "伏せ字済み" }
+          ],
+          "ok": ["machine-snapshot.json にシリアルや MAC 由来の値が無い"],
+          "pit": ["伏せ字の規則はテストでも確かめる（合成した ID で）"],
+          "ref": ["windows-boot-quest\\tests\\WinBootQuest.Tests\\Program.cs", "windows-boot-quest\\src\\WinBootQuest.Core\\Data\\machine-snapshot.json"]
+        }
+      ]
+    },
+    {
+      "title": "台本と画面を作る",
+      "steps": [
+        {
+          "title": "知識と台本を書いて実測値を差し込む",
+          "aim": "ATX のタイミング・証明書・PCR・開始の種類を BootFacts に持たせ、57 場面の台詞に MachineFacts が実測値を入れる。",
+          "screen": { "type": "editor", "title": "src\\WinBootQuest.Core\\Content\\StageCatalog.cs" },
+          "ops": [
+            { "text": "ステージごとに場面と台詞を書く", "lines": ["No = 9, Title = \"ミドルウェア SQL Server\",", "MapName = \"データの城\", Phase = Phase.Middleware,"] },
+            { "text": "秒を「分 秒」に直して差し込む", "screen": { "type": "editor", "title": "src\\WinBootQuest.Core\\Content\\MachineFacts.cs" }, "lines": ["sec >= 60 ? $\"{(int)(sec / 60)} 分 {(int)(sec % 60)} 秒\"", "    : sec.ToString(\"0.0\") + \" 秒\";", "foreach (var (k, v) in Placeholders())", "    text = text.Replace(\"{\" + k + \"}\", v);"] },
+            { "text": "差し込み後の台詞を確かめる", "lines": ["「この PC では 7,675 ミリ秒の時点で ExitBootServices」", "「SQL Server は起動から 3 分 4 秒後に目を覚ました」"], "style": "plain", "stamp": "57 場面" }
+          ],
+          "ok": ["控えでも空のデータでも差し込みが必ず解決される"],
+          "pit": ["空のデータでは値が無い。「未取得」でも 3 行に収める"],
+          "ref": ["windows-boot-quest\\src\\WinBootQuest.Core\\Knowledge\\BootFacts.cs", "windows-boot-quest\\src\\WinBootQuest.Core\\Content\\MachineFacts.cs"]
+        },
+        {
+          "title": "ドット絵の場面と 9 タブのラボを作る",
+          "aim": "PWR_OK の波形からディスクの道・DLL の順番までをドット絵で描き、ラボは 9 タブで見せる。",
+          "screen": { "type": "viewer", "title": "ブートクエスト Windows 編" },
+          "ops": [
+            { "text": "ステージの絵を 3 つのファイルに分ける", "screen": { "type": "explorer", "title": "src\\WinBootQuest.App\\Art" }, "files": ["StageArt.cs", "StageArt.S1.cs", "StageArt.S4.cs", "StageArt.S7.cs"] },
+            { "text": "ディスクから根までの道を描く", "screen": { "type": "stage", "title": "w6_disk ディスクのドライバーの道" }, "boxes": [ { "title": "NTFS", "tone": "blue" }, { "title": "disk", "tone": "blue" }, { "title": "storahci", "tone": "green" }, { "title": "PCIe ルート", "tone": "purple" }, { "title": "ACPI", "tone": "gray" } ], "flow": true },
+            { "text": "ラボを 9 タブにする", "screen": { "type": "viewer", "title": "ブートクエスト Windows 編 - 実機ラボ" }, "boxes": [ { "title": "概要" }, { "title": "ファーム" }, { "title": "起動" }, { "title": "デバイスの木" }, { "title": "ドライバー" }, { "title": "サービス" }, { "title": "SQL" }, { "title": "アプリ" }, { "title": "実験", "tone": "orange" } ] },
+            { "text": "Enter で調べ直し、1〜5 で実験する", "button": "この PC を調べる", "click": "Enter", "stamp": "実機ラボ" }
+          ],
+          "ok": ["ラボで調べた値がステージの台詞にも反映される"],
+          "pit": ["箱が 8 個を超えると窮屈。タブ名は短くする"],
+          "ref": ["windows-boot-quest\\src\\WinBootQuest.App\\Art\\StageArt.S4.cs", "windows-boot-quest\\src\\WinBootQuest.App\\Scenes\\LabScene.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "47 件のテストを流す",
+          "aim": "台本・診断の読み取り・SMBIOS の分解・伏せ字・描画に加え、この PC で API と診断と実験を本当に流す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（windows-boot-quest）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet run --project tests\\WinBootQuest.Tests"] },
+            { "text": "確かめる中身を並べる", "checks": ["FPDT・起動オプション・SQL の読み取り", "合成したバイト列で SMBIOS を分解", "伏せ字の規則", "全 57 場面を 6 つの時刻で描く", "この PC で API・診断・実験を流す"] },
+            { "text": "失敗 0 を確かめる", "lines": ["+47 件 合格"], "stamp": "テスト合格" }
+          ],
+          "ok": ["47 件すべて合格"],
+          "pit": ["結合テストは PC の状態に左右される。値ではなく形を確かめる"],
+          "ref": ["windows-boot-quest\\tests\\WinBootQuest.Tests\\CoreTests.cs", "windows-boot-quest\\tests\\WinBootQuest.Tests\\AppTests.cs"]
+        },
+        {
+          "title": "発行し、全画面を撮って README を書く",
+          "aim": "dist に発行して起動.cmd で起動し、--shots の 72 画面とラボの調べ方を README にまとめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（windows-boot-quest）" },
+          "ops": [
+            { "text": "dist に発行する", "lines": ["> dotnet publish src\\WinBootQuest.App -c Release -o dist"], "progress": "発行" },
+            { "text": "全画面を書き出す", "lines": ["> dist\\WinBootQuest.exe --shots docs\\screenshots"] },
+            { "text": "撮れた画像を確かめる", "screen": { "type": "explorer", "title": "windows-boot-quest\\docs\\screenshots" }, "files": ["w01_03_w1_pwrok.png", "w02_06_w2_time.png", "w05_03_w5_tree.png", "w09_01_w9_delayed.png", "w10_02_w10_modules.png", "95_lab_3_デバイスの木.png"] },
+            { "text": "README に管理者権限が要らないことを書く", "screen": { "type": "doc", "title": "README.md" }, "lines": ["Windows の API を直接・PowerShell 5.1 は読むだけ", "管理者権限は不要", "実験 1 だけ cmd と ping を一時的に起動"], "stamp": "完成" }
+          ],
+          "ok": ["起動.cmd のダブルクリックでタイトルが出る"],
+          "pit": ["README の実測値は控えの値。PC ごとに変わると書いておく"],
+          "ref": ["windows-boot-quest\\起動.cmd", "windows-boot-quest\\src\\WinBootQuest.App\\Shots.cs", "windows-boot-quest\\README.md"]
+        }
+      ]
+    }
+  ]
+}

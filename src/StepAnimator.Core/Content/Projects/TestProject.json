@@ -1,0 +1,234 @@
+{
+  "id": "TestProject",
+  "title": "SharePoint サイト管理システム",
+  "category": "業務システム（C# / .NET）",
+  "kind": "dev",
+  "summary": "SharePoint サイトの作成・更新を DB なしの JSON ファイルで管理し、ハッシュチェーンと HMAC 署名で改ざんを検知する操作履歴を持つ ASP.NET Core MVC アプリを作った流れ",
+  "tech": ["C#", ".NET 10", "ASP.NET Core MVC", "Bootstrap 5", "JSON"],
+  "chapters": [
+    {
+      "title": "要件と構成を決める",
+      "steps": [
+        {
+          "title": "作るものと条件を決める",
+          "aim": "数名で使う社内向けのサイト管理として、機能・保存先・履歴の守り方を最初に決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "管理する対象と使う人を決める", "heading": "■ 目的", "lines": ["Microsoft 365 の SharePoint サイトを管理", "社内の数名で使う Web システム"] },
+            { "text": "機能を 6 つに絞る", "columns": ["機能", "中身"], "rows": [["サイト一覧 / 詳細", "管理対象の一覧と詳細"], ["サイト作成", "名前・URL別名・テンプレート・所有者"], ["サイト更新", "名前・所有者・説明（差分を履歴へ）"], ["アーカイブ / 稼働再開", "状態の管理"], ["操作履歴", "全操作を記録・CSV 出力"], ["履歴の保護", "ハッシュチェーンで改ざん検知"]] },
+            { "text": "DB を使わずファイルに保存すると決める", "heading": "■ 条件", "lines": ["保存先はすべて App_Data（DB 不要）", "SharePoint 操作は最初はモックで動かす"], "mark": "DB なしで動く" },
+            { "text": "全ページにログインを求めると決める", "lines": ["Cookie 認証・ログイン画面だけ匿名で開ける"], "stamp": "要件決定" }
+          ],
+          "ok": ["機能 6 つ・保存先・認証の方針がメモにある"],
+          "pit": ["履歴の保護を後回しにすると、記録の形を作り直すことになる"],
+          "ref": ["TestProject\\README.md"]
+        },
+        {
+          "title": "MVC プロジェクトを作る",
+          "aim": ".NET 10 の ASP.NET Core MVC プロジェクトを作り、Bootstrap 5 付きのひな形から始める。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（TestProject）" },
+          "ops": [
+            { "text": "MVC のひな形でプロジェクトを作る", "lines": ["> dotnet new mvc -n SharePointManager -o .", "+テンプレート \"ASP.NET Core Web アプリ (Model-View-Controller)\" が正常に作成されました。"] },
+            { "text": "対象のフレームワークを確かめる", "screen": { "type": "editor", "title": "SharePointManager.csproj" }, "lines": ["<Project Sdk=\"Microsoft.NET.Sdk.Web\">", "  <PropertyGroup>", "    <TargetFramework>net10.0</TargetFramework>", "    <Nullable>enable</Nullable>", "    <ImplicitUsings>enable</ImplicitUsings>", "  </PropertyGroup>", "</Project>"], "mark": "外部パッケージなし" },
+            { "text": "起動の設定で http の番号を確かめる", "screen": { "type": "editor", "title": "Properties\\launchSettings.json" }, "lines": ["\"http\": {", "  \"applicationUrl\": \"http://localhost:5026\",", "  \"ASPNETCORE_ENVIRONMENT\": \"Development\"", "}"] },
+            { "text": "できたフォルダーの形を確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\TestProject" }, "files": ["Controllers/", "Models/", "Services/", "Views/", "wwwroot/", "Program.cs", "SharePointManager.csproj"], "stamp": "ひな形" }
+          ],
+          "ok": ["net10.0 の Web プロジェクトができている", "http は localhost:5026"],
+          "pit": ["Services フォルダーはひな形に無いので自分で作る"],
+          "ref": ["TestProject\\SharePointManager.csproj", "TestProject\\Properties\\launchSettings.json"]
+        }
+      ]
+    },
+    {
+      "title": "データの形と置き場を作る",
+      "steps": [
+        {
+          "title": "サイトと履歴のモデルを作る",
+          "aim": "サイトの項目・状態・テンプレートと、ハッシュを持つ履歴 1 件の形を決める。",
+          "screen": { "type": "editor", "title": "Models\\SiteItem.cs" },
+          "ops": [
+            { "text": "状態とテンプレートを列挙型にし、表示名を付ける", "lines": ["public enum SiteStatus", "{", "    [Display(Name = \"作成中\")] Creating,", "    [Display(Name = \"稼働中\")] Active,", "    [Display(Name = \"アーカイブ済み\")] Archived,", "}", "public enum SiteTemplate { TeamSite, CommunicationSite }"] },
+            { "text": "サイトの項目を並べる", "columns": ["項目", "表示名"], "rows": [["Title", "サイト名"], ["Alias", "サイトURL別名"], ["Url", "URL"], ["Template", "テンプレート"], ["Owner", "所有者"], ["Status", "状態"], ["CreatedBy / UpdatedBy", "作成者 / 最終更新者"]] },
+            { "text": "履歴 1 件の形を作る", "screen": { "type": "editor", "title": "Models\\HistoryEntry.cs" }, "lines": ["public long Seq { get; set; }", "public string TimestampUtc { get; set; } = \"\";", "public string User { get; set; } = \"\";", "public string Action { get; set; } = \"\";", "public string Detail { get; set; } = \"\";", "public string PrevHash { get; set; } = \"\";", "public string Hash { get; set; } = \"\";"], "mark": "前の記録のハッシュを持つ" },
+            { "text": "検証の結果を返す型を足す", "lines": ["public bool IsValid => Errors.Count == 0;", "public int TotalCount { get; set; }", "public List<string> Errors { get; set; } = new();"], "stamp": "モデル完成" }
+          ],
+          "ok": ["SiteItem に表示名が付き、HistoryEntry に PrevHash と Hash がある"],
+          "pit": ["表示名は [Display] に書き、EnumExtensions で画面に出す"],
+          "ref": ["TestProject\\Models\\SiteItem.cs", "TestProject\\Models\\HistoryEntry.cs", "TestProject\\Models\\EnumExtensions.cs"]
+        },
+        {
+          "title": "App_Data の保存ファイルを決める",
+          "aim": "台帳・履歴・鍵・ユーザーを App_Data に分けて置き、DB なしで動くようにする。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\TestProject\\App_Data" },
+          "ops": [
+            { "text": "4 つの保存ファイルの役割を決める", "columns": ["ファイル", "中身"], "rows": [["sites.json", "サイト管理台帳"], ["history\\history.jsonl", "操作履歴（追記専用）"], ["keys\\history.key", "履歴署名用 HMAC 鍵"], ["users.json", "ユーザー（PBKDF2 ハッシュ）"]] },
+            { "text": "フォルダーの形を確かめる", "lines": ["App_Data/", "  history/", "    history.jsonl", "  keys/", "    history.key", "  sites.json", "  users.json"], "style": "tree" },
+            { "text": "鍵は隠しファイルにし、バックアップを促す", "note": { "title": "鍵の扱い", "text": "漏れると署名を作り直せる。消えると検証できない", "tone": "orange" }, "stamp": "置き場決定" }
+          ],
+          "ok": ["4 つのファイルの役割が README の表と一致している"],
+          "pit": ["history.key を Git や共有に出さない（.gitignore で除く）"],
+          "ref": ["TestProject\\README.md", "TestProject\\.gitignore"]
+        }
+      ]
+    },
+    {
+      "title": "中心の処理を作る（Services）",
+      "steps": [
+        {
+          "title": "SharePoint 操作を差し替えられる形にする",
+          "aim": "画面からは ISharePointService だけを使い、モックと Graph の実装を設定で切り替えられるようにする。",
+          "screen": { "type": "editor", "title": "Services\\ISharePointService.cs" },
+          "ops": [
+            { "text": "サイト操作のインターフェースを決める", "lines": ["Task<List<SiteItem>> GetSitesAsync();", "Task<SiteItem?> GetSiteAsync(string id);", "Task<SiteItem> CreateSiteAsync(SiteItem site, string operatorName);", "Task<SiteItem?> UpdateSiteAsync(string id, ...);", "Task<SiteItem?> SetStatusAsync(string id, SiteStatus status, ...);"] },
+            { "text": "モック実装で sites.json に保存する", "screen": { "type": "editor", "title": "Services\\MockSharePointService.cs" }, "lines": ["if (sites.Any(s => s.Alias.Equals(site.Alias, ...)))", "    throw new InvalidOperationException(", "        $\"URL別名 '{site.Alias}' は既に使用されています。\");", "site.Url = $\"https://contoso.sharepoint.com/sites/{site.Alias}\";", "site.Status = SiteStatus.Active;"], "mark": "URL別名の重複を防ぐ" },
+            { "text": "Graph 版は手順をコメントに書いたスタブにする", "screen": { "type": "editor", "title": "Services\\GraphSharePointService.cs" }, "lines": ["private Exception NotReady() => new NotImplementedException(", "    \"Graph API 連携は未実装です。…\");", "public Task<List<SiteItem>> GetSitesAsync() => throw NotReady();"] },
+            { "text": "2 つの実装の関係を確かめる", "screen": { "type": "stage", "title": "SharePoint 操作の差し替え" }, "boxes": [ { "title": "SitesController", "tone": "gray" }, { "title": "ISharePointService", "tone": "blue" }, { "title": "Mock（既定）", "text": "sites.json", "tone": "green" }, { "title": "Graph", "text": "未実装スタブ", "tone": "orange" } ], "flow": true, "stamp": "差し替え可能" }
+          ],
+          "ok": ["Mock でサイト作成・更新・状態変更が sites.json に残る"],
+          "pit": ["読み書きは lock で囲み、同時の保存で台帳を壊さない"],
+          "ref": ["TestProject\\Services\\ISharePointService.cs", "TestProject\\Services\\MockSharePointService.cs", "TestProject\\Services\\GraphSharePointService.cs"]
+        },
+        {
+          "title": "ユーザーとパスワードを管理する",
+          "aim": "users.json にユーザーを持ち、パスワードは PBKDF2 でハッシュにして保存する。",
+          "screen": { "type": "editor", "title": "Services\\UserService.cs" },
+          "ops": [
+            { "text": "反復回数を決めて PBKDF2 でハッシュにする", "lines": ["private const int Iterations = 100_000;", "var salt = RandomNumberGenerator.GetBytes(16);", "var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt,", "    Iterations, HashAlgorithmName.SHA256, 32);", "return $\"{Iterations}.{salt64}.{hash64}\";"], "mark": "{反復回数}.{salt}.{hash}" },
+            { "text": "照合は FixedTimeEquals で比べる", "lines": ["return CryptographicOperations.FixedTimeEquals(actual, expected);"] },
+            { "text": "初回起動で管理者ユーザー admin を作る", "lines": ["if (File.Exists(_file)) return;", "Username = \"admin\", DisplayName = \"管理者\", Role = \"Admin\""] },
+            { "text": "パスワード変更は 8 文字以上と確認入力の一致を求める", "screen": { "type": "editor", "title": "Controllers\\AccountController.cs" }, "lines": ["if (string.IsNullOrEmpty(newPassword) || newPassword.Length < 8)", "    ViewBag.Error = \"新しいパスワードは8文字以上にしてください。\";", "if (newPassword != confirmPassword) …"], "stamp": "認証の土台" }
+          ],
+          "ok": ["users.json に平文のパスワードが残っていない"],
+          "pit": ["初期パスワードのまま使わない。初回ログイン後に必ず変更する"],
+          "ref": ["TestProject\\Services\\UserService.cs", "TestProject\\Controllers\\AccountController.cs"]
+        },
+        {
+          "title": "改ざんを検知できる操作履歴を作る",
+          "aim": "履歴を追記専用の JSONL にし、前の記録のハッシュと HMAC-SHA256 署名で鎖のようにつなぐ。",
+          "screen": { "type": "editor", "title": "Services\\HistoryService.cs" },
+          "ops": [
+            { "text": "鍵が無ければ 32 バイトの乱数で作り、隠しファイルにする", "lines": ["_key = RandomNumberGenerator.GetBytes(32);", "File.WriteAllText(_keyFile, Convert.ToBase64String(_key));", "File.SetAttributes(_keyFile, … | FileAttributes.Hidden);"] },
+            { "text": "1 件ごとに前のハッシュを含めて署名する", "lines": ["Seq = (last?.Seq ?? 0) + 1,", "PrevHash = last?.Hash ?? GenesisHash,", "entry.Hash = ComputeHash(entry);", "File.AppendAllText(_historyFile, line + Environment.NewLine);"], "mark": "最初は \"GENESIS\" につなぐ" },
+            { "text": "署名は HMAC-SHA256 で作る", "lines": ["using var hmac = new HMACSHA256(GetKey());", "return Convert.ToHexString(hmac.ComputeHash(", "    Encoding.UTF8.GetBytes(payload)));"] },
+            { "text": "全件をたどって 3 つの異常を見つける", "screen": { "type": "stage", "title": "Verify() で見つける異常" }, "boxes": [ { "title": "連番の欠落", "text": "削除・挿入", "tone": "orange" }, { "title": "チェーン不一致", "text": "直前の改ざん・削除", "tone": "orange" }, { "title": "署名ハッシュ不一致", "text": "その記録の改ざん", "tone": "red" } ], "stamp": "改ざん検知" }
+          ],
+          "ok": ["編集・削除の API が無く、Append と Verify だけがある"],
+          "pit": ["JSON として読めない行は読み取りでは飛ばし、Verify で破損として出す"],
+          "ref": ["TestProject\\Services\\HistoryService.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面と組み立てを作る",
+      "steps": [
+        {
+          "title": "Program.cs で認証と部品を組み立てる",
+          "aim": "全ページに認証を求め、設定の Graph:Mode でサイト操作の実装を選び、起動時に履歴を検証する。",
+          "screen": { "type": "editor", "title": "Program.cs" },
+          "ops": [
+            { "text": "全ページに認証を求めるフィルターを付ける", "lines": ["var policy = new AuthorizationPolicyBuilder()", "    .RequireAuthenticatedUser().Build();", "options.Filters.Add(new AuthorizeFilter(policy));"] },
+            { "text": "Cookie 認証を 8 時間・延長ありにする", "lines": ["options.LoginPath = \"/Account/Login\";", "options.ExpireTimeSpan = TimeSpan.FromHours(8);", "options.SlidingExpiration = true;"] },
+            { "text": "Graph:Mode でサイト操作の実装を選ぶ", "lines": ["var graphMode = builder.Configuration[\"Graph:Mode\"] ?? \"Mock\";", "if (graphMode.Equals(\"Graph\", …))", "    AddSingleton<ISharePointService, GraphSharePointService>();", "else AddSingleton<ISharePointService, MockSharePointService>();"], "mark": "既定は Mock" },
+            { "text": "起動時に履歴チェーンを検証してログに出す", "lines": ["var result = history.Verify();", "if (result.IsValid)", "    logger.LogInformation(\"履歴チェーン検証 OK ({Count} 件)\", …);"] },
+            { "text": "最初の画面をサイト一覧にする", "lines": ["pattern: \"{controller=Sites}/{action=Index}/{id?}\""], "stamp": "組み立て完了" }
+          ],
+          "ok": ["ログインせずに開くと /Account/Login へ送られる"],
+          "pit": ["ログイン画面にだけ [AllowAnonymous] を付け忘れると入れなくなる"],
+          "ref": ["TestProject\\Program.cs", "TestProject\\appsettings.json"]
+        },
+        {
+          "title": "サイトの画面と操作を作る",
+          "aim": "一覧・詳細・作成・編集の画面を作り、操作ごとに変わった内容を履歴へ書く。",
+          "screen": { "type": "editor", "title": "Controllers\\SitesController.cs" },
+          "ops": [
+            { "text": "作成時に入力を確かめる", "lines": ["if (string.IsNullOrWhiteSpace(model.Title))", "    AddModelError(…, \"サイト名は必須です。\");", "if (!Regex.IsMatch(model.Alias, \"^[a-zA-Z0-9-]+$\"))", "    AddModelError(…, \"URL別名は半角英数字とハイフン…\");"] },
+            { "text": "更新では変わった項目だけを差分として履歴に残す", "lines": ["if (before.Title != title)", "    changes.Add($\"サイト名: 「{before.Title}」→「{title}」\");", "if (before.Owner != owner) changes.Add(…);", "_history.Append(OperatorName, \"サイト更新\", …);"], "mark": "差分を記録" },
+            { "text": "作成画面の入力欄を並べる", "screen": { "type": "browser", "title": "http://localhost:5026/Sites/Create" }, "fields": [ { "label": "サイト名 *", "value": "営業部ポータル" }, { "label": "URL別名 *", "value": "sales-portal" }, { "label": "テンプレート", "value": "チームサイト" }, { "label": "所有者（メール）*", "value": "sales-lead@example.com" } ], "button": "作成する" },
+            { "text": "上のメニューに 3 つの入口を置く", "boxes": [ { "title": "サイト一覧", "tone": "blue" }, { "title": "サイト作成", "tone": "green" }, { "title": "操作履歴", "tone": "purple" } ], "stamp": "画面完成" }
+          ],
+          "ok": ["作成・更新・アーカイブ・稼働再開のたびに履歴が 1 件増える"],
+          "pit": ["POST には [ValidateAntiForgeryToken] を付ける"],
+          "ref": ["TestProject\\Controllers\\SitesController.cs", "TestProject\\Views\\Sites\\Create.cshtml", "TestProject\\Views\\Shared\\_Layout.cshtml"]
+        },
+        {
+          "title": "操作履歴の画面と CSV 出力を作る",
+          "aim": "履歴画面を開くたびに全件を検証して結果を出し、閲覧用に CSV でも取り出せるようにする。",
+          "screen": { "type": "editor", "title": "Controllers\\HistoryController.cs" },
+          "ops": [
+            { "text": "画面を開くたびに Verify() を呼ぶ", "lines": ["ViewBag.Verification = _history.Verify();", "return View(_history.ReadAll());"] },
+            { "text": "CSV は BOM 付き UTF-8 で返す", "lines": ["sb.AppendLine(\"連番,日時(UTC),ユーザー,操作,対象,詳細,ハッシュ\");", "return File(bytes, \"text/csv\",", "    $\"history_{DateTime.Now:yyyyMMdd_HHmmss}.csv\");"], "mark": "原本は JSONL のまま" },
+            { "text": "検証の結果を緑か赤の帯で見せる", "screen": { "type": "browser", "title": "http://localhost:5026/History" }, "lines": ["*🔒 履歴の完全性: 正常", "全 N 件のハッシュチェーンを検証済み"], "style": "plain" },
+            { "text": "異常があれば連番と理由を並べる", "lines": ["⚠ 履歴の完全性: 異常を検出しました", "連番 N: 署名ハッシュが一致しません。"], "style": "plain", "button": "CSV エクスポート", "stamp": "履歴画面" }
+          ],
+          "ok": ["CSV を Excel で開いて文字化けしない"],
+          "pit": ["CSV は閲覧用の写し。CSV を直しても原本の履歴は変わらない"],
+          "ref": ["TestProject\\Controllers\\HistoryController.cs", "TestProject\\Views\\History\\Index.cshtml"]
+        }
+      ]
+    },
+    {
+      "title": "動かして確かめる",
+      "steps": [
+        {
+          "title": "起動してサイトを作り、直す",
+          "aim": "http プロファイルで起動し、ログイン・作成・更新を通して履歴が順に残ることを確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（TestProject）" },
+          "ops": [
+            { "text": "http プロファイルで起動する", "lines": ["> dotnet run --launch-profile http", "Now listening on: http://localhost:5026"] },
+            { "text": "admin でログインし、サイトを 1 つ作る", "screen": { "type": "browser", "title": "http://localhost:5026/Sites" }, "columns": ["サイト名", "URL別名", "状態"], "rows": [["営業部ポータル", "sales-portal", "+稼働中"]] },
+            { "text": "サイト名と所有者を変える", "rows": [["営業部ポータル(全社共有)", "sales-portal", "+稼働中"]], "mark": "更新" },
+            { "text": "履歴に操作が順に並ぶことを確かめる", "screen": { "type": "browser", "title": "http://localhost:5026/History" }, "columns": ["連番", "操作", "対象"], "rows": [["1", "ログイン", ""], ["4", "サイト作成", "営業部ポータル"], ["5", "サイト更新", "営業部ポータル(全社共有)"]], "stamp": "記録 OK" }
+          ],
+          "ok": ["履歴画面が「正常」で、連番が 1 から欠けずに続く"],
+          "pit": ["同じ URL別名で作るとエラーになる（重複の確認が働いている）"],
+          "ref": ["TestProject\\App_Data\\sites.json", "TestProject\\App_Data\\history\\history.jsonl"]
+        },
+        {
+          "title": "履歴を書き換えて検知を確かめる",
+          "aim": "history.jsonl の 1 件を直接書き換え、履歴画面で異常として見つかることを確かめる。",
+          "screen": { "type": "editor", "title": "App_Data\\history\\history.jsonl" },
+          "ops": [
+            { "text": "どれか 1 行の Detail をメモ帳で書き換えて保存する", "lines": ["{\"Seq\":5,\"User\":\"admin\",\"Action\":\"サイト更新\",", " \"Detail\":\"（書き換えた文）\", \"Hash\":\"…\"}"], "style": "code", "mark": "鍵なしで書き換え" },
+            { "text": "履歴画面を開き直す", "screen": { "type": "browser", "title": "http://localhost:5026/History" }, "lines": ["!⚠ 履歴の完全性: 異常を検出しました", "連番 5: 署名ハッシュが一致しません。"], "style": "plain" },
+            { "text": "書き換えを元に戻し、正常に戻ることを確かめる", "lines": ["*🔒 履歴の完全性: 正常"], "style": "plain", "stamp": "検知 OK" }
+          ],
+          "ok": ["書き換えた連番と理由が赤い帯に出る"],
+          "pit": ["試すのは写しの環境で。本番の履歴は書き換えない"],
+          "ref": ["TestProject\\README.md（履歴保護の仕組み）", "TestProject\\Services\\HistoryService.cs"]
+        }
+      ]
+    },
+    {
+      "title": "仕上げと文書",
+      "steps": [
+        {
+          "title": "README に使い方と本番接続の手順を書く",
+          "aim": "起動方法・機能・保存場所と、Microsoft Graph へ切り替える 5 つの手順を README にまとめる。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "起動方法と初回のパスワード変更を書く", "heading": "■ 起動方法", "lines": ["dotnet run --launch-profile http", "http://localhost:5026 を開く", "初回ログイン後にパスワードを必ず変更"] },
+            { "text": "履歴保護の 3 層を書く", "heading": "■ 履歴保護の仕組み", "lines": ["1. ハッシュチェーン", "2. HMAC-SHA256 署名", "3. 起動時と履歴画面での自動検証"] },
+            { "text": "Graph へ切り替える手順を書く", "heading": "■ Microsoft Graph への本番接続", "lines": ["1. Entra ID にアプリ登録・Sites.FullControl.All", "2. Microsoft.Graph / Azure.Identity を追加", "3. Graph に TenantId / ClientId / ClientSecret", "4. GraphSharePointService を実装", "5. Graph:Mode を \"Graph\" に変える"], "mark": "画面・履歴はそのまま" },
+            { "text": "シークレットは user-secrets か環境変数で持つと書く", "note": { "title": "秘密の置き場", "text": "appsettings.json に直接書かない", "tone": "orange" }, "stamp": "README 完成" }
+          ],
+          "ok": ["README の手順だけで起動とモード切り替えができる"],
+          "pit": ["ClientSecret を appsettings.json に書いたまま共有しない"],
+          "ref": ["TestProject\\README.md"]
+        },
+        {
+          "title": "Visual Studio 用のソリューションを足す",
+          "aim": "Visual Studio でも開けるように .slnx を足し、プレビュー用の起動設定を置く。",
+          "screen": { "type": "editor", "title": "SharePointManager.slnx" },
+          "ops": [
+            { "text": "プロジェクト 1 つを入れたソリューションを書く", "lines": ["<Solution>", "  <Project Path=\"SharePointManager.csproj\" />", "</Solution>"] },
+            { "text": "プレビュー用の起動設定を置く", "screen": { "type": "editor", "title": ".claude\\launch.json" }, "lines": ["\"name\": \"sharepoint-manager\",", "\"runtimeExecutable\": \"dotnet\",", "\"runtimeArgs\": [\"run\", \"--no-build\", \"--launch-profile\", \"http\"],", "\"port\": 5026"] },
+            { "text": "最終のフォルダーを確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\TestProject" }, "files": ["App_Data/", "Controllers/", "Models/", "Services/", "Views/", "wwwroot/", "Program.cs", "README.md", "SharePointManager.slnx"], "stamp": "完成" }
+          ],
+          "ok": ["SharePointManager.slnx を開くとプロジェクトが読み込まれる"],
+          "pit": ["--no-build で起動するので、直したら先にビルドしておく"],
+          "ref": ["TestProject\\SharePointManager.slnx", "TestProject\\.claude\\launch.json"]
+        }
+      ]
+    }
+  ]
+}

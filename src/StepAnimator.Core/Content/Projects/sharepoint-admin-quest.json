@@ -1,0 +1,229 @@
+{
+  "id": "sharepoint-admin-quest",
+  "title": "管理者クエスト SharePoint 編 ～仕様を確かめて運用する～",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "mixed",
+  "summary": "SharePoint 管理の仕様 607 件を Microsoft Learn だけで確かめて控えにし、10 ステージのゲーム・仕様書庫・運用手順 87 個・決まりで動く工房・Learn を取り直して照らし合わせる更新センター・運用キットを持つアプリにした流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "Python", "PowerShell（SPO 管理シェル）"],
+  "chapters": [
+    {
+      "title": "Learn で仕様を確かめる",
+      "steps": [
+        {
+          "title": "調べる範囲を目次で決める",
+          "aim": "SharePoint 管理の目次 toc.json を平らにした 346 ページを網羅の基準にし、6 つの分野に分けて読む。",
+          "screen": { "type": "browser", "title": "https://learn.microsoft.com/en-us/sharepoint/toc.json" },
+          "ops": [
+            { "text": "目次を取り、ページを平らに並べる", "lines": ["SharePoint 管理の目次 → 346 ページ", "開けなかった 1 ページは除外"] },
+            { "text": "目次の外で管理に要るページを足す", "lines": ["SharePoint limits（サービス説明）", "管理シェルのコマンドレットのリファレンス", "Purview の監査・保持・秘密度ラベル、移行"] },
+            { "text": "6 つの分野に分ける", "screen": { "type": "doc", "title": "docs\\調査メモ.md" }, "heading": "■ 件数", "columns": ["分野", "事実"], "rows": [["制限とストレージ", "96"], ["サイトと管理センター", "107"], ["共有と権限", "90"], ["セキュリティと統制", "111"], ["リスト・版・アプリ", "109"], ["運用とツール", "94"]], "stamp": "607 件" }
+          ],
+          "ok": ["6 分野の合計が 607 件になる"],
+          "pit": ["一次情報は英語版（learn.microsoft.com/en-us）だけ。照合語も英語の綴り"],
+          "ref": ["sharepoint-admin-quest\\docs\\調査メモ.md（調べ方・件数）"]
+        },
+        {
+          "title": "事実に照合語と ms.date を付ける",
+          "aim": "事実 1 件ずつに、本文にその綴りで出てくる照合語・抜粋・出典 URL・ms.date を付けて分野ごとの JSON に残す。",
+          "screen": { "type": "editor", "title": "data\\research\\limits.json" },
+          "ops": [
+            { "text": "事実を 1 件ずつ書く", "lines": ["{ \"id\": \"LIM-001\", \"area\": \"テナント容量\",", "  \"value\": \"組織全体の容量は 1 TB + …ごとに 10GB\",", "  \"tokens\": [\"1 TB + 10GB per license purchased\"],", "  \"msDate\": \"2026-10-06\" }"], "mark": "照合語は本文の綴りのまま" },
+            { "text": "運用作業を時期つきで書く", "lines": ["{ \"id\": \"LIM-OPS-01\", \"task\": \"テナント容量の監視\",", "  \"when\": \"週次\", \"ui\": \"Active sites\",", "  \"ps\": \"Get-SPOTenant\", \"steps\": [ … ] }"] },
+            { "text": "分野ごとのファイルにそろえる", "screen": { "type": "explorer", "title": "sharepoint-admin-quest\\data\\research" }, "files": ["limits.json", "sites.json", "sharing.json", "security.json", "content.json", "ops.json"] },
+            { "text": "照合語と抜粋が本文にあることをスクリプトで全件確かめる", "lines": ["+照合語・抜粋がすべて本文（<main>）にある"], "style": "plain", "stamp": "全件照合" }
+          ],
+          "ok": ["事実ごとに照合語・抜粋・出典・ms.date がそろっている"],
+          "pit": ["コマンドレットのページには ms.date が無い。updated_at の日付を使う"],
+          "ref": ["sharepoint-admin-quest\\data\\research\\limits.json", "sharepoint-admin-quest\\data\\research\\ops.json"]
+        },
+        {
+          "title": "運用作業と確かめきれなかったことをまとめる",
+          "aim": "管理者の作業 87 個を時期ごとに分け、PowerShell はリファレンスで存在を確かめたものだけにし、食い違いを書き残す。",
+          "screen": { "type": "doc", "title": "docs\\調査メモ.md" },
+          "ops": [
+            { "text": "運用作業を時期で数える", "columns": ["時期", "数"], "rows": [["随時", "36"], ["初期設定", "25"], ["障害時", "10"], ["月次", "9"], ["週次 / 四半期", "3 / 3"], ["日次", "1"]] },
+            { "text": "運用で気を付ける点を抜き出す", "heading": "■ 調べて分かったこと", "lines": ["LIM-017 1 サイトの最大容量は全プランで 25 TB", "SHR-078 共有すると自動で継承を止める", "SEC-026 IP 制限は管理センターと PowerShell にも及ぶ"] },
+            { "text": "ページ同士の食い違いを残す", "heading": "■ 確かめきれなかったこと", "lines": ["?Set-SPOSiteAdmin のページは 404", "?DAG レポートの期間が 28 日と 30 日の両方"], "mark": "52 件", "stamp": "運用作業 87" }
+          ],
+          "ok": ["PowerShell の例がある作業が 59 個"],
+          "pit": ["404 のコマンドレットは運用作業に入れない"],
+          "ref": ["sharepoint-admin-quest\\docs\\調査メモ.md", "sharepoint-admin-quest\\docs\\運用キット\\06_確かめきれなかったこと.txt"]
+        }
+      ]
+    },
+    {
+      "title": "仕様の控えを作る",
+      "steps": [
+        {
+          "title": "build_spec.py で spec.json を作る",
+          "aim": "6 分野の調査結果と、Learn の目次・管理シェルのモジュールのページから、アプリに埋め込む仕様の控えを作る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（sharepoint-admin-quest）" },
+          "ops": [
+            { "text": "出力先と取りに行く URL を決める", "screen": { "type": "editor", "title": "tools\\build_spec.py" }, "lines": ["TOC = \"https://learn.microsoft.com/en-us/sharepoint/toc.json\"", "MODULE = \"…/powershell/module/microsoft.online.sharepoint.powershell/\"", "OUT = os.path.join(ROOT, \"src\", \"SpQuest.Core\", \"Data\", \"spec.json\")"] },
+            { "text": "コマンドレットを名詞で分類する", "lines": ["GROUPS = [(\"DataAccessGovernance\", \"データアクセスガバナンス\"),", "  (\"RestrictedAccess\", \"アクセス制限\"), …", "  (\"Tenant\", \"テナント\"), (\"Copilot\", \"Copilot とエージェント\"), …]"] },
+            { "text": "全ページの ms.date を同時 8 本で取り直して作る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（sharepoint-admin-quest）" }, "lines": ["> python -I tools/build_spec.py"], "progress": "目次の全ページを取得" },
+            { "text": "通信できないときは控えから作る", "lines": ["> python -I tools/build_spec.py --offline", "*data/learn_cache.json だけで作る"] },
+            { "text": "できた件数を確かめる", "columns": ["中身", "件数"], "rows": [["事実", "+607"], ["管理シェルのコマンドレット", "+310"], ["Set-SPOTenant のパラメーター", "+246"], ["Set-SPOSite のパラメーター", "+97"]], "stamp": "spec.json" }
+          ],
+          "ok": ["事実の ID に重複が無い（重複なら止まる）"],
+          "pit": ["目次の全ページを取るので数分かかる。--offline と使い分ける"],
+          "ref": ["sharepoint-admin-quest\\tools\\build_spec.py", "sharepoint-admin-quest\\data\\learn_cache.json"]
+        }
+      ]
+    },
+    {
+      "title": "Core を作る",
+      "steps": [
+        {
+          "title": "ソリューションと仕様の読み込みを作る",
+          "aim": "spec.json を埋め込んだ Core と、控え＋確認結果＋管理者の確認を重ねて見せる SpecView を作る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（sharepoint-admin-quest）" },
+          "ops": [
+            { "text": "ソリューションと 3 プロジェクトを作る", "lines": ["> dotnet new sln -n SpQuest --format slnx", "> dotnet new classlib -n SpQuest.Core -o src\\SpQuest.Core", "> dotnet new winforms -n SpQuest.App -o src\\SpQuest.App", "> dotnet new console -n SpQuest.Tests -o tests\\SpQuest.Tests"] },
+            { "text": "事実と運用作業の形を決める", "screen": { "type": "editor", "title": "src\\SpQuest.Core\\Spec\\SpecModels.cs" }, "lines": ["public sealed class SpecFact { Id, Area, Group, Topic,", "    Value, Detail, Tokens, Url, MsDate, Evidence }", "public sealed class OpsTask { Id, Task, When, Ui, Ps, Steps, … }"] },
+            { "text": "3 つの層を重ねて見せる", "screen": { "type": "stage", "title": "SpecView の重ね方" }, "boxes": [ { "title": "控え", "text": "spec.json（埋め込み）", "tone": "gray" }, { "title": "確認結果", "text": "refresh.json", "tone": "blue" }, { "title": "管理者の確認", "text": "review.json", "tone": "green" } ], "flow": true, "stamp": "SpecView" }
+          ],
+          "ok": ["控えは残したまま、確認済み・書き換えを重ねて表示できる"],
+          "pit": ["値を自動で書き換えない。必ず人が決めた結果だけを重ねる"],
+          "ref": ["sharepoint-admin-quest\\src\\SpQuest.Core\\Spec\\SpecView.cs", "sharepoint-admin-quest\\src\\SpQuest.Core\\Spec\\SpecStore.cs"]
+        },
+        {
+          "title": "Learn の決まりで動く模型を作る",
+          "aim": "共有・権限・容量・版の決まりを、事実 ID を根拠にした模型で動かせるようにする。",
+          "screen": { "type": "editor", "title": "src\\SpQuest.Core\\Sim\\SharingSim.cs" },
+          "ops": [
+            { "text": "共有は組織 → サイト → OneDrive で切り下げる", "lines": ["public SharingLevel Org { get; set; } = NewAndExistingGuests;", "public SharingLevel Site { get; set; } = ExistingGuests;", "public sealed record ShareResult(bool Allowed,", "    string Reason, string ErrorCode, IReadOnlyList<string> Refs);"], "mark": "SHR-003" },
+            { "text": "4 つの模型をそろえる", "columns": ["模型", "決まり"], "rows": [["SharingSim", "相手ごとの可否・OSE エラー番号"], ["PermissionSim", "共有で継承が切れる・制限付きアクセス"], ["StorageSim", "1 TB + 10 GB × ライセンス・ごみ箱 2 段階"], ["VersionSim", "手動件数・期限・自動の間引き"]] },
+            { "text": "上限 16 項目の設計値チェックを足す", "lines": ["固有権限 50,000（推奨 5,000）など"], "style": "plain", "stamp": "工房の模型" }
+          ],
+          "ok": ["模型の答えに根拠の事実 ID が付く"],
+          "pit": ["自動の間引き（30〜60 日は毎時…）は CNT-011 の区切りどおりにする"],
+          "ref": ["sharepoint-admin-quest\\src\\SpQuest.Core\\Sim\\PermissionSim.cs", "sharepoint-admin-quest\\src\\SpQuest.Core\\Sim\\VersionSim.cs"]
+        }
+      ]
+    },
+    {
+      "title": "Learn 更新センターを作る",
+      "steps": [
+        {
+          "title": "ページを取って ms.date と本文を読む",
+          "aim": "Learn のページから ms.date（無ければ updated_at）と <main> の本文を取り出し、目次とコマンドレットの増減も比べる。",
+          "screen": { "type": "editor", "title": "src\\SpQuest.Core\\Learn\\LearnHtml.cs" },
+          "ops": [
+            { "text": "meta から日付を読む", "lines": ["Date(meta.GetValueOrDefault(\"ms.date\")),", "Date(meta.GetValueOrDefault(\"updated_at\")),"] },
+            { "text": "本文は <main> の中だけにする", "lines": ["var start = html.IndexOf(\"<main\",", "    StringComparison.OrdinalIgnoreCase);"], "mark": "ナビや広告を除く" },
+            { "text": "目次とモジュールのページで増減を出す", "screen": { "type": "editor", "title": "src\\SpQuest.Core\\Learn\\RefreshRunner.cs" }, "lines": ["public async Task<CatalogDiff> CheckTocAsync(…)", "public async Task<CatalogDiff> CheckCmdletsAsync(…)"], "stamp": "増えた / 消えた" }
+          ],
+          "ok": ["増えたページを A で見張りに足せる"],
+          "pit": ["目次にあるが開けないページ（404）は tocSkipped で既知として扱う"],
+          "ref": ["sharepoint-admin-quest\\src\\SpQuest.Core\\Learn\\LearnHtml.cs", "sharepoint-admin-quest\\src\\SpQuest.Core\\Learn\\TocParser.cs"]
+        },
+        {
+          "title": "取り直して照らし合わせる",
+          "aim": "出典 209 ページか全部 450 ページを同時 6 本で取り、ページの状態を判定し、事実ごとに照合語が本文にあるかを調べる。",
+          "screen": { "type": "editor", "title": "src\\SpQuest.Core\\Learn\\RefreshRunner.cs" },
+          "ops": [
+            { "text": "同時 6 本で取る", "lines": ["public int Parallel { get; init; } = 6;", "RunAsync(RefreshMode mode, IProgress<…> progress, …)"] },
+            { "text": "ページの状態を 6 つに分ける", "screen": { "type": "editor", "title": "src\\SpQuest.Core\\Spec\\SpecStore.cs" }, "boxes": [ { "title": "Same", "tone": "green" }, { "title": "Updated", "tone": "orange" }, { "title": "Moved", "tone": "purple" }, { "title": "Gone", "text": "404", "tone": "red" }, { "title": "Failed", "tone": "gray" } ] },
+            { "text": "照合語を正規化して本文から探す", "screen": { "type": "editor", "title": "src\\SpQuest.Core\\Learn\\TokenMatcher.cs" }, "lines": ["public sealed record TokenHit(string Token, bool Found, string Excerpt);", "public static IReadOnlyList<TokenHit> Match(", "    IEnumerable<string> tokens, string text)"] },
+            { "text": "見当たらなければ要確認にする", "note": { "title": "語が見当たらない", "text": "値が変わったかもしれない", "tone": "orange" }, "stamp": "照らし合わせ" }
+          ],
+          "ok": ["「1: 出典だけ」と「2: 全部」の両方が動く"],
+          "pit": ["大文字小文字・空白・ハイフンの違いだけ同じとみなす。これ以上は緩めない"],
+          "ref": ["sharepoint-admin-quest\\src\\SpQuest.Core\\Learn\\RefreshRunner.cs", "sharepoint-admin-quest\\src\\SpQuest.Core\\Learn\\TokenMatcher.cs"]
+        },
+        {
+          "title": "人が決めてレポートを書き出す",
+          "aim": "要確認の事実は抜粋とページを読んで、確認済みか値の書き換えかを人が選び、HTML・CSV のレポートを残す。",
+          "screen": { "type": "viewer", "title": "管理者クエスト - Learn 更新センター" },
+          "ops": [
+            { "text": "タブを 5 つ並べる", "boxes": [ { "title": "概要" }, { "title": "ページ" }, { "title": "事実", "tone": "orange" }, { "title": "目次の差分" }, { "title": "コマンドの差分" } ] },
+            { "text": "R で確認済み、E で値を書き換える", "columns": ["キー", "結果"], "rows": [["R 確認済み", "新しい ms.date を基準にする"], ["E 値を書き換え", "理由も残す"], ["X（仕様書庫）", "控えに戻す"]] },
+            { "text": "W でレポートを書き出す", "button": "レポート", "click": "W キー" },
+            { "text": "コマンドラインから定期実行する", "screen": { "type": "terminal", "title": "タスク スケジューラー" }, "lines": ["> dist\\SpQuest.exe --refresh all", "*要確認があれば終了コード 2"], "stamp": "更新に追いつく" }
+          ],
+          "ok": ["結果が %APPDATA%\\SpQuest\\ に残る"],
+          "pit": ["台詞の根拠が要確認になるとコマに「Learn 更新あり」が出る"],
+          "ref": ["sharepoint-admin-quest\\src\\SpQuest.App\\Scenes\\UpdateScene.cs", "sharepoint-admin-quest\\src\\SpQuest.Core\\Kit\\UpdateReport.cs", "sharepoint-admin-quest\\src\\SpQuest.App\\Program.cs"]
+        }
+      ]
+    },
+    {
+      "title": "台本と画面を作る",
+      "steps": [
+        {
+          "title": "根拠の事実 ID つきで 10 ステージを書く",
+          "aim": "管理者の地図から変化に追いつくまでの 10 ステージ・60 場面を書き、台詞ごとに根拠の事実 ID を出す。",
+          "screen": { "type": "editor", "title": "src\\SpQuest.Core\\Content\\StageCatalog.cs" },
+          "ops": [
+            { "text": "ステージを並べる", "columns": ["#", "ステージ"], "rows": [["1〜3", "管理者の地図・サイトの種類と作成・サイトの一生"], ["4〜6", "リストとライブラリ・共有の 4 段階・権限と継承"], ["7〜8", "容量とバージョン・アクセスの統制"], ["9〜10", "日々の運用・変化に追いつく"]] },
+            { "text": "台詞に根拠の事実 ID を付ける", "lines": ["No = 5, Title = \"共有の 4 段階\",", "MapName = \"共有の関所\", Phase = Phase.Sharing,", "// 台詞ごとに SHR-003 などの根拠"] },
+            { "text": "I キーで仕様書庫のその事実を開く", "screen": { "type": "viewer", "title": "管理者クエスト - ステージ" }, "button": "根拠を開く", "click": "I キー", "stamp": "60 場面" }
+          ],
+          "ok": ["全台詞の根拠 ID が spec.json に実在する"],
+          "pit": ["根拠のない台詞を書かない。言い切りは事実の値の範囲で"],
+          "ref": ["sharepoint-admin-quest\\src\\SpQuest.Core\\Content\\StageCatalog.cs", "sharepoint-admin-quest\\src\\SpQuest.App\\Scenes\\StageScene.cs"]
+        },
+        {
+          "title": "仕様書庫・運用手順・工房の画面を作る",
+          "aim": "事実 607 件を読む書庫、時期ごとの運用手順、6 タブの工房を作り、キー 1 つで行き来できるようにする。",
+          "screen": { "type": "viewer", "title": "管理者クエスト SharePoint 編" },
+          "ops": [
+            { "text": "画面とキーを割り当てる", "columns": ["キー", "画面"], "rows": [["S", "仕様書庫（6 分野・コマンドレット 310）"], ["O", "運用手順（87 個）"], ["L", "工房"], ["U", "Learn 更新センター"], ["G", "用語ずかん 50 語"]] },
+            { "text": "運用手順は C で PowerShell をクリップボードへ", "screen": { "type": "viewer", "title": "管理者クエスト - 運用手順" }, "lines": ["週次 テナント容量の監視", "  画面: Active sites", "  PowerShell: Get-SPOTenant"], "button": "コピー", "click": "C キー" },
+            { "text": "工房を 6 タブにする", "screen": { "type": "viewer", "title": "管理者クエスト - 工房" }, "boxes": [ { "title": "共有" }, { "title": "権限" }, { "title": "容量" }, { "title": "版" }, { "title": "上限" }, { "title": "キット", "tone": "green" } ], "stamp": "画面完成" }
+          ],
+          "ok": ["書庫で Enter を押すと Learn の該当ページが開く"],
+          "pit": ["仕様書庫は件数が多い。分野と小分類で絞れるようにする"],
+          "ref": ["sharepoint-admin-quest\\src\\SpQuest.App\\Scenes\\LibraryScene.cs", "sharepoint-admin-quest\\src\\SpQuest.App\\Scenes\\OpsScene.cs", "sharepoint-admin-quest\\src\\SpQuest.App\\Scenes\\LabScene.cs"]
+        }
+      ]
+    },
+    {
+      "title": "運用キットと仕上げ",
+      "steps": [
+        {
+          "title": "運用キットを書き出す",
+          "aim": "運用手順書・仕様一覧・読み取りだけの点検スクリプト・コメントにした変更例などを 6 ファイルで書き出す。",
+          "screen": { "type": "explorer", "title": "sharepoint-admin-quest\\docs\\運用キット" },
+          "ops": [
+            { "text": "6 ファイルを書き出す", "files": ["01_運用手順書.html", "02_仕様一覧.csv", "03_点検用_読み取りのみ.ps1", "04_設定変更の例_コメント.ps1", "05_コマンドレット一覧.csv", "06_確かめきれなかったこと.txt"] },
+            { "text": "点検用には Get- だけの行を入れる", "screen": { "type": "editor", "title": "src\\SpQuest.Core\\Kit\\KitWriter.cs" }, "lines": ["public static bool IsReadOnly(string line)", "  if (!first.StartsWith(\"Get-\")) return false;", "  // パイプの先は Select-Object・Where-Object などだけ"] },
+            { "text": "設定を変えるコマンドは全部コメントにする", "screen": { "type": "editor", "title": "docs\\運用キット\\03_点検用_読み取りのみ.ps1" }, "lines": ["# 点検用 (読み取りのみ・設定は変えない)", "Connect-SPOService -Url $AdminUrl", "Get-SPOTenantSyncClientRestriction", "Get-SPOBrowserIdleSignOut"], "stamp": "運用キット" }
+          ],
+          "ok": ["03 の .ps1 に Set- や Remove- が 1 行も無い"],
+          "pit": ["実テナントでは動かしていない。まず検証用のテナントで試すと書く"],
+          "ref": ["sharepoint-admin-quest\\src\\SpQuest.Core\\Kit\\KitWriter.cs", "sharepoint-admin-quest\\docs\\運用キット\\03_点検用_読み取りのみ.ps1"]
+        },
+        {
+          "title": "通信しない Learn でテストする",
+          "aim": "FakeLearn で更新・移動・404・目次の増減を仕込み、更新センターの判定と模型・台本を 68 件で確かめる。",
+          "screen": { "type": "editor", "title": "tests\\SpQuest.Tests\\FakeLearn.cs" },
+          "ops": [
+            { "text": "控えから「今の Learn」を組み立てる", "lines": ["public sealed class FakeLearn : ILearnClient", "public Dictionary<string, string> Bumped { get; }", "public HashSet<string> GonePages { get; }", "public Dictionary<string, string> Moved { get; }"] },
+            { "text": "テストを流す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（sharepoint-admin-quest）" }, "lines": ["> dotnet run --project tests/SpQuest.Tests"] },
+            { "text": "確かめる中身を並べる", "checks": ["更新・移動・404・目次とコマンドの増減", "運用作業の SPO コマンドレットが一覧にある", "Set-SPOTenant の引数が構文にある", "共有・権限・容量・版の模型"] },
+            { "text": "失敗 0 を確かめる", "lines": ["+68 件 合格"], "stamp": "テスト合格" }
+          ],
+          "ok": ["68 件すべて合格"],
+          "pit": ["本物の Learn につなぐテストにしない（結果が日によって変わる）"],
+          "ref": ["sharepoint-admin-quest\\tests\\SpQuest.Tests\\FakeLearn.cs", "sharepoint-admin-quest\\tests\\SpQuest.Tests\\RefreshTests.cs"]
+        },
+        {
+          "title": "実際の Learn で確かめて発行する",
+          "aim": "本物の Learn で「全部」を取り直して差が無いことを確かめ、全画面を撮り、dist に発行する。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（sharepoint-admin-quest）" },
+          "ops": [
+            { "text": "450 ページを取り直す", "lines": ["> dist\\SpQuest.exe --refresh all"], "progress": "450 ページ（約 30 秒）" },
+            { "text": "結果を確かめる", "columns": ["項目", "結果"], "rows": [["更新・移動・404・失敗", "+0"], ["事実 607 件の照合", "+すべて一致"], ["目次とコマンドレットの増減", "+0"]] },
+            { "text": "全画面を撮る（更新センターは見本の Learn）", "lines": ["> dotnet run --project tests/SpQuest.Tests -- --shots docs/screenshots"] },
+            { "text": "dist に発行して起動.cmd で起動する", "lines": ["> dotnet publish src\\SpQuest.App -c Release -o dist", "> .\\起動.cmd"], "stamp": "2026-10-12 確認" }
+          ],
+          "ok": ["README に確認した日と結果が書いてある"],
+          "pit": ["最初の実行で 404 の目次ページが「増えた」と出た。tocSkipped で既知にした"],
+          "ref": ["sharepoint-admin-quest\\README.md（Learn 更新センター）", "sharepoint-admin-quest\\起動.cmd"]
+        }
+      ]
+    }
+  ]
+}

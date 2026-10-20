@@ -1,0 +1,247 @@
+{
+  "id": "gcp-config-simulator",
+  "title": "Google Cloud 構築構成シミュレーション システム",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "dev",
+  "summary": "Cloud Billing Catalog API（API キー）と公式アイコンを取り込み、Google Cloud のサービス一覧・利用料から構成図を自動で作って DB・PNG・SVG・EMF に保存する WinForms アプリを、キーが無くても動く作りで SQL Server と Core・App・テスト・検証ツールにまとめた流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "SQL Server 2022 Express", "Svg", "xUnit", "PowerShell"],
+  "chapters": [
+    {
+      "title": "要件と方式を決める",
+      "steps": [
+        {
+          "title": "目的と 6 つの機能を決める",
+          "aim": "Google Cloud の構成を検討するときに、サービス・機能・費用と、構成図と月額をローカルだけで確かめられるようにする。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md" },
+          "ops": [
+            { "text": "目的を 2 つに絞って書く", "heading": "■ 1.1 目的", "lines": ["どのサービスで何ができ、いくらかかるか", "組み合わせた構成図と月額はいくらか"] },
+            { "text": "対象の機能を ①〜⑥ で表にする", "columns": ["#", "機能"], "rows": [["①", "サービス・概要・利用料の一覧"], ["②", "ダブルクリックで詳細"], ["③", "最新の利用料に更新"], ["④", "最新の公式アイコンを取得"], ["⑤", "構成図の自動作成"], ["⑥", "保存（DB/PNG/SVG/EMF）"]] },
+            { "text": "Azure 版・AWS 版と同じ作りで、DB も EXE も別にする", "note": { "title": "3 つを並べて使える", "text": "GcpConfigSimDb は別のデータベース", "tone": "blue" }, "stamp": "要件決定" }
+          ],
+          "ok": ["①〜⑥ の機能と、外部アクセスは ③④ だけと書いてある"],
+          "pit": ["Azure 版・AWS 版との違いは料金 API の認証。先に README の冒頭で知らせる"],
+          "ref": ["gcp-config-simulator\\docs\\設計書.md（1. システム概要）", "gcp-config-simulator\\README.md（対象機能）"]
+        },
+        {
+          "title": "認証なしの料金 API が無いことを確かめる",
+          "aim": "公開の代替を実際に叩いて確かめ、③ だけは利用者の API キーを前提にし、キーが無くても他は動く方針にする。",
+          "screen": { "type": "doc", "title": "設計書 1.3 API キーという制約" },
+          "ops": [
+            { "text": "3 つのクラウドの料金 API を比べる", "columns": ["クラウド", "料金 API", "認証"], "rows": [["Azure", "小売価格 API", "+不要"], ["AWS", "Price List Bulk API", "+不要"], ["Google Cloud", "Cloud Billing Catalog API", "!API キー"]] },
+            { "text": "4 つの候補を叩いて結果を残す", "clear": true, "columns": ["候補", "結果"], "rows": [["cloudbilling…/v1/services", "!403"], ["旧料金計算ツールの pricelist.json", "!404（廃止）"], ["cloud.google.com/skus", "!静的データなし"], ["…/static/skus/sku-data.json", "!404"]] },
+            { "text": "キーの有無で動く機能を決める", "columns": ["機能", "キーなし"], "rows": [["① ② ④ ⑥", "+動く"], ["③ 利用料に更新", "!実行できない"], ["⑤ 構成図", "?動く（月額は 0）"]], "stamp": "方針決定" }
+          ],
+          "ok": ["③ を押したときは失敗ではなく、設定画面へ誘導すると決めてある"],
+          "pit": ["キーは m_app_setting に平文で保存する。共用の DB では扱いに注意する"],
+          "ref": ["gcp-config-simulator\\docs\\設計書.md（1.3 API キーという制約）", "gcp-config-simulator\\README.md（Azure 版・AWS 版との違い）"]
+        }
+      ]
+    },
+    {
+      "title": "データベースを作る",
+      "steps": [
+        {
+          "title": "テーブルとビューを設計する",
+          "aim": "マスター・価格・アイコン・構成図・更新履歴を分け、Google Cloud の ID と金額の桁に合わせた列にする。",
+          "screen": { "type": "editor", "title": "db\\01_schema.sql" },
+          "ops": [
+            { "text": "マスターと価格・アイコン・構成図のテーブルを作る", "lines": ["CREATE TABLE dbo.m_app_setting", "CREATE TABLE dbo.m_service", "CREATE TABLE dbo.t_service_price", "CREATE TABLE dbo.t_icon", "CREATE TABLE dbo.t_architecture_node", "CREATE TABLE dbo.t_architecture_edge"] },
+            { "text": "service_name には課金サービスの表示名を入れる", "columns": ["API の ID", "displayName"], "rows": [["services/6F81-5844-456A", "Compute Engine"]], "mark": "ID の公開対応表がない" },
+            { "text": "単価の桁を 28,12 にする", "lines": ["retail_price DECIMAL(28,12)", "-- 19,6 だと 0.0000004 が 0 に丸まる"], "stamp": "スキーマ" }
+          ],
+          "ok": ["小さい単価が 0 に丸まらない"],
+          "pit": ["表記の揺れ（Cloud Pub/Sub と Cloud Pub / Sub）は正規化キーでも照合する"],
+          "ref": ["gcp-config-simulator\\db\\01_schema.sql", "gcp-config-simulator\\docs\\設計書.md（2.2 主要な設計判断）"]
+        },
+        {
+          "title": "分類・リージョン・62 サービスを投入する",
+          "aim": "分類に構成図の段（layer_no）を持たせ、62 サービスに日本語の機能概要と既定の課金単位を入れる。",
+          "screen": { "type": "editor", "title": "db\\02_seed.sql" },
+          "ops": [
+            { "text": "17 分類を MERGE で入れ、段を 0〜6 で割り当てる", "lines": ["edge 0 / network 1 / compute 2", "database 3 / ai 4 / identity 5 / management 6"], "style": "plain" },
+            { "text": "10 リージョンを入れる", "columns": ["region", "表示名"], "rows": [["asia-northeast1", "東京"], ["asia-northeast2", "大阪"], ["us-central1", "アイオワ"], ["global", "グローバル (地域非依存)"]] },
+            { "text": "62 サービスを displayName で入れる", "lines": ["Compute Engine / Cloud SQL / BigQuery …"], "style": "plain", "stamp": "62 サービス" }
+          ],
+          "ok": ["17 分類・10 リージョン・62 サービスが入る"],
+          "pit": ["Networking は VPC・Cloud NAT・下り通信の 3 行が共有する。代表は default_unit で決める"],
+          "ref": ["gcp-config-simulator\\db\\02_seed.sql"]
+        },
+        {
+          "title": "deploy.ps1 で DB を作り、移行 SQL をそろえる",
+          "aim": "sqlcmd で SQL を順に流す配置スクリプトを用意し、古い DB 向けの移行 SQL を 4 本残す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（gcp-config-simulator）" },
+          "ops": [
+            { "text": "DB を作ってマスターを入れる", "lines": ["> pwsh -File db/deploy.ps1", "==> 01_schema.sql", "==> 02_seed.sql", "+deployment completed: [GcpConfigSimDb]"] },
+            { "text": "マスターだけ流し直す（キーは残る）", "lines": ["> pwsh -File db/deploy.ps1 -SeedOnly"], "mark": "MERGE でキーを上書きしない" },
+            { "text": "古い DB 向けの移行 SQL を並べる", "screen": { "type": "explorer", "title": "gcp-config-simulator\\db" }, "files": ["03_migration_emf.sql", "04_migration_base_currency.sql", "05_migration_price_type.sql", "06_migration_price_precision.sql", "deploy.ps1"], "stamp": "DB 完成" }
+          ],
+          "ok": ["-SeedOnly のあとも登録済みの API キーが残っている"],
+          "pit": ["05・06 を流し忘れると、一覧の利用料が空欄または 0 になる"],
+          "ref": ["gcp-config-simulator\\db\\deploy.ps1", "gcp-config-simulator\\db\\05_migration_price_type.sql"]
+        }
+      ]
+    },
+    {
+      "title": "Core を作る",
+      "steps": [
+        {
+          "title": "ソリューションとリポジトリを用意する",
+          "aim": "App・Core・Tests・検証ツールを slnx にまとめ、接続文字列 1 つで各リポジトリを組み立てる入口を作る。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\gcp-config-simulator" },
+          "ops": [
+            { "text": "slnx に 5 つのプロジェクトを入れる", "lines": ["GcpConfigSim.slnx", "  src/GcpConfigSim.App/", "  src/GcpConfigSim.Core/", "  tests/GcpConfigSim.Tests/", "  tools/GcpConfigSim.UiSmoke/", "  tools/GcpConfigSim.Verify/"] },
+            { "text": "Core のフォルダーを分ける", "files": ["GcpApi/", "Data/", "Diagram/", "Models/", "Rendering/", "SimulatorServices.cs"] },
+            { "text": "接続文字列を appsettings.json に書く", "screen": { "type": "editor", "title": "src\\GcpConfigSim.App\\appsettings.json" }, "lines": ["\"ConnectionString\": \"Server=.\\\\SQLEXPRESS;…\",", "\"DefaultRegion\": \"asia-northeast1\",", "\"DefaultCurrency\": \"JPY\""], "stamp": "入口" }
+          ],
+          "ok": ["SimulatorServices から各リポジトリと API キーの有無が引ける"],
+          "pit": ["JSON の中の \\ は 2 個書く。1 個だと起動時だけ失敗する"],
+          "ref": ["gcp-config-simulator\\GcpConfigSim.slnx", "gcp-config-simulator\\src\\GcpConfigSim.Core\\SimulatorServices.cs"]
+        },
+        {
+          "title": "③ Cloud Billing API の取り込みを作る",
+          "aim": "課金サービスの一覧を取ってから、サービスごとに SKU を辿る二段構えで価格を取り込む。",
+          "screen": { "type": "editor", "title": "src\\GcpConfigSim.Core\\GcpApi\\GcpBillingClient.cs" },
+          "ops": [
+            { "text": "API の入口とページの大きさを決める", "lines": ["DefaultBaseUrl =", "  \"https://cloudbilling.googleapis.com/v1\";", "PageSize = 500;", "query.Add($\"key={ApiKey}\");"] },
+            { "text": "取り込みの流れを決める", "screen": { "type": "stage", "title": "GcpCatalogUpdater.UpdateAsync" }, "boxes": [ { "title": "キーの確認", "text": "無ければ設定画面へ", "tone": "orange" }, { "title": "GET /services", "text": "nextPageToken を辿る", "tone": "gray" }, { "title": "displayName で照合", "tone": "blue" }, { "title": "GET …/skus", "text": "サービスごと", "tone": "green" }, { "title": "MERGE", "text": "t_service_price", "tone": "purple" } ], "flow": true },
+            { "text": "エラーごとの動きを決める", "columns": ["状況", "動作"], "rows": [["キー未設定", "GcpApiKeyMissingException"], ["403", "キーか API の有効化を案内"], ["429", "上限に達したと伝える"], ["404", "0 件として次へ"]], "stamp": "価格取り込み" }
+          ],
+          "ok": ["1 サービスの失敗で全体を止めず「一部成功」として履歴に残る"],
+          "pit": ["1 サービスの SKU は既定 5,000 件まで（MaxSkusPerService）で打ち切る"],
+          "ref": ["gcp-config-simulator\\src\\GcpConfigSim.Core\\GcpApi\\GcpBillingClient.cs", "gcp-config-simulator\\src\\GcpConfigSim.Core\\GcpApi\\GcpCatalogUpdater.cs"]
+        },
+        {
+          "title": "SKU を 1 行の価格に展開する",
+          "aim": "段階料金・確約利用・リージョン・金額の分け方を整理して、SKU を 1 メーター 1 行の価格にする。",
+          "screen": { "type": "doc", "title": "設計書 3.3 機能 (3)" },
+          "ops": [
+            { "text": "採る価格を決める", "lines": ["pricingInfo は effectiveTime が最新のもの", "tieredRates は startUsageAmount が最小のもの", "OnDemand 以外（Commit1Yr など）は捨てる", "リージョンで絞る（global は常に採る）"] },
+            { "text": "金額を units と nanos から組み立てる", "columns": ["units", "nanos", "単価"], "rows": [["0", "400", "0.0000004"]], "mark": "nanos は 10 億分の 1" },
+            { "text": "表示通貨と USD を別々に取り込む", "lines": ["GET …/skus?currencyCode=JPY", "GET …/skus?currencyCode=USD"], "style": "plain", "stamp": "展開" }
+          ],
+          "ok": ["指定と違う通貨で返った行は採らない"],
+          "pit": ["表示名ごとに 1 行へ寄せると、共有するサービスの片方にしか価格が付かない"],
+          "ref": ["gcp-config-simulator\\src\\GcpConfigSim.Core\\GcpApi\\GcpBillingModels.cs", "gcp-config-simulator\\docs\\設計書.md（3.3 機能 (3)）"]
+        },
+        {
+          "title": "④ 公式アイコンの取り込みを作る",
+          "aim": "版数を持たない固定 URL の ZIP を Last-Modified で版付けし、SVG だけを取り込んで自動で割り当てる。",
+          "screen": { "type": "editor", "title": "src\\GcpConfigSim.Core\\GcpApi\\GcpIconPackageClient.cs" },
+          "ops": [
+            { "text": "配布 URL は固定で持つ", "lines": ["DefaultZipUrl = \"https://cloud.google.com", "  /static/icons/files/google-cloud-icons.zip\";"] },
+            { "text": "更新日時を版として使う", "lines": ["var stamp = res.Content.Headers.LastModified", "    ?? res.Headers.Date ?? DateTimeOffset.Now;"], "mark": "中身の変化は SHA-256 で見る" },
+            { "text": "エントリ名を照合キーに分ける", "columns": ["エントリ", "照合キー"], "rows": [["compute_engine/compute_engine.svg", "compute-engine"]] },
+            { "text": "SVG だけを t_icon に入れて割り当てる", "progress": "216 件を取り込み", "stamp": "62 サービスに割り当て" }
+          ],
+          "ok": ["20211015 版・約 2.2 MB・SVG 216 件が入る"],
+          "pit": ["ZIP には同じ絵柄の PNG もある。構成図には劣化しない SVG だけを使う"],
+          "ref": ["gcp-config-simulator\\src\\GcpConfigSim.Core\\GcpApi\\GcpIconPackageClient.cs", "gcp-config-simulator\\src\\GcpConfigSim.Core\\GcpApi\\GcpIconPackageInstaller.cs"]
+        },
+        {
+          "title": "⑤⑥ 構成図を組み立てて書き出す",
+          "aim": "分類の段にノードを並べて線を引き、同じ SVG から画面・PNG・SVG・EMF を作る。",
+          "screen": { "type": "stage", "title": "構成図の流れ" },
+          "ops": [
+            { "text": "段 0〜4 を本流、5・6 を横断帯に並べる", "boxes": [ { "title": "DiagramBuilder", "text": "段に並べ、下段が必ずつながる", "tone": "blue" }, { "title": "SvgDiagramWriter", "text": "SVG を 1 本組み立てる", "tone": "green" }, { "title": "DiagramRenderer", "text": "PNG / EMF に描く", "tone": "purple" } ], "flow": true },
+            { "text": "月額を単価 × 使用量 × 数量で出す", "lines": ["月額概算 = 代表 SKU の単価", "  × default_monthly_units × 数量"], "style": "plain" },
+            { "text": "アイコンの id 衝突を避け、文字を折り返す", "files": ["SvgIdRewriter.cs", "TextLayout.cs", "DiagramTheme.cs", "IconSource.cs"], "stamp": "見た目が一致" }
+          ],
+          "ok": ["画面・PNG・SVG・EMF の見た目がそろう"],
+          "pit": ["PNG に 192 dpi を記録しないと、Office に 2 倍の大きさで貼り付く"],
+          "ref": ["gcp-config-simulator\\src\\GcpConfigSim.Core\\Diagram\\DiagramBuilder.cs", "gcp-config-simulator\\src\\GcpConfigSim.Core\\Rendering\\SvgDiagramWriter.cs", "gcp-config-simulator\\src\\GcpConfigSim.Core\\Rendering\\DiagramRenderer.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "一覧と詳細の画面を作る",
+          "aim": "リージョン・通貨・分類・検索で絞り込める一覧と、行のダブルクリックで開く詳細画面を作る。",
+          "screen": { "type": "viewer", "title": "Google Cloud 構築構成シミュレーター" },
+          "ops": [
+            { "text": "上部に絞り込みを並べる", "fields": [ { "label": "リージョン", "value": "asia-northeast1" }, { "label": "通貨", "value": "JPY" }, { "label": "検索", "value": "Compute" } ], "checks": ["-価格ありのみ"] },
+            { "text": "JPY のときは USD を併記する", "columns": ["サービス", "月額概算", "月額概算 (USD)"], "rows": [["Compute Engine", "…", "…"], ["Cloud SQL", "…", "…"]] },
+            { "text": "行をダブルクリックして詳細を開く", "screen": { "type": "dialog", "title": "サービス詳細 - Compute Engine" }, "lines": ["機能概要・説明・ドキュメント（編集可）", "そのリージョンの価格一覧", "既定 SKU・課金単位・既定使用量"], "click": "ダブルクリック", "stamp": "① ②" }
+          ],
+          "ok": ["起動すると 62 行が分類順に並ぶ"],
+          "pit": ["通貨は JPY / USD / EUR。設定の既定通貨が候補に無いと利用料が空欄になる"],
+          "ref": ["gcp-config-simulator\\src\\GcpConfigSim.App\\Forms\\MainForm.cs", "gcp-config-simulator\\src\\GcpConfigSim.App\\Forms\\ServiceDetailForm.cs"]
+        },
+        {
+          "title": "API キーの設定画面を作る",
+          "aim": "キーの取得手順を画面に出し、保存と同時に接続を確かめられるようにする。",
+          "screen": { "type": "dialog", "title": "Cloud Billing API キーの設定" },
+          "ops": [
+            { "text": "取得手順を画面に出す", "lines": ["Cloud Billing API を［有効にする］", "［認証情報を作成］→［API キー］", "［キーを制限］で Cloud Billing API だけに"] },
+            { "text": "キーを伏せ字で入れる", "fields": [ { "label": "API キー", "value": "●●●●●●●●" } ], "checks": ["-入力内容を表示する"] },
+            { "text": "保存して接続を確かめる", "button": "保存して接続確認(&T)", "lines": ["services?pageSize=1 を 1 回呼ぶ"], "style": "plain" },
+            { "text": "状態の表示を切り替える", "lines": ["現在: 設定済み"], "style": "plain", "stamp": "キー登録" }
+          ],
+          "ok": ["キー未設定で③を押すと、理由を伝えてこの画面へ誘導される"],
+          "pit": ["［接続設定］では設定済みかだけを出し、キーの値は出さない"],
+          "ref": ["gcp-config-simulator\\src\\GcpConfigSim.App\\Forms\\ApiKeyForm.cs", "gcp-config-simulator\\docs\\設計書.md（4.1 API キーの導線）"]
+        },
+        {
+          "title": "更新・構成図・保存の画面を作る",
+          "aim": "③④ を中断できる進捗ダイアログで動かし、構成図画面から保存・書き出し・コピーができるようにする。",
+          "screen": { "type": "viewer", "title": "Google Cloud 構築構成シミュレーター" },
+          "ops": [
+            { "text": "［データ］から更新を実行する", "menu": { "items": ["最新の公式アイコンを取得", "最新の利用料に更新", "更新履歴"], "selected": 0 } },
+            { "text": "進捗ダイアログで中断できるようにする", "screen": { "type": "dialog", "title": "UpdateProgressForm" }, "progress": "取り込み中", "button": "中断" },
+            { "text": "構成図画面で保存と書き出しをする", "screen": { "type": "viewer", "title": "構成図 - DiagramForm" }, "boxes": [ { "title": "数量を変えて再計算", "tone": "blue" }, { "title": "段組み / 格子", "tone": "gray" }, { "title": "名前を付けて保存", "text": "PNG / SVG / EMF", "tone": "green" }, { "title": "クリップボードにコピー", "text": "EMF + ビットマップ", "tone": "purple" } ], "stamp": "③〜⑥" }
+          ],
+          "ok": ["Word に貼った図を拡大しても文字と線がぼけない"],
+          "pit": ["OpenClipboard にはフォームのハンドルを渡す（NULL だと失敗する）"],
+          "ref": ["gcp-config-simulator\\src\\GcpConfigSim.App\\Forms\\DiagramForm.cs", "gcp-config-simulator\\src\\GcpConfigSim.App\\Forms\\DiagramClipboard.cs", "gcp-config-simulator\\src\\GcpConfigSim.App\\Forms\\UpdateProgressForm.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "自動テストを流す",
+          "aim": "API・リポジトリ・構成図・描画・USD 併記を xUnit で確かめる。通信は差し替えるので API キーは要らない。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（gcp-config-simulator）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet test tests/GcpConfigSim.Tests"], "progress": "テスト実行" },
+            { "text": "範囲ごとの件数を確かめる", "columns": ["範囲", "件数の目安"], "rows": [["リポジトリ", "40"], ["Cloud Billing API", "43"], ["構成図", "30"], ["描画", "25"], ["基準通貨", "18"], ["設定ファイル", "4"]] },
+            { "text": "テスト用 DB の作成と削除を確かめる", "lines": ["GcpConfigSimDb_Test を作り、終了時に削除"], "style": "plain", "stamp": "170 件" }
+          ],
+          "ok": ["170 件が合格する"],
+          "pit": ["SQL Server に届かないと DB のテストは理由付きで失敗する（ACS_TEST_SERVER で変更）"],
+          "ref": ["gcp-config-simulator\\tests\\GcpConfigSim.Tests\\GcpApiTests.cs", "gcp-config-simulator\\tests\\GcpConfigSim.Tests\\DatabaseFixture.cs"]
+        },
+        {
+          "title": "通し検証と画面確認をする",
+          "aim": "実際に Google Cloud へつないで ③〜⑥ を通し、全画面を開いて PNG を残す。キーが無ければ ③ は見送る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（gcp-config-simulator）" },
+          "ops": [
+            { "text": "通し検証を流す", "lines": ["> dotnet run --project tools/GcpConfigSim.Verify -- <出力先>", "  アイコン 20211015 / 216 件", "  価格 [SKIP]（API キー未設定）", "  構成図 ノード 18・接続線 12"] },
+            { "text": "画面確認でスクリーンショットを残す", "lines": ["> dotnet run --project tools/GcpConfigSim.UiSmoke -- build/screenshots"] },
+            { "text": "レポートの OK を確かめる", "screen": { "type": "doc", "title": "build\\screenshots\\ui-smoke-report.txt" }, "lines": ["OK  メイン画面 (機能 1) — 一覧 62 行", "OK  (3) API キー未設定時の案内", "OK  更新処理の中断 — 1,099 ms で中断", "OK  クリップボードへ保持"], "style": "plain" },
+            { "text": "出力された画像を確かめる", "screen": { "type": "explorer", "title": "gcp-config-simulator\\build\\screenshots" }, "files": ["01_main_list.png", "05_diagram.png", "06_diagram_export.emf", "06b_api_key.png", "07_icon_browser.png"], "stamp": "画面確認" }
+          ],
+          "ok": ["ui-smoke-report.txt の全行が OK"],
+          "pit": ["キー未設定のときは ③ の実行に代えて案内画面を確かめる"],
+          "ref": ["gcp-config-simulator\\tools\\GcpConfigSim.Verify\\Program.cs", "gcp-config-simulator\\tools\\GcpConfigSim.UiSmoke\\Program.cs", "gcp-config-simulator\\build\\screenshots\\ui-smoke-report.txt"]
+        },
+        {
+          "title": "発行してショートカットを作り、文書を整える",
+          "aim": "自前のアイコンを描いて publish に発行し、デスクトップから起動できるようにして README と設計書を実装に合わせる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（gcp-config-simulator）" },
+          "ops": [
+            { "text": "アイコン生成・発行・ショートカット作成を 1 本で行う", "lines": ["> pwsh -File build/create-shortcut.ps1"], "progress": "発行" },
+            { "text": "デスクトップのショートカットから起動する", "screen": { "type": "explorer", "title": "デスクトップ" }, "files": ["Google Cloud 構築構成シミュレーター.lnk"], "click": "ダブルクリック" },
+            { "text": "脆弱性のある推移的な依存を上書きする", "screen": { "type": "editor", "title": "src\\GcpConfigSim.Core\\GcpConfigSim.Core.csproj" }, "lines": ["<PackageReference", "  Include=\"System.Security.Cryptography.Pkcs\"", "  Version=\"10.0.13\" />"] },
+            { "text": "README と設計書を実装に合わせて改訂する", "screen": { "type": "explorer", "title": "gcp-config-simulator" }, "files": ["README.md", "docs/", "build/", "db/", "publish/", "src/", "tests/", "tools/"], "stamp": "配布" }
+          ],
+          "ok": ["publish\\GcpConfigSim.App.exe がショートカットから起動する"],
+          "pit": ["発行済みを使い回すなら -NoPublish、消すなら -Remove を付ける"],
+          "ref": ["gcp-config-simulator\\build\\create-shortcut.ps1", "gcp-config-simulator\\build\\make-icon.ps1", "gcp-config-simulator\\README.md"]
+        }
+      ]
+    }
+  ]
+}

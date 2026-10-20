@@ -1,0 +1,282 @@
+{
+  "id": "powerplatform-e1-quest",
+  "title": "工房クエスト Power Platform E1 編 ～E1 で作る Power Apps・Power Automate・SharePoint リスト～",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "mixed",
+  "summary": "Office 365 E1 の範囲だけで業務アプリを作る方法を、Power Fx の委任の模型・権限の模型・構築キットつきのドット絵ゲームにし、再雇用支援編の設計と漏れの検査から、合意用・見積依頼の PowerPoint、再設計の設計書・PDF まで作った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "Power Fx", "PnP.PowerShell", "pptxgenjs"],
+  "chapters": [
+    {
+      "title": "E1 でできることを調べる",
+      "steps": [
+        {
+          "title": "E1 に入っているものと上限を調べる",
+          "aim": "ライセンスの CSV とコネクタ・上限の Learn ページで、E1 で使える部品と使えない部品、要求数などの上限を確かめる。",
+          "screen": { "type": "doc", "title": "docs\\調査メモ.md" },
+          "ops": [
+            { "text": "E1 のサービスプランを CSV で確かめる", "heading": "■ 1. E1 に入っているもの", "columns": ["サービスプラン", "E1", "E1 (no Teams)"], "rows": [["POWERAPPS_O365_P1", "+○", "+○"], ["FLOW_O365_P1", "+○", "+○"], ["SHAREPOINTSTANDARD", "+○", "+○"], ["TEAMS1", "+○", "!なし"]] },
+            { "text": "標準とプレミアムを分ける", "heading": "■ 3. コネクタ", "boxes": [ { "title": "使える", "text": "SharePoint・Outlook・承認・Forms など", "tone": "green" }, { "title": "Teams の中だけ", "text": "Dataverse for Teams", "tone": "orange" }, { "title": "使えない", "text": "HTTP・SQL・Dataverse・AI Builder", "tone": "red" } ] },
+            { "text": "上限を出典つきで書く", "heading": "■ 4. 上限", "columns": ["上限", "値"], "rows": [["Power Platform 要求", "1 人 24 時間 6,000"], ["Apply to each・ページング", "5,000 件（Low）"], ["委任されない式", "先頭 500（最大 2,000）"], ["1 回の実行", "最長 30 日"]], "stamp": "出典つき" }
+          ],
+          "ok": ["部品ごとに E1 で使えるかの根拠がある"],
+          "pit": ["E1 (no Teams) には Teams 自体が無い。Teams 前提の設計にしない"],
+          "ref": ["powerplatform-e1-quest\\docs\\調査メモ.md（1〜4）"]
+        },
+        {
+          "title": "SharePoint への委任の表を写す",
+          "aim": "Learn の委任の表をそのまま判定に使えるよう書き写し、題材のサンプルデータで「答えの違い」を先に計算しておく。",
+          "screen": { "type": "doc", "title": "docs\\調査メモ.md" },
+          "ops": [
+            { "text": "操作と型ごとの委任の可否を写す", "heading": "■ 5. SharePoint への委任", "columns": ["操作", "数値", "テキスト", "日付"], "rows": [["< <= > >=", "+○", "!×", "+○"], ["=", "+○", "+○", "+○"], ["StartsWith", "-", "+○", "-"], ["IsBlank", "-", "!×", "-"]] },
+            { "text": "表に無いものは「委任されない」とする", "lines": ["Search・in・集計・AddColumns は委任されない扱い", "ユーザー列で委任できるのは Email と DisplayName だけ", "IsBlank(列) は不可、列 = Blank() は可"] },
+            { "text": "依頼 6,000 件で答えの違いを計算する", "heading": "■ 7. シミュレーターで計算した値", "columns": ["式", "上限 500", "本当"], "rows": [["Search(依頼, \"VPN\", \"件名\")", "!55", "+623"], ["CountRows(…完了)", "!446", "+5,176"]], "stamp": "委任の根拠" }
+          ],
+          "ok": ["StartsWith に直すと 623 件で本当の答えと合う"],
+          "pit": ["一般の委任の説明と SharePoint の表は食い違う。SharePoint の表を正にする"],
+          "ref": ["powerplatform-e1-quest\\docs\\調査メモ.md（5. SharePoint への委任・7.）"]
+        }
+      ]
+    },
+    {
+      "title": "工房クエスト本体を作る",
+      "steps": [
+        {
+          "title": "題材と 10 ステージを決める",
+          "aim": "架空の「社内依頼ポータル」を題材に、E1 の地図から連携と運用までの 10 ステージと工房の 5 タブを決める。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "作り込みの目標を並べる", "lines": ["1 画面に 4 つのリスト（親を選ぶと子が絞られる）", "役割で表示・編集可否・一覧を切り替える", "6,000 件でも正しく動く、委任できる式", "承認・リマインド・集計をフローで自動化"] },
+            { "text": "10 ステージを決める", "columns": ["#", "ステージ"], "rows": [["1〜3", "E1 の地図・リストの設計・アプリの骨組み"], ["4〜6", "1 画面に 4 つのリスト・委任の壁・デザイン"], ["7〜8", "書き込みとエラー・役割と権限"], ["9〜10", "フローの町・連携と運用"]] },
+            { "text": "工房のタブを決める", "boxes": [ { "title": "ライセンス", "text": "26 種の部品", "tone": "blue" }, { "title": "委任", "text": "16 個の式", "tone": "orange" }, { "title": "権限", "text": "8 人の見え方", "tone": "purple" }, { "title": "フロー", "text": "5 本の要求数", "tone": "green" }, { "title": "キット", "text": "式 44 本", "tone": "gray" } ], "stamp": "55 場面" }
+          ],
+          "ok": ["各ステージにクイズ 3 問、用語ずかん 47 語"],
+          "pit": ["テナントでは動かしていない。模型で確かめたものだと明記する"],
+          "ref": ["powerplatform-e1-quest\\README.md（できること・工房）", "powerplatform-e1-quest\\src\\PpQuest.Core\\Content\\StageCatalog.cs"]
+        },
+        {
+          "title": "ソリューションを作る",
+          "aim": "Core を Fx・Sim・Kit・Knowledge・Content に分け、App は WinForms、Tests は外部パッケージなしで作る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（powerplatform-e1-quest）" },
+          "ops": [
+            { "text": "ソリューションと 3 プロジェクトを作る", "lines": ["> dotnet new sln -n PpQuest --format slnx", "> dotnet new classlib -n PpQuest.Core -o src\\PpQuest.Core", "> dotnet new winforms -n PpQuest.App -o src\\PpQuest.App", "> dotnet new console -n PpQuest.Tests -o tests\\PpQuest.Tests"] },
+            { "text": "Core のフォルダーを分ける", "screen": { "type": "explorer", "title": "src\\PpQuest.Core" }, "files": ["Fx/", "Sim/", "Kit/", "Knowledge/", "Content/", "Game/", "Pixel/"] },
+            { "text": "E1 の部品と上限を出典つきで持たせる", "files": ["Knowledge/E1Facts.cs"], "mark": "26 種の判定の根拠", "stamp": "土台" }
+          ],
+          "ok": ["PpQuest.slnx に 3 つのプロジェクトが入っている"],
+          "pit": ["Power Fx の公式のエンジンは使わない（外部パッケージなし）"],
+          "ref": ["powerplatform-e1-quest\\PpQuest.slnx", "powerplatform-e1-quest\\src\\PpQuest.Core\\Knowledge\\E1Facts.cs"]
+        },
+        {
+          "title": "Power Fx の模型と委任の判定を作る",
+          "aim": "Power Fx の一部を字句・構文解析して計算し、SharePoint の表で委任を判定して、上限で打ち切った答えと本当の答えを並べる。",
+          "screen": { "type": "editor", "title": "src\\PpQuest.Core\\Fx\\QueryLab.cs" },
+          "ops": [
+            { "text": "式を字句・構文解析して計算する", "files": ["Fx/FxSyntax.cs", "Fx/FxEval.cs", "Fx/Delegation.cs", "Fx/QueryLab.cs"] },
+            { "text": "見本の式と「直した式」を対にする", "lines": ["new(\"search\", \"件名で検索\",", "    \"Search(依頼, txtSearch.Text, \\\"件名\\\")\",", "    \"Filter(依頼, StartsWith(件名, txtSearch.Text))\",", "new(\"dept\", \"依頼者の部署で絞る\",", "    \"Filter(依頼, 依頼者.Department = \\\"営業部\\\")\","] },
+            { "text": "データ行の上限を 1 / 2 キーで切り替える", "screen": { "type": "viewer", "title": "工房クエスト - 工房（委任）" }, "columns": ["上限", "アプリの答え", "本当の答え"], "rows": [["500", "!446", "5,176"], ["2,000", "!1,797", "5,176"]] },
+            { "text": "F キーで直した式に切り替える", "button": "直した式", "click": "F キー", "stamp": "16 個の式" }
+          ],
+          "ok": ["委任される 15 例・されない 18 例の判定がテストで合う"],
+          "pit": ["打ち切っても答えは出る。黄色の三角と青い波線を見逃さない"],
+          "ref": ["powerplatform-e1-quest\\src\\PpQuest.Core\\Fx\\Delegation.cs", "powerplatform-e1-quest\\src\\PpQuest.Core\\Fx\\QueryLab.cs"]
+        },
+        {
+          "title": "リスト・役割・フローの模型を作る",
+          "aim": "6,000 件のサンプルデータで、役割ごとの見え方と SharePoint で実際に読める件数、フローの要求数を計算する。",
+          "screen": { "type": "editor", "title": "src\\PpQuest.Core\\Sim\\SampleData.cs" },
+          "ops": [
+            { "text": "毎回同じサンプルデータを作る", "lines": ["依頼 6,000 件（機密 607 件）", "内部名は英数字、参照先は必ずある"], "style": "plain" },
+            { "text": "役割ごとの一覧の件数を出す", "screen": { "type": "editor", "title": "src\\PpQuest.Core\\Sim\\RoleSim.cs" }, "columns": ["役割", "直近 30 日"], "rows": [["管理者", "255 件"], ["承認者", "49 件と 38 件"], ["担当者", "76〜97 件"], ["一般", "34 件"]] },
+            { "text": "隠すだけでは SharePoint で読めてしまう", "boxes": [ { "title": "表示を隠すだけ", "text": "6,000 件読める", "tone": "red" }, { "title": "機密の行を絞る", "text": "5,484 件", "tone": "green" } ] },
+            { "text": "5 本のフローの要求数を見込む", "screen": { "type": "editor", "title": "src\\PpQuest.Core\\Sim\\FlowSim.cs" }, "lines": ["1 日の見込み 約 1,197 要求（上限 6,000）", "承認: 1 回 9 要求 × 1 日 4.8 回"], "stamp": "模型" }
+          ],
+          "ok": ["8 人の誰で開くかで画面の模型が変わる"],
+          "pit": ["アプリで隠しても、リストを直接開けば読める。権限は SharePoint で絞る"],
+          "ref": ["powerplatform-e1-quest\\src\\PpQuest.Core\\Sim\\RoleSim.cs", "powerplatform-e1-quest\\src\\PpQuest.Core\\Sim\\FlowSim.cs"]
+        },
+        {
+          "title": "構築キット 01〜05 を書き出す",
+          "aim": "リストを作る PnP.PowerShell・名前付き数式・コントロールの式・フロー設計・構築手順書を、工房から書き出せるようにする。",
+          "screen": { "type": "explorer", "title": "powerplatform-e1-quest\\docs\\構築キット" },
+          "ops": [
+            { "text": "5 つのファイルを書き出す", "files": ["01_SharePointリスト作成.ps1", "02_App.Formulas.txt", "03_コントロールの式.txt", "04_フロー設計.md", "05_構築手順書.html"] },
+            { "text": "リストは英数字の内部名・日本語の表示名で作る", "screen": { "type": "editor", "title": "docs\\構築キット\\01_SharePointリスト作成.ps1" }, "lines": ["#requires -Modules PnP.PowerShell", "$Requests = New-QuestList -Title '依頼' -Url 'Requests' …", "Add-PnPField -List $AppRoles -DisplayName '役割' `", "  -InternalName 'Role' -Type Choice …"] },
+            { "text": "名前付き数式でテーマと役割を持つ", "screen": { "type": "editor", "title": "docs\\構築キット\\02_App.Formulas.txt" }, "lines": ["CurrentUserEmail = Lower(User().Email);", "CurrentRole = Coalesce(LookUp(権限, メール =", "    CurrentUserEmail).役割.Value, \"一般\");", "CanEdit(r: Text): Boolean = IsAdmin || r = CurrentUserEmail;"] },
+            { "text": "工房のキットのタブで Enter を押して書き出す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（powerplatform-e1-quest）" }, "lines": ["> dotnet run --project tests\\PpQuest.Tests -- --kit docs\\構築キット"], "stamp": "式 44 本 確認済み" }
+          ],
+          "ok": ["式 44 本が構文・関数名・委任の確認を通る"],
+          "pit": ["日本語の内部名は文字化けした長い名前になる。英数字で作る"],
+          "ref": ["powerplatform-e1-quest\\src\\PpQuest.Core\\Kit\\KitWriter.cs", "powerplatform-e1-quest\\docs\\構築キット\\01_SharePointリスト作成.ps1"]
+        },
+        {
+          "title": "画面と工房をつなぐ",
+          "aim": "55 場面のドット絵と、5 タブの工房をタイトル・マップからキーで開けるようにする。",
+          "screen": { "type": "viewer", "title": "工房クエスト Power Platform E1 編" },
+          "ops": [
+            { "text": "アプリの画面の模型を描く部品を作る", "screen": { "type": "explorer", "title": "src\\PpQuest.App\\Art" }, "files": ["AppMock.cs", "StageArt.cs", "StageArt.S1.cs", "StageArt.S4.cs", "StageArt.S7.cs"] },
+            { "text": "工房を 5 タブにする", "screen": { "type": "viewer", "title": "工房クエスト - 工房" }, "boxes": [ { "title": "ライセンス" }, { "title": "委任", "tone": "orange" }, { "title": "権限", "tone": "purple" }, { "title": "フロー", "tone": "green" }, { "title": "キット" } ] },
+            { "text": "L キーで工房を開く", "button": "工房", "click": "L キー", "stamp": "本体の完成" }
+          ],
+          "ok": ["全 55 場面を 6 つの時刻で描いてもはみ出さない"],
+          "pit": ["L は工房、R は再雇用支援の工房。キーを取り違えない"],
+          "ref": ["powerplatform-e1-quest\\src\\PpQuest.App\\Scenes\\WorkshopScene.cs", "powerplatform-e1-quest\\src\\PpQuest.App\\Art\\AppMock.cs"]
+        }
+      ]
+    },
+    {
+      "title": "再雇用支援編を足す",
+      "steps": [
+        {
+          "title": "再雇用支援を E1 で作り直す設計にする",
+          "aim": "3 つの役割の要件を E1 の部品で満たす作り方を決め、列単位の権限が無い SharePoint で「写し」と行の権限で守る。",
+          "screen": { "type": "doc", "title": "README.md（再雇用支援編）" },
+          "ops": [
+            { "text": "役割を 3 つに決める", "boxes": [ { "title": "働き方支援担当", "text": "全部を読める", "tone": "orange" }, { "title": "受入部署", "text": "自部署の募集と候補の公開項目", "tone": "blue" }, { "title": "再雇用希望者", "text": "自分の申請・条件・契約書", "tone": "purple" } ] },
+            { "text": "要件ごとに作り方と判定を書く", "columns": ["要件", "判定"], "rows": [["申請画面", "+E1 で可"], ["部署に見せない項目", "?代替で可（写し）"], ["契約書の出力", "?代替で可（HTML→PDF）"], ["電子署名", "!E1 の範囲外"]] },
+            { "text": "設計の決まりを決める", "lines": ["アプリはリストを読むだけ、保存はすべてフロー", "フローは呼んだ人の役割を確かめてから書く", "写しは版の履歴をオフ（過去の版に残さない）"], "mark": "リスト 13・画面 13・フロー 9", "stamp": "設計図" }
+          ],
+          "ok": ["作るものが リスト 13・ライブラリ 2・アプリ 1 本（13 画面）・フロー 9 本・式 63 本"],
+          "pit": ["Word テンプレートへの差し込みはプレミアム。E1 では使えない"],
+          "ref": ["powerplatform-e1-quest\\README.md（再雇用支援編）", "powerplatform-e1-quest\\src\\PpQuest.Core\\Rehire\\RehireDesign.cs"]
+        },
+        {
+          "title": "権限の漏れを全件で検査する",
+          "aim": "全員 × 全リスト × 全行 × 全項目で「リストを直接開くと本来読めないのに読めてしまう組」を数え、4 つの設計を比べる。",
+          "screen": { "type": "editor", "title": "src\\PpQuest.Core\\Rehire\\RehireSecurity.cs" },
+          "ops": [
+            { "text": "比べる設計を名前と説明で持つ", "lines": ["SecurityDesign.UiOnly => \"隠すだけ\",", "SecurityDesign.CreatorOnly => \"作成者のみ読取\",", "SecurityDesign.ProjectionWithVersions => \"写し(版あり)\","] },
+            { "text": "57 人ぶんの読める項目と漏れを数える", "screen": { "type": "viewer", "title": "工房クエスト - 再雇用支援の工房（権限）" }, "columns": ["設計", "漏れの数"], "rows": [["推奨", "+0"], ["写し（版あり）", "!33"], ["作成者のみ読取", "!16,275"], ["隠すだけ", "!56,883"]] },
+            { "text": "D キーで設計を切り替えて見せる", "button": "設計を切替", "click": "D キー", "stamp": "推奨は漏れ 0" }
+          ],
+          "ok": ["推奨の設計で漏れ 0・足りない権限 0"],
+          "pit": ["実テナントの実測ではない。模型の数だと必ず書く"],
+          "ref": ["powerplatform-e1-quest\\src\\PpQuest.Core\\Rehire\\RehireSecurity.cs", "powerplatform-e1-quest\\tests\\PpQuest.Tests\\RehireTests.cs"]
+        },
+        {
+          "title": "再雇用の工房とキット 11〜19 を作る",
+          "aim": "申請からマッチング・調整・契約書・見積までを操作できる 9 タブの工房と、再雇用の構築キットを作る。",
+          "screen": { "type": "viewer", "title": "工房クエスト - 再雇用支援の工房" },
+          "ops": [
+            { "text": "工房を 9 タブにする", "boxes": [ { "title": "申請" }, { "title": "権限" }, { "title": "公開項目" }, { "title": "マッチング" }, { "title": "調整" }, { "title": "契約書" }, { "title": "見積" }, { "title": "キット" } ], "note": { "title": "9 つ目", "text": "構成案（後で足す）", "tone": "gray" } },
+            { "text": "申請 48 件・募集 14 件の模型で操作する", "columns": ["キー", "動き"], "rows": [["S", "理由つきで公開"], ["T", "違う役割で試して断られる"], ["K", "働きかけ"], ["Del", "初めに戻す"]] },
+            { "text": "キット 11〜19 を書き出す", "screen": { "type": "explorer", "title": "powerplatform-e1-quest\\docs\\構築キット" }, "files": ["11_再雇用_SharePointリスト作成.ps1", "12_再雇用_App.Formulas.txt", "13_再雇用_コントロールの式.txt", "14_再雇用_フロー設計.md", "15_再雇用_権限設計書.html", "16_再雇用_契約書ひな形.html", "17_再雇用_移行と見積の資料.html", "18_再雇用_テスト観点.csv"], "stamp": "テスト観点 133 件" }
+          ],
+          "ok": ["申請から契約書まで通して版と合意の履歴が残る"],
+          "pit": ["見積の資料に金額は入れない。確かめることだけを書く"],
+          "ref": ["powerplatform-e1-quest\\src\\PpQuest.App\\Scenes\\RehireLabScene.cs", "powerplatform-e1-quest\\src\\PpQuest.Core\\Rehire\\RehireKit.cs"]
+        },
+        {
+          "title": "推奨・標準・ミニマムの構成案を足す",
+          "aim": "見積が高すぎて見送られないよう、作るものを減らして手作業で補う 2 案を並べ、手作業の時間と比べる。",
+          "screen": { "type": "editor", "title": "src\\PpQuest.Core\\Rehire\\RehirePlans.cs" },
+          "ops": [
+            { "text": "3 案の作るものを比べる", "columns": ["", "推奨", "標準", "ミニマム"], "rows": [["アプリ", "13 画面", "8 画面", "なし"], ["入力", "アプリ", "Forms", "Forms"], ["フロー（手順）", "9（113）", "8（75）", "5（48）"], ["手作業（年 80 件）", "約 10 時間", "約 11 時間", "!約 72 時間"]] },
+            { "text": "どの案でも権限の守り方は同じにする", "lines": ["写し・行の権限・書き込みはフロー", "人が手で行の権限を付ける作業は入れない"], "mark": "どの案も漏れ 0" },
+            { "text": "比較資料とステージ 17 を足す", "files": ["19_再雇用_構成案の比較.html", "StageArt.S17.cs"], "stamp": "3 つの構成案" }
+          ],
+          "ok": ["リストの形が 3 案で共通（ミニマムから足していける）"],
+          "pit": ["手作業の分数は目安の仮定。確定値のように書かない"],
+          "ref": ["powerplatform-e1-quest\\src\\PpQuest.Core\\Rehire\\RehirePlans.cs", "powerplatform-e1-quest\\docs\\構築キット\\19_再雇用_構成案の比較.html"]
+        }
+      ]
+    },
+    {
+      "title": "合意と見積依頼の資料を作る",
+      "steps": [
+        {
+          "title": "合意用の PowerPoint をスクリプトで作る",
+          "aim": "働き方支援担当と合意するための資料を pptxgenjs で生成し、推奨構成・Power Apps 版・違いの 3 本にそろえる。",
+          "screen": { "type": "editor", "title": "docs\\提案資料\\deck_common.js" },
+          "ops": [
+            { "text": "共通部品（テーマ・アイコン）を作る", "lines": ["const pptxgen = require(\"pptxgenjs\");", "const sharp = require(\"sharp\");", "const fa = require(\"react-icons/fa\");", "name: \"Rehire Teal\", headFontFace: \"Meiryo\","] },
+            { "text": "3 本の資料を生成する", "screen": { "type": "explorer", "title": "powerplatform-e1-quest\\docs\\提案資料" }, "columns": ["資料", "枚数", "スクリプト"], "rows": [["推奨構成のご説明", "27", "build_deck_recommended.js"], ["PowerApps版のご説明", "26", "build_deck_powerapps.js"], ["PowerAppsとFormsの違い", "16", "build_deck_compare.js"]] },
+            { "text": "画面の数と権限の 3 段の図を共通で入れる", "files": ["deck_perm.js"], "mark": "自動・手動・確かめ方" },
+            { "text": "公式文書で確かめた事実だけで作り直す", "note": { "title": "2026-10-12", "text": "確かめられない記述は外した", "tone": "orange" }, "stamp": "合意用 3 本" }
+          ],
+          "ok": ["各資料の最後に出典の一覧がある"],
+          "pit": ["前の版（参考_3案の比較.pptx）は確かめきれていない記述を含む。提案に使わない"],
+          "ref": ["powerplatform-e1-quest\\docs\\提案資料\\deck_common.js", "powerplatform-e1-quest\\docs\\提案資料\\deck_perm.js"]
+        },
+        {
+          "title": "ベンダー向けの見積依頼を作る",
+          "aim": "合意した構成でベンダーに見積を頼む資料を、機能の要件・権限の要件・内訳の書き方つきで作る。",
+          "screen": { "type": "explorer", "title": "powerplatform-e1-quest\\docs\\提案資料" },
+          "ops": [
+            { "text": "Forms 版の見積依頼を作る", "columns": ["資料", "枚数", "要件"], "rows": [["構築のお見積りのご依頼", "37", "F-01〜F-11・P-01〜P-09"], ["同 PowerApps版", "39", "F-01〜F-12・P-01〜P-10"]] },
+            { "text": "見積のご依頼の章を並べる", "lines": ["作業の範囲・納品物・見積の内訳の書き方", "ご提案に書いていただきたいこと・ご提出", "期限・提出先・社員数などは「(記入)」"] },
+            { "text": "スクリプトから生成する", "files": ["build_deck_rfq.js", "build_deck_rfq_powerapps.js"], "stamp": "見積依頼" }
+          ],
+          "ok": ["Power Apps 版では支援メモのリストを足してリスト 13 になっている"],
+          "pit": ["部署が読める調整台帳にメモを置かない。別のリストに分ける"],
+          "ref": ["powerplatform-e1-quest\\docs\\提案資料\\build_deck_rfq.js", "powerplatform-e1-quest\\docs\\提案資料\\build_deck_rfq_powerapps.js"]
+        }
+      ]
+    },
+    {
+      "title": "再設計の設計書を作る",
+      "steps": [
+        {
+          "title": "設計書・構成図と業務フロー説明書を作る",
+          "aim": "業務フロー ③〜⑧ に絞り、画面 3・フロー 9・リスト 10＋ライブラリ 2 で作り直した設計を、PowerPoint と PDF で出す。",
+          "screen": { "type": "editor", "title": "docs\\設計書\\generator\\build_design.js" },
+          "ops": [
+            { "text": "共通データと出典を分けて持つ", "screen": { "type": "explorer", "title": "docs\\設計書\\generator" }, "files": ["build_design.js", "build_flow.js", "common.js", "perm.js", "rd_data.js", "rd_sources.js"] },
+            { "text": "pptx スキルの scripts を指して生成する", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（docs\\設計書\\generator）" }, "lines": ["> npm install pptxgenjs react-icons sharp", "> $env:SKILL_DIR = \"<pptx スキルのフォルダー>\"", "> node build_design.js 出力.pptx"] },
+            { "text": "PDF は PowerPoint で保存する", "lines": ["SaveAs(path, 32)"], "style": "code" },
+            { "text": "できた 2 つの文書を確かめる", "columns": ["文書", "枚数"], "rows": [["設計書・構成図", "54"], ["業務フロー説明書", "17"]], "stamp": "出典 28 件" }
+          ],
+          "ok": ["4 観点（網羅・漏れ・E1 の実現性・分かりやすさ）のレビューを反映済み"],
+          "pit": ["確かめられなかった仕組み（アイテムレベルの権限設定）は使わない"],
+          "ref": ["powerplatform-e1-quest\\docs\\設計書\\generator\\rd_sources.js", "powerplatform-e1-quest\\docs\\調査メモ.md（F. 再設計）"]
+        },
+        {
+          "title": "再設計版の見積依頼を作り、点検の抜けを直す",
+          "aim": "設計書の図を同梱した 58 枚の見積依頼を生成し、点検で出た抜け 8 件を 3 文書すべてに反映する。",
+          "screen": { "type": "editor", "title": "docs\\設計書\\generator\\mk9.py" },
+          "ops": [
+            { "text": "mk9.py で build_design.js から build_rfq.js を作る", "lines": ["rep('…設計書・構成図 …', '…ベンダー向け 見積依頼 …')", "rep('…\"deck7.pptx\";', '…\"deck9.pptx\";')"] },
+            { "text": "4 部構成で要件を並べる", "boxes": [ { "title": "1 ご依頼", "text": "F-01〜F-14・P-01〜P-13", "tone": "blue" }, { "title": "2 設計", "text": "設計書をそのまま同梱", "tone": "green" }, { "title": "3 見積のご依頼", "tone": "orange" }, { "title": "4 参考", "tone": "gray" } ], "flow": true },
+            { "text": "点検の抜けを反映する", "checks": ["F-14 失敗時の安全な停止と再実行", "P-13 断るケースの受入れ試験", "移行は完了した記録だけ", "F9 が部署グループも作る"] },
+            { "text": "3 文書の PDF を作り直す", "screen": { "type": "explorer", "title": "powerplatform-e1-quest\\docs\\設計書" }, "files": ["再雇用支援_設計書・構成図.pdf", "再雇用支援_業務フロー説明書.pdf", "再雇用支援_構築のお見積りのご依頼_再設計版.pdf"], "stamp": "再設計版" }
+          ],
+          "ok": ["設計書・業務フロー説明書・見積依頼の 3 つに同じ修正が入っている"],
+          "pit": ["提案資料フォルダーの見積依頼は再設計より前の設計。再設計版が最新"],
+          "ref": ["powerplatform-e1-quest\\docs\\設計書\\generator\\mk9.py", "powerplatform-e1-quest\\docs\\設計書\\generator\\build_rfq.js"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "78 件のテストを流す",
+          "aim": "台本・Power Fx の模型・委任の判定・権限・フロー・キットと、再雇用支援編 34 件を外部パッケージなしで確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（powerplatform-e1-quest）" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet run --project tests\\PpQuest.Tests"] },
+            { "text": "本体の中身を確かめる", "checks": ["委任される 15 例・されない 18 例", "式 44 本が全部確認を通る", "HTML の外部リンクがすべて新しいタブ", "PowerShell の構文解析器でエラーが無い"] },
+            { "text": "再雇用支援編の中身を確かめる", "checks": ["推奨の設計で漏れ 0・足りない権限 0", "違う役割の人の操作を断る", "9 本のフローが標準コネクタだけ", "構成案の手作業に権限の付与を入れない"] },
+            { "text": "失敗 0 を確かめる", "lines": ["+78 件 合格"], "stamp": "テスト合格" }
+          ],
+          "ok": ["78 件すべて合格"],
+          "pit": ["PowerShell は構文だけの確認。実テナントで動くかは別に確かめる"],
+          "ref": ["powerplatform-e1-quest\\tests\\PpQuest.Tests\\CoreTests.cs", "powerplatform-e1-quest\\tests\\PpQuest.Tests\\RehireTests.cs"]
+        },
+        {
+          "title": "発行し、全画面を撮って README を書く",
+          "aim": "dist に発行して起動.cmd で起動し、--shots で 124 画面を撮り、キットと資料の一覧を README にまとめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（powerplatform-e1-quest）" },
+          "ops": [
+            { "text": "dist に発行する", "lines": ["> dotnet publish src\\PpQuest.App -c Release -o dist"], "progress": "発行" },
+            { "text": "全画面を書き出す", "lines": ["> dist\\PpQuest.exe --shots docs\\screenshots"] },
+            { "text": "撮れた画像を確かめる", "screen": { "type": "explorer", "title": "powerplatform-e1-quest\\docs\\screenshots" }, "files": ["s05_03_dg_search.png", "s08_04_rl_hole.png", "s13_05_rh_leak.png", "s17_01_rh_tiers.png", "95_shop_1_委任.png", "96_rehire_4_調整.png"] },
+            { "text": "README に E1 で使えるもの・使えないものを書く", "screen": { "type": "doc", "title": "README.md" }, "lines": ["使える: Power Apps / Power Automate for Office 365", "Teams の中だけ: Dataverse for Teams", "使えない: プレミアム・カスタムコネクタ・AI Builder"], "stamp": "完成" }
+          ],
+          "ok": ["README の資料・キットの一覧が docs の実物と合っている"],
+          "pit": ["マップは 2 章（PgUp / PgDn）。再雇用支援編は最初から選べる"],
+          "ref": ["powerplatform-e1-quest\\起動.cmd", "powerplatform-e1-quest\\src\\PpQuest.App\\Shots.cs", "powerplatform-e1-quest\\README.md"]
+        }
+      ]
+    }
+  ]
+}

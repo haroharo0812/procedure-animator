@@ -1,0 +1,186 @@
+{
+  "id": "programming-language-guide",
+  "title": "プログラミング言語 学習ガイド（7 言語＋共通基礎編）",
+  "category": "学習ガイド・試験対策",
+  "kind": "research",
+  "summary": "Windows と SQL Server の経験者に向けて、C#・Python・JavaScript・TypeScript・Java・Go・Rust の 7 言語と共通基礎編を、共通 CSS・比較コラム・SQL Server 接続例つきの全 9 ページ・約 24,000 行の HTML にまとめた流れ",
+  "tech": ["HTML", "CSS", "C#", "Python", "JavaScript", "TypeScript", "Java", "Go", "Rust"],
+  "chapters": [
+    {
+      "title": "目的と読み手を決める",
+      "steps": [
+        {
+          "title": "目的と読み手を決める",
+          "aim": "「何かを作る」ではなく、言語がどういうものかを仕様のレベルで網羅的に理解する、という目的を決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "目的を書く", "heading": "■ 目的", "lines": ["各言語を言語仕様のレベルで網羅的に理解する", "専門的な内容（所有権・型消去など）も省かない"] },
+            { "text": "読み手を決める", "heading": "■ 読み手", "lines": ["アプリ開発は初心者", "Windows 運用と SQL Server（T-SQL）に知見がある"], "mark": "既知の知識から橋を架ける" },
+            { "text": "全ページに入れる工夫を決める", "boxes": [ { "title": "比較コラム", "text": "C#・T-SQL・Windows との対比", "tone": "purple" }, { "title": "SQL Server 接続例", "text": "全言語で CRUD", "tone": "blue" }, { "title": "用語の定義", "text": "初出は英語併記", "tone": "green" } ], "stamp": "方針決定" }
+          ],
+          "ok": ["目的・読み手・3 つの工夫がメモにある"],
+          "pit": ["初心者向けだからと専門用語を省くと、仕様を理解する目的からそれる"],
+          "ref": ["programming-language-guide\\index.html（本ガイドについて）"]
+        },
+        {
+          "title": "扱う言語と学ぶ順番を決める",
+          "aim": "主要 7 言語と共通基礎編の 9 ページ構成にし、既知の領域から遠い順に並べる。",
+          "screen": { "type": "doc", "title": "構成案.md - メモ帳" },
+          "ops": [
+            { "text": "ページとファイル名を決める", "files": ["index.html", "fundamentals.html", "csharp.html", "python.html", "javascript.html", "typescript.html", "java.html", "go.html", "rust.html"] },
+            { "text": "学ぶ順番を決める", "boxes": [ { "title": "共通基礎", "tone": "gray" }, { "title": "C#", "tone": "blue" }, { "title": "Python" }, { "title": "JS → TS" }, { "title": "Java" }, { "title": "Go" }, { "title": "Rust", "text": "最難関", "tone": "red" } ], "flow": true, "stamp": "9 ページ" }
+          ],
+          "ok": ["9 ページの並びと学ぶ順番が決まっている"],
+          "pit": ["7 言語を同時に学ばない。まず 1 言語（C# 推奨）を写経して動かす"],
+          "ref": ["programming-language-guide\\index.html（推奨の学習順序）"]
+        }
+      ]
+    },
+    {
+      "title": "最新情報を調べる",
+      "steps": [
+        {
+          "title": "各言語の最新版を調べる",
+          "aim": "公式ドキュメントとリリース情報で、2026 年 7 月時点の最新安定版と注意点を確かめる。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/dotnet/core/whats-new/dotnet-10" },
+          "ops": [
+            { "text": "最新安定版を表に控える", "columns": ["言語", "最新安定版"], "rows": [["C# / .NET", "C# 14 / .NET 10（LTS）"], ["Python", "3.14.6"], ["JavaScript", "ES2026 / Node.js 24"], ["TypeScript", "6.0（7.0 が RC）"], ["Java", "26 / LTS 25"], ["Go", "1.26"], ["Rust", "1.96 / Edition 2024"]] },
+            { "text": "移行に効く注意点を控える", "lines": ["!.NET 8 と 9 は 2026-11-10 にサポート終了", "Java の推奨 JDK は Eclipse Temurin", "TS 7.0 は Go 移植のネイティブ版"], "stamp": "版を確認" }
+          ],
+          "ok": ["7 言語すべてに版と確認日がある"],
+          "pit": ["版はすぐ古くなる。各ページの先頭とフッターに確認時点を書く"],
+          "ref": ["programming-language-guide\\index.html（最新バージョン早見表）", "programming-language-guide\\csharp.html（フッター）"]
+        },
+        {
+          "title": "言語の動向を調べる",
+          "aim": "TIOBE・Stack Overflow Developer Survey・RedMonk の 3 つで、言語の人気と動きを出典つきで押さえる。",
+          "screen": { "type": "doc", "title": "動向メモ.md - メモ帳" },
+          "ops": [
+            { "text": "3 つの指標の要点を控える", "columns": ["出典", "要点"], "rows": [["TIOBE", "Python 首位・Rust 12 位"], ["SO Survey 2025", "JS 使用率 約 66%"], ["RedMonk 2026-01", "C# 4 位タイ・TS 6 位"]] },
+            { "text": "詳しい分析は基礎編の第 9 章に置くと決める", "lines": ["fundamentals.html「9. 2026年の言語動向」"], "style": "plain", "mark": "index には要点だけ", "stamp": "動向を確認" }
+          ],
+          "ok": ["動向の数字ごとに出典が付いている"],
+          "pit": ["指標によって順位が違う。1 つの指標だけで言い切らない"],
+          "ref": ["programming-language-guide\\fundamentals.html（9. 2026年の言語動向）"]
+        }
+      ]
+    },
+    {
+      "title": "共通の作りを用意する",
+      "steps": [
+        {
+          "title": "共通スタイル assets/style.css を作る",
+          "aim": "全ページで同じ見た目になるよう、色・コード枠・3 種類の囲み枠を 1 つの CSS にまとめる。",
+          "screen": { "type": "editor", "title": "assets\\style.css" },
+          "ops": [
+            { "text": "色を CSS 変数にまとめる", "style": "code", "lines": [":root {", "  --accent: #2563eb;", "  --code-bg: #1e293b;", "  --compare-bg: #f5f3ff;", "  --compare-border: #8b5cf6;", "}"] },
+            { "text": "ポイント・注意・比較の 3 種類の枠を作る", "style": "code", "lines": [".note::before { content: \"💡 ポイント\"; }", ".warning::before { content: \"⚠ 注意\"; }", ".compare::before {", "  content: \"🔁 C# / Microsoft技術との比較\"; }"], "mark": "見出しは CSS で自動" },
+            { "text": "目次は 2 段組みにする", "style": "code", "lines": [".toc ol { columns: 2; column-gap: 40px; }"], "stamp": "CSS 259 行" }
+          ],
+          "ok": ["枠の見出しを本文に書かなくても表示される"],
+          "pit": ["ページごとに CSS を書くと、色や枠が少しずつずれていく"],
+          "ref": ["programming-language-guide\\assets\\style.css"]
+        },
+        {
+          "title": "各ページの共通部品をそろえる",
+          "aim": "上部のナビ・言語ごとのヘッダー・版のバッジ・目次・上へ戻るリンクを全ページ同じ形にする。",
+          "screen": { "type": "editor", "title": "python.html" },
+          "ops": [
+            { "text": "共通 CSS を読み込む", "style": "code", "lines": ["<link rel=\"stylesheet\" href=\"assets/style.css\">"] },
+            { "text": "9 ページへのナビを置く", "lines": ["🏠 総合インデックス | 共通基礎 | C# | Python", "JavaScript | TypeScript | Java | Go | Rust"], "style": "plain" },
+            { "text": "ヘッダーに版のバッジを置く", "screen": { "type": "browser", "title": "csharp.html" }, "heading": "C#", "lines": ["最新: C# 14 / .NET 10 (LTS)", ".NET 10 サポート: 2028年11月まで", "2026年7月時点"] },
+            { "text": "目次と「上へ戻る」を置く", "boxes": [ { "title": ".toc", "text": "章へのリンク" }, { "title": ".back-to-top", "text": "先頭へ戻る", "tone": "gray" } ], "stamp": "共通部品" }
+          ],
+          "ok": ["どのページからでも 9 ページすべてへ移動できる"],
+          "pit": ["今見ているページのナビには current を付けて、現在地を示す"],
+          "ref": ["programming-language-guide\\python.html", "programming-language-guide\\csharp.html"]
+        }
+      ]
+    },
+    {
+      "title": "基礎編と言語ページを書く",
+      "steps": [
+        {
+          "title": "共通基礎編を書く",
+          "aim": "全言語に共通する概念を 10 章で説明し、以後の言語ページがこの語彙で書けるようにする。",
+          "screen": { "type": "doc", "title": "fundamentals.html の章立て" },
+          "ops": [
+            { "text": "10 章を立てる", "style": "tree", "lines": ["1. プログラミング言語とは何か", "2. 処理系の仕組み", "3. 型システム", "4. メモリ管理", "5. プログラミングパラダイム", "6. 並行処理と非同期処理", "7. パッケージ管理とビルド", "8. 開発環境 / 9. 言語動向 / 10. 読み方"] },
+            { "text": "章ごとに小見出しと例を書く", "columns": ["数", "値"], "rows": [["小見出し（h3）", "44"], ["比較コラム", "13"], ["コード例", "36"]], "stamp": "基礎編" }
+          ],
+          "ok": ["コンパイラ・型・メモリ・パラダイムの語彙がそろう"],
+          "pit": ["基礎編を飛ばすと、言語ページの用語でつまずく。最初に読むよう案内する"],
+          "ref": ["programming-language-guide\\fundamentals.html"]
+        },
+        {
+          "title": "言語ページを同じ型で書く",
+          "aim": "言語ページを「とは → 実行モデル → 環境構築 → 文法 → … → 実装例 → 規約 → テスト → エコシステム」の型で書く。",
+          "screen": { "type": "doc", "title": "csharp.html の章立て" },
+          "ops": [
+            { "text": "C# の 20 章を立てる", "style": "tree", "lines": ["1. C#とは / 2. 実行モデル / 3. 環境構築", "4. 基本文法 / 5. 型システム / 6. 演算子", "7〜10. 制御・メソッド・OOP・ジェネリクス", "11. コレクションとLINQ / 12〜13. 例外・非同期", "14〜16. 高度な機能・パッケージ・BCL", "17. 実装例集 / 18. 規約 / 19. テスト", "20. エコシステムと学習リソース"] },
+            { "text": "言語固有の章を足す", "columns": ["言語", "固有の章"], "rows": [["Rust", "6. 所有権（最重要章）"], ["Go", "13. goroutine とチャネル"], ["TypeScript", "17. C# 開発者の早見表"], ["JavaScript", "16. ブラウザ API 入門"]], "stamp": "同じ型" }
+          ],
+          "ok": ["どの言語でも 3 章が環境構築（Windows）になっている"],
+          "pit": ["言語の個性を無理に型へ押し込まない。固有の章は足してよい"],
+          "ref": ["programming-language-guide\\csharp.html（目次）", "programming-language-guide\\rust.html（目次）"]
+        },
+        {
+          "title": "比較コラムを差し込む",
+          "aim": "T-SQL・C#・Windows 運用の知識と結び付ける比較コラムを、各ページ 20〜40 か所を目安に置く。",
+          "screen": { "type": "editor", "title": "javascript.html" },
+          "ops": [
+            { "text": "compare の枠で書く", "style": "code", "lines": ["<div class=\"compare\">", "T-SQLは「SQL Serverの中でだけ動く言語」…", "JavaScriptはその対極で…", "</div>"] },
+            { "text": "ページごとの数を数える", "columns": ["ページ", "比較", "コード"], "rows": [["javascript", "40", "129"], ["java", "36", "94"], ["python", "25", "103"], ["rust", "25", "98"], ["csharp", "21", "104"], ["go", "20", "90"], ["typescript", "18", "70"]], "mark": "目安は 20〜40", "stamp": "比較コラム" }
+          ],
+          "ok": ["どのページにも比較コラムがある"],
+          "pit": ["見た目が C# に似る言語ほど、動作原理の違いをコラムで強調する"],
+          "ref": ["programming-language-guide\\javascript.html（1. JavaScriptとは）"]
+        },
+        {
+          "title": "SQL Server 接続の実装例を書く",
+          "aim": "全言語に、現行推奨のドライバーで SQL Server に接続して CRUD を行う完全なコード例を入れる。",
+          "screen": { "type": "editor", "title": "csharp.html（17. 実装例集）" },
+          "ops": [
+            { "text": "C# の実装例 6 本を並べる", "style": "tree", "lines": ["17.1 (a) コンソール電卓", "17.2 (b) ファイル読み書きと CSV", "*17.3 (c) SqlClient で SQL Server CRUD", "17.4 (d) EF Core で同じ CRUD", "17.5 (e) HttpClient で Web API", "17.6 (f) Minimal API 最小例"] },
+            { "text": "言語ごとのドライバーを決める", "columns": ["言語", "ドライバー"], "rows": [["C#", "Microsoft.Data.SqlClient"], ["Python", "pyodbc"], ["JavaScript", "node-mssql"], ["Java", "Microsoft JDBC Driver"], ["Go", "microsoft/go-mssqldb"]] },
+            { "text": "コードの前に説明の行を付ける", "style": "code", "lines": ["<p class=\"code-caption\">", "  典型的な .csproj（コンソールアプリ）</p>", "<pre><code>…</code></pre>"], "stamp": "接続例" }
+          ],
+          "ok": ["接続文字列の説明とトランザクションまで含まれている"],
+          "pit": ["ドライバーは世代交代がある（Python は mssql-python が GA）。版を確かめる"],
+          "ref": ["programming-language-guide\\csharp.html（17. 実装例集）", "programming-language-guide\\python.html"]
+        }
+      ]
+    },
+    {
+      "title": "入口を作って仕上げる",
+      "steps": [
+        {
+          "title": "総合インデックスを作る",
+          "aim": "ページ一覧のカード・最新版の早見表・言語動向・推奨の学習順序を 1 枚にまとめた入口を作る。",
+          "screen": { "type": "browser", "title": "index.html" },
+          "ops": [
+            { "text": "表紙に規模と読み手を書く", "heading": "プログラミング言語学習ガイド", "lines": ["2026年7月版", "全9ページ / 約24,000行", "Windows / SQL Server 経験者向け"] },
+            { "text": "言語カードに版と特徴の札を付ける", "columns": ["カード", "札"], "rows": [["C#", "Microsoft 推奨: 最初の言語"], ["Python", "AI・データ分析"], ["Rust", "!最難関"]] },
+            { "text": "早見表・動向・学習順序を並べる", "style": "tree", "lines": ["最新バージョン早見表", "2026年の言語動向（要点）", "推奨の学習順序（1〜7）"], "stamp": "入口完成" }
+          ],
+          "ok": ["カードからすべてのページへ移動できる"],
+          "pit": ["index の早見表と各ページのバッジの版がずれないよう、同時に直す"],
+          "ref": ["programming-language-guide\\index.html"]
+        },
+        {
+          "title": "README を書いて取り込む",
+          "aim": "収録ページと同梱の CSS を README にまとめ、行数を確かめて Git に取り込む。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（programming-language-guide）" },
+          "ops": [
+            { "text": "取り込んだ行数を確かめる", "lines": ["> git log --stat --oneline", "eb10ce2 初期取り込み", "  javascript.html | 4094", "  csharp.html     | 3574", "  fundamentals.html | 1450", "12 files changed, 24678 insertions(+)"], "mark": "約 24,000 行" },
+            { "text": "README に収録ファイルと同梱物を書く", "screen": { "type": "doc", "title": "README.md" }, "heading": "■ 同梱物", "lines": ["CSS（1 件）… assets/style.css"] },
+            { "text": "README のコミットを確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> git log --oneline", "3b0cf49 README を追加（概要・収録ファイル・補足）"], "stamp": "完了" }
+          ],
+          "ok": ["README の収録ファイルが 9 ページと一致する"],
+          "pit": ["assets フォルダーごと配る。HTML だけだと見た目が崩れる"],
+          "ref": ["programming-language-guide\\README.md"]
+        }
+      ]
+    }
+  ]
+}

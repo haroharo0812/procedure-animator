@@ -1,0 +1,258 @@
+{
+  "id": "ai-orchestration-lab",
+  "title": "AI連携オーケストレーション検証ラボ (ai-orchestration-lab)",
+  "category": "ビューアー・開発支援ツール",
+  "kind": "dev",
+  "summary": "A2A・MCP・REST API の 3 方式を 1 つのワークフローで動かし、プロトコルの生フレームまで記録する検証環境を、Node.js 24 の標準機能だけのサーバーと React の管理画面で作り、能力検証と文書の自動生成まで仕上げた流れ",
+  "tech": ["TypeScript", "Node.js 24", "node:sqlite", "React 19", "Vite", "A2A", "MCP", "OpenAPI"],
+  "chapters": [
+    {
+      "title": "目的と構成を決める",
+      "steps": [
+        {
+          "title": "何を確かめるラボかを決める",
+          "aim": "どんな連携ができるのかを実際に動かして確かめ、生フレームまで残す、という目的と前提を決める。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "確かめる連携方式を 3 つに決める", "boxes": [{ "title": "① A2A", "text": "仕様 0.3.x", "tone": "blue" }, { "title": "② MCP サーバ", "text": "仕様 2025-06-18", "tone": "green" }, { "title": "③ REST API", "text": "OpenAPI 3.x", "tone": "orange" }] },
+            { "text": "外部サービスとキーなしで全部動くことを条件にする", "heading": "■ 条件", "lines": ["デモ連携先とローカル擬似モデルを同梱", "バックエンドの依存ライブラリはゼロ", "node:sqlite / node:http / TS 直接実行"], "mark": "Node.js 24 の標準だけ" },
+            { "text": "自分自身も A2A・MCP として公開すると決める", "note": { "title": "受け側も検証する", "text": "呼ぶ側だけでなく、呼ばれる側の動きも確かめられる", "tone": "blue" } },
+            { "text": "使うポートを決める", "columns": ["ポート", "役割"], "rows": [["4100", "本体（UI・API・A2A・MCP）"], ["4101", "デモ MCP（Streamable HTTP）"], ["4102", "デモ A2A エージェント"], ["4103", "デモ REST API"]], "stamp": "目的決定" }
+          ],
+          "ok": ["4 つのポートの役割が決まっている"],
+          "pit": ["127.0.0.1 だけで待ち受ける。外から届かない作りにする"],
+          "ref": ["ai-orchestration-lab\\README.md（冒頭・使用ポート）"]
+        },
+        {
+          "title": "全体構成とデータの持ち方を決める",
+          "aim": "連携先の実装・エンジン・公開・検証・API・DB・道具をフォルダーで分け、記録する表を先に決める。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\ai-orchestration-lab" },
+          "ops": [
+            { "text": "server/src を役割ごとに分ける", "lines": ["server/src/", "  connectors/  mcp / a2a / api / llm", "  core/        レジストリ・エンジン", "  expose/      A2A / MCP として公開", "  probes/      能力検証", "  api/  db/  util/"] },
+            { "text": "SQLite の表を 10 個決める", "screen": { "type": "editor", "title": "server\\src\\db\\schema.sql" }, "lines": ["CREATE TABLE IF NOT EXISTS connectors (", "CREATE TABLE IF NOT EXISTS capabilities (", "CREATE TABLE IF NOT EXISTS workflows (", "CREATE TABLE IF NOT EXISTS runs (", "CREATE TABLE IF NOT EXISTS run_steps (", "CREATE TABLE IF NOT EXISTS frames (", "CREATE TABLE IF NOT EXISTS probe_runs (", "CREATE TABLE IF NOT EXISTS probe_results (", "CREATE TABLE IF NOT EXISTS notes (", "CREATE TABLE IF NOT EXISTS a2a_tasks ("], "mark": "frames に生フレーム" },
+            { "text": "設計書の章立てを決める", "screen": { "type": "doc", "title": "docs\\設計書.html" }, "lines": ["1. 目的と適用範囲 / 2. システム構成", "3. 連携方式の設計 / 4. 能力の正規化", "5. オーケストレーション仕様 / 6. 記録仕様", "7. 能力検証の設計 / 8. 外部公開仕様"], "stamp": "構成決定" }
+          ],
+          "ok": ["schema.sql に 10 の表がある"],
+          "pit": ["config は DB に平文で入る。秘匿値は tokenEnv で環境変数から読む"],
+          "ref": ["ai-orchestration-lab\\server\\src\\db\\schema.sql", "ai-orchestration-lab\\docs\\設計書.html"]
+        }
+      ]
+    },
+    {
+      "title": "土台を作る",
+      "steps": [
+        {
+          "title": "プロジェクトを作る",
+          "aim": "Node.js 24 で TypeScript を直接動かし、開発用の型定義だけを入れたプロジェクトにする。",
+          "screen": { "type": "editor", "title": "package.json" },
+          "ops": [
+            { "text": "Node.js 24 以上を条件にする", "lines": ["\"type\": \"module\",", "\"engines\": { \"node\": \">=24.0.0\" },"] },
+            { "text": "実行コマンドをそろえる", "lines": ["\"start\": \"node server/src/index.ts\",", "\"samples\": \"node samples/launch-all.ts\",", "\"test\": \"node --test tests/*.test.ts\",", "\"verify\": \"node tools/verify-all.ts\",", "\"docs\": \"node tools/gen-docs.ts\""] },
+            { "text": "開発用の依存だけ入れる", "lines": ["\"devDependencies\": {", "  \"typescript\": \"^5.9.2\",", "  \"@types/node\": \"^24.3.0\"", "}"], "mark": "本体の実行には不要", "stamp": "依存ゼロ" }
+          ],
+          "ok": ["npm install で入るのが型定義だけ"],
+          "pit": ["TypeScript を直接実行するので、import は .ts 拡張子付きで書く"],
+          "ref": ["ai-orchestration-lab\\package.json", "ai-orchestration-lab\\tsconfig.json"]
+        },
+        {
+          "title": "共通の道具と DB を作る",
+          "aim": "JSON-RPC・SSE・HTTP ルーター・テンプレート・JSON Schema 検証を自前で作り、node:sqlite で表を開く。",
+          "screen": { "type": "editor", "title": "server\\src\\util\\" },
+          "ops": [
+            { "text": "util に小さな道具を並べる", "files": ["jsonrpc.ts", "http.ts", "template.ts", "schema.ts", "logger.ts", "errors.ts", "ids.ts"] },
+            { "text": "node:sqlite で DB を開いて表を作る", "screen": { "type": "editor", "title": "server\\src\\db\\db.ts" }, "lines": ["import { DatabaseSync } from 'node:sqlite';", "const db = new DatabaseSync(target);", "db.exec(readFileSync(", "  join(here, 'schema.sql'), 'utf8'));"] },
+            { "text": "初期の連携先を seed で登録する", "screen": { "type": "editor", "title": "server\\src\\db\\seed.ts" }, "lines": ["export const PORTS = {", "  app: Number(process.env.PORT ?? 4100),", "  ...", "export function seedConnectors(registry)"], "stamp": "土台完成" }
+          ],
+          "ok": ["起動すると data\\lab.db ができる"],
+          "pit": ["条件式は eval を使わず専用パーサーで評価する"],
+          "ref": ["ai-orchestration-lab\\server\\src\\db\\db.ts", "ai-orchestration-lab\\server\\src\\util\\jsonrpc.ts"]
+        }
+      ]
+    },
+    {
+      "title": "連携先とコネクタを作る",
+      "steps": [
+        {
+          "title": "デモ連携先 3 種を作る",
+          "aim": "外部サービスなしで確かめられるよう、MCP サーバ・A2A エージェント・REST API のデモを同梱する。",
+          "screen": { "type": "explorer", "title": "ai-orchestration-lab\\samples" },
+          "ops": [
+            { "text": "3 種のデモと一括起動を作る", "lines": ["samples/", "  mcp-demo/server.ts", "  a2a-demo/agent.ts", "  rest-demo/api.ts", "  launch-all.ts"] },
+            { "text": "デモ MCP にツールを 6 本用意する", "screen": { "type": "editor", "title": "samples\\mcp-demo\\server.ts" }, "lines": ["name: 'calc.evaluate',", "name: 'kb.search',", "name: 'text.summarize',", "name: 'time.now',", "name: 'echo.delay',", "name: 'fail.always',"], "mark": "異常系も 1 本" },
+            { "text": "デモ REST API に OpenAPI を付ける", "lines": ["http://127.0.0.1:4103/openapi.json", "在庫・受注（在庫不足は 409）"], "style": "plain" },
+            { "text": "一括で起動する", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-orchestration-lab）" }, "lines": ["> node samples/launch-all.ts"], "stamp": "連携先 3 種" }
+          ],
+          "ok": ["4101〜4103 が待ち受けている"],
+          "pit": ["MCP の stdio 版はポートを使わず、本体が子プロセスとして起動する"],
+          "ref": ["ai-orchestration-lab\\samples\\mcp-demo\\server.ts", "ai-orchestration-lab\\samples\\launch-all.ts"]
+        },
+        {
+          "title": "MCP と A2A のコネクタを作る",
+          "aim": "MCP は stdio と Streamable HTTP の両方、A2A は発見からタスクの取消までを JSON-RPC で扱えるようにする。",
+          "screen": { "type": "editor", "title": "server\\src\\connectors\\mcp\\client.ts" },
+          "ops": [
+            { "text": "MCP のハンドシェイクを書く", "lines": ["const result = await this.request(", "  'initialize', { ... });", "await this.sendNotification(", "  'notifications/initialized');", "this.initialized = true;"] },
+            { "text": "MCP の扱う範囲を決める", "columns": ["観点", "実装"], "rows": [["トランスポート", "stdio / Streamable HTTP"], ["ツール", "tools/list・tools/call"], ["リソース", "resources/list・read"], ["プロンプト", "prompts/list・get"]] },
+            { "text": "A2A は Agent Card から始める", "screen": { "type": "editor", "title": "server\\src\\connectors\\a2a\\client.ts" }, "lines": ["const CARD_PATHS = [", "  '/.well-known/agent-card.json',", "  '/.well-known/agent.json'];"] },
+            { "text": "A2A のタスクの流れを作る", "boxes": [{ "title": "message/send", "tone": "blue" }, { "title": "message/stream", "text": "SSE", "tone": "blue" }, { "title": "tasks/get", "text": "submitted→working→completed", "tone": "green" }, { "title": "tasks/cancel", "text": "終了済みは -32002", "tone": "orange" }], "flow": true, "stamp": "2 方式" }
+          ],
+          "ok": ["Streamable HTTP で Mcp-Session-Id が引き継がれる"],
+          "pit": ["agent-card.json が無い相手には agent.json で取り直す"],
+          "ref": ["ai-orchestration-lab\\server\\src\\connectors\\mcp\\client.ts", "ai-orchestration-lab\\server\\src\\connectors\\a2a\\client.ts"]
+        },
+        {
+          "title": "REST API と LLM のコネクタを作り、能力をそろえる",
+          "aim": "OpenAPI から操作を作り、LLM 4 種を足して、全部を UnifiedCapability という 1 つの形にそろえる。",
+          "screen": { "type": "editor", "title": "server\\src\\connectors\\types.ts" },
+          "ops": [
+            { "text": "4 種の連携先を 1 つの語彙にそろえる", "lines": ["export interface UnifiedCapability {", "  id: string;", "  connectorKind: ConnectorKind;", "  name: string;", "  inputSchema?: JsonSchema;", "  outputSchema?: JsonSchema;", "}"], "mark": "エンジンはこの型だけ見る" },
+            { "text": "REST API の認証・記録・異常系を決める", "columns": ["観点", "実装"], "rows": [["定義取り込み", "OpenAPI 3.x"], ["認証", "bearer / apiKey / basic"], ["記録", "Authorization は *** に"], ["異常系", "5xx は指数バックオフ"]] },
+            { "text": "LLM のコネクタを 4 つ用意する", "files": ["mock.ts", "ollama.ts", "openai.ts", "anthropic.ts"], "note": { "title": "llm-local", "text": "キー不要の擬似モデル。キーワード一致でツールを選ぶ", "tone": "gray" }, "stamp": "能力を正規化" }
+          ],
+          "ok": ["MCP・A2A・REST・LLM の能力が 1 つのカタログに並ぶ"],
+          "pit": ["擬似モデルは経路の検証用。連携の質は実モデルで評価する"],
+          "ref": ["ai-orchestration-lab\\server\\src\\connectors\\types.ts", "ai-orchestration-lab\\server\\src\\connectors\\api\\connector.ts", "ai-orchestration-lab\\server\\src\\connectors\\llm\\mock.ts"]
+        }
+      ]
+    },
+    {
+      "title": "オーケストレーションを作る",
+      "steps": [
+        {
+          "title": "エンジンとステップの種類を作る",
+          "aim": "逐次と DAG の 2 つの実行モードで、13 種類のステップを組み合わせて動かせるエンジンを作る。",
+          "screen": { "type": "editor", "title": "server\\src\\core\\engine.ts" },
+          "ops": [
+            { "text": "実行モードを 2 つ用意する", "lines": ["if ((def.mode ?? 'sequential') === 'dag')", "  await this.execDag(def.steps, state,", "    def.concurrency ?? 4);"] },
+            { "text": "ステップの種類ごとに処理を分ける", "lines": ["case 'llm':   case 'agent':", "case 'mcp':   case 'a2a':   case 'api':", "case 'capability':  case 'transform':", "case 'wait':  case 'assert':  case 'branch':", "case 'parallel':  case 'foreach':", "case 'workflow':"] },
+            { "text": "各ステップに付けられる指定を決める", "boxes": [{ "title": "when", "text": "条件スキップ", "tone": "gray" }, { "title": "retry", "text": "再試行とバックオフ", "tone": "blue" }, { "title": "continueOnError", "text": "部分失敗の許容", "tone": "orange" }, { "title": "timeoutMs", "tone": "purple" }], "stamp": "エンジン完成" }
+          ],
+          "ok": ["branch の goto と __end__ で分岐・終了できる"],
+          "pit": ["foreach は同時実行数を制御しないと連携先を詰まらせる"],
+          "ref": ["ai-orchestration-lab\\server\\src\\core\\engine.ts", "ai-orchestration-lab\\server\\src\\core\\workflow-types.ts"]
+        },
+        {
+          "title": "テンプレートと同梱ワークフローを書く",
+          "aim": "前のステップの出力を ${{ }} で参照できるようにし、方式ごとの確かめ方を 6 本のワークフローにする。",
+          "screen": { "type": "editor", "title": "workflows\\06-dag-parallel.json" },
+          "ops": [
+            { "text": "テンプレートの書き方を決める", "screen": { "type": "doc", "title": "README.md（テンプレート記法）" }, "lines": ["${{ input.category }}", "${{ steps.fetch.output.data.items[0].sku }}", "${{ steps.a.output.text | json }}", "${{ vars.作成者 }} / ${{ run.id }}"] },
+            { "text": "DAG のワークフローを書く", "screen": { "type": "editor", "title": "workflows\\06-dag-parallel.json" }, "lines": ["\"mode\": \"dag\", \"concurrency\": 4,", "{ \"id\": \"kb\", \"type\": \"mcp\", ... },", "{ \"id\": \"time\", \"type\": \"mcp\", ... },", "{ \"id\": \"stats\", \"type\": \"api\", ... },", "{ \"id\": \"merge\", \"type\": \"transform\",", "  \"dependsOn\": [\"kb\", \"time\", \"stats\"] }"] },
+            { "text": "同梱の 6 本をそろえる", "files": ["01-mcp-basic.json", "02-api-openapi.json", "03-a2a-delegation.json", "04-agent-tooluse.json", "05-cross-protocol.json", "06-dag-parallel.json"], "stamp": "6 本" }
+          ],
+          "ok": ["起動時に workflows/*.json が自動で取り込まれる"],
+          "pit": ["02 は在庫不足（409）を記録して続ける。continueOnError を付け忘れない"],
+          "ref": ["ai-orchestration-lab\\workflows\\06-dag-parallel.json", "ai-orchestration-lab\\server\\src\\util\\template.ts"]
+        },
+        {
+          "title": "エージェントループと記録を作る",
+          "aim": "LLM に全連携先の能力を渡して自分で選ばせ、その間の送受信をすべて frames に残す。",
+          "screen": { "type": "editor", "title": "server\\src\\core\\agentloop.ts" },
+          "ops": [
+            { "text": "繰り返しの上限を決めてループする", "lines": ["const maxIterations =", "  params.maxIterations ?? 5;", "for (let i = 0; i < maxIterations; i += 1) {", "  // LLM がツールを選ぶ → 実行 → 結果を返す", "}"] },
+            { "text": "生フレームを記録する形を決める", "screen": { "type": "editor", "title": "server\\src\\connectors\\types.ts" }, "lines": ["export interface FrameInput {", "  protocol: 'mcp' | 'a2a' | 'http' | 'llm'", "    | 'engine';", "  direction: 'out' | 'in';", "  durationMs?: number;", "}"], "mark": "向き・方式・所要時間" },
+            { "text": "記録係で DB に書く", "files": ["recorder.ts", "registry.ts", "workflows.ts"], "stamp": "全部記録" }
+          ],
+          "ok": ["実行記録で JSON-RPC と HTTP の生フレームが見える"],
+          "pit": ["上限を付けないと、LLM がツールを呼び続けて止まらない"],
+          "ref": ["ai-orchestration-lab\\server\\src\\core\\agentloop.ts", "ai-orchestration-lab\\server\\src\\core\\recorder.ts"]
+        }
+      ]
+    },
+    {
+      "title": "公開と能力検証を作る",
+      "steps": [
+        {
+          "title": "本体を A2A・MCP・REST として公開する",
+          "aim": "登録したワークフローを外から呼べるよう、A2A のスキル・MCP のツール・REST の入口として出す。",
+          "screen": { "type": "editor", "title": "server\\src\\index.ts" },
+          "ops": [
+            { "text": "起動時に DB・seed・ワークフローを読み込む", "lines": ["openDb();", "if (opts.seed !== false)", "  seedConnectors(registry);", "const loaded = loadWorkflowsFromDir();"] },
+            { "text": "公開の入口を 4 つ用意する", "columns": ["経路", "エンドポイント"], "rows": [["A2A Card", "/.well-known/agent-card.json"], ["A2A", "POST /a2a"], ["MCP", "POST /mcp"], ["REST", "POST /api/workflows/{id}/run"]] },
+            { "text": "MCP から見えるツールを決める", "lines": ["run_*（各ワークフロー）", "lab_list_capabilities", "lab_invoke_capability", "lab_verification_matrix"], "style": "plain", "stamp": "公開" }
+          ],
+          "ok": ["Claude Desktop などの MCP クライアントからツールが見える"],
+          "pit": ["サーバ起点の sampling・roots・elicitation は未対応（-32601）"],
+          "ref": ["ai-orchestration-lab\\server\\src\\expose\\a2a-server.ts", "ai-orchestration-lab\\server\\src\\expose\\mcp-server.ts"]
+        },
+        {
+          "title": "能力検証（プローブ）を作る",
+          "aim": "何ができて何ができないかを自動で判定し、○ / × / － の表で見えるようにする。",
+          "screen": { "type": "editor", "title": "server\\src\\probes\\catalog.ts" },
+          "ops": [
+            { "text": "検証項目を 1 件ずつ書く", "lines": ["id: 'mcp.initialize', category: '接続',", "id: 'mcp.tools.list', category: 'ツール',", "id: 'mcp.tools.schema', category: 'ツール',", "id: 'mcp.tools.errorPath', category: '異常系',", "id: 'mcp.resources', category: 'リソース',"] },
+            { "text": "エンジン自体の検証も足す", "screen": { "type": "editor", "title": "server\\src\\probes\\engine-probes.ts" }, "lines": ["id: 'engine.sequential',", "  title: '逐次実行と前ステップ参照',"] },
+            { "text": "検証を流して表にする", "screen": { "type": "viewer", "title": "AI連携ラボ - 能力検証" }, "button": "検証を実行", "click": "クリック" },
+            { "text": "結果を確かめる", "columns": ["結果", "件数"], "rows": [["○ 合格", "+47"], ["× 不合格", "0"], ["－ 対象外", "?1"]], "stamp": "47 合格" }
+          ],
+          "ok": ["不合格 0、対象外は api.authRecorded の 1 件だけ"],
+          "pit": ["秘匿値を config に直書きすると api.authRecorded が不合格になる"],
+          "ref": ["ai-orchestration-lab\\server\\src\\probes\\catalog.ts", "ai-orchestration-lab\\server\\src\\probes\\runner.ts"]
+        }
+      ]
+    },
+    {
+      "title": "管理画面を作る",
+      "steps": [
+        {
+          "title": "React 19 + Vite で管理画面を作る",
+          "aim": "連携先・能力・ワークフロー・実行記録・検証を 8 つのタブで操作できる画面を作り、本体から配信する。",
+          "screen": { "type": "editor", "title": "web\\src\\App.tsx" },
+          "ops": [
+            { "text": "左のナビに 8 つのタブを並べる", "lines": ["{ id: 'dashboard', label: 'ダッシュボード' },", "{ id: 'connectors', label: '連携先' },", "{ id: 'capabilities', label: '能力カタログ' },", "{ id: 'workflows', label: 'ワークフロー' },", "{ id: 'playground', label: 'エージェント試行' },", "{ id: 'runs', label: '実行記録' },", "{ id: 'verification', label: '能力検証' },", "{ id: 'notes', label: '検証メモ' },"] },
+            { "text": "管理 API を呼ぶ部品をまとめる", "files": ["lib/api.ts", "components/ui.tsx", "pages/"] },
+            { "text": "ビルドして web/dist を本体から配る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-orchestration-lab）" }, "lines": ["> npm --prefix web install", "> npm --prefix web run build", "+web/dist に出力"], "progress": "vite build" },
+            { "text": "ダッシュボードで疎通確認と能力の取り込みを押す", "screen": { "type": "viewer", "title": "http://127.0.0.1:4100" }, "button": "疎通確認 + 能力再取得", "click": "クリック", "stamp": "画面完成" }
+          ],
+          "ok": ["ワークフローの進行が SSE で流れて見える"],
+          "pit": ["開発中は npm --prefix web run dev（4200）。API は 4100 へプロキシする"],
+          "ref": ["ai-orchestration-lab\\web\\src\\App.tsx", "ai-orchestration-lab\\web\\package.json"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配る",
+      "steps": [
+        {
+          "title": "テスト 116 件を流す",
+          "aim": "テンプレート・スキーマ・各コネクタ・エンジン・本体の通しを node --test で確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-orchestration-lab）" },
+          "ops": [
+            { "text": "テストを 5 ファイルに分ける", "columns": ["ファイル", "確かめること"], "rows": [["template.test.ts", "テンプレート・条件式"], ["schema.test.ts", "Schema・JSON-RPC・SSE"], ["connectors.test.ts", "4 種のコネクタ"], ["engine.test.ts", "制御構造・異常系"], ["integration.test.ts", "本体の通し"]] },
+            { "text": "テストを流す", "lines": ["> npm test", "+116 件 / 全件成功"], "progress": "node --test" },
+            { "text": "型を確かめる", "lines": ["> npm run typecheck"], "stamp": "116 件合格" }
+          ],
+          "ok": ["116 件すべて成功（2026-09-22 時点）"],
+          "pit": ["コネクタのテストはデモ連携先に対して動かす。先に起動しておく"],
+          "ref": ["ai-orchestration-lab\\tests\\integration.test.ts", "ai-orchestration-lab\\tests\\helpers.ts"]
+        },
+        {
+          "title": "起動・停止のバッチとショートカットを作る",
+          "aim": "ダブルクリック 1 回でデモ連携先と本体を起動し、疎通確認とブラウザー表示まで済むようにする。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\ai-orchestration-lab" },
+          "ops": [
+            { "text": "3 本のバッチを用意する", "columns": ["バッチ", "動作"], "rows": [["start-lab.bat", "停止→起動→疎通確認→画面"], ["stop-lab.bat", "4100〜4103 を停止"], ["status-lab.bat", "稼働状況と要約"]] },
+            { "text": "start-lab.bat を流す", "screen": { "type": "terminal", "title": "AI連携オーケストレーション検証ラボ" }, "lines": ["---- 既存プロセスの停止 ----", "---- デモ連携先の起動 (MCP / A2A / REST API) ----", "---- 本体の起動 ----", "---- 連携先の疎通確認と能力取得 ----", "+起動しました"] },
+            { "text": "デスクトップにショートカットを作る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-orchestration-lab）" }, "lines": ["> .\\tools\\make-shortcuts.ps1 -AsAdmin", "AI連携ラボ 起動 / 停止 / 状態確認"], "stamp": "ワンクリック" }
+          ],
+          "ok": ["起動画面を閉じてもサーバーが止まらない"],
+          "pit": ["管理者で起動したら、停止も管理者側から行う"],
+          "ref": ["ai-orchestration-lab\\start-lab.bat", "ai-orchestration-lab\\tools\\make-shortcuts.ps1", "ai-orchestration-lab\\tools\\lab.ps1"]
+        },
+        {
+          "title": "検証レポートと設計書を生成する",
+          "aim": "動いている本体から実測値を取り、検証レポートと設計書を手書きせずに作る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-orchestration-lab）" },
+          "ops": [
+            { "text": "検証を一括で流す", "lines": ["> npm run verify", "1. 疎通確認と能力再取得", "2. 同梱ワークフローの全実行", "3. 能力検証の実行", "4. 検証レポート.md と設計書.html を出力"] },
+            { "text": "検証レポートの中身を確かめる", "screen": { "type": "doc", "title": "docs\\検証レポート.md" }, "columns": ["連携", "能力の数"], "rows": [["MCP サーバ連携", "24"], ["A2A エージェント連携", "6"], ["REST API 連携", "7"], ["LLM 連携", "3"]] },
+            { "text": "設計書を作り直す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（ai-orchestration-lab）" }, "lines": ["> npm run docs", "+docs/設計書.html を生成"], "stamp": "文書完成" }
+          ],
+          "ok": ["設計書の 10 章に実測の検証結果が入っている"],
+          "pit": ["gen-docs は稼働中の本体（4100）から読む。先に起動しておく"],
+          "ref": ["ai-orchestration-lab\\tools\\verify-all.ts", "ai-orchestration-lab\\tools\\gen-docs.ts", "ai-orchestration-lab\\docs\\検証レポート.md"]
+        }
+      ]
+    }
+  ]
+}

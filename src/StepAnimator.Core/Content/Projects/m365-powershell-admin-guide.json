@@ -1,0 +1,191 @@
+{
+  "id": "m365-powershell-admin-guide",
+  "title": "M365 Copilot / Power Platform 管理業務 PowerShell 学習ガイド",
+  "category": "学習ガイド・試験対策",
+  "kind": "research",
+  "summary": "M365 Copilot と Power Platform の管理業務を想定した PowerShell スクリプト例 12 本に 1 行ずつの文法解説を付け、逆引きの文法まとめと未確認事項を足して、HTML と Word 版の 2 形式で仕上げた流れ",
+  "tech": ["PowerShell 7", "Microsoft Graph", "Power Platform", "HTML", "Word"],
+  "chapters": [
+    {
+      "title": "目的と題材を決める",
+      "steps": [
+        {
+          "title": "学習用の想定スクリプト集にすると決める",
+          "aim": "管理業務の実例を題材に文法を学ぶ教材とし、ダミー値と安全な練習順を前提にする。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "教材の性格を決める", "heading": "■ 方針", "lines": ["管理業務を想定したスクリプト例 12 本＋文法解説", "テナント ID・グループ ID はすべてダミー値"] },
+            { "text": "対象の PowerShell を決める", "lines": ["PowerShell 7 推奨", "一部モジュールは Windows PowerShell 5.1 でも動作"] },
+            { "text": "安全な練習の順番を決める", "note": { "title": "練習の順番", "text": "取得系（Get）から始め、変更系は -WhatIf やドライランで試す", "tone": "orange" }, "stamp": "方針決定" }
+          ],
+          "ok": ["ダミー値と練習の順番が方針に書いてある"],
+          "pit": ["実テナントの ID を書くと、写した人がそのまま実行してしまう"],
+          "ref": ["m365-powershell-admin-guide\\index.html（0. はじめに）"]
+        },
+        {
+          "title": "12 本の題材を選ぶ",
+          "aim": "Copilot のライセンス・利用状況、Power Platform の棚卸し、監査ログ、段階展開から 12 本の題材を選ぶ。",
+          "screen": { "type": "doc", "title": "題材リスト.md - メモ帳" },
+          "ops": [
+            { "text": "Graph の題材を選ぶ", "columns": ["例", "題材", "種別"], "rows": [["1", "ライセンス割当の一覧", "+取得"], ["2", "ライセンス一括割当（CSV）", "!変更"], ["3", "利用状況レポート", "+取得"], ["4", "未利用者の抽出", "+取得"]] },
+            { "text": "Power Platform の題材を選ぶ", "columns": ["例", "題材", "種別"], "rows": [["5", "環境の棚卸し", "+取得"], ["6", "DLP ポリシーとコネクタ", "+取得"], ["7", "Default 環境のアプリ・フロー", "+取得"], ["8", "退職者のフロー検出", "+取得"], ["9", "Copilot Studio エージェント", "+取得"]] },
+            { "text": "監査・展開・総合の題材を選ぶ", "columns": ["例", "題材", "種別"], "rows": [["10", "監査ログの Copilot 操作", "+取得"], ["11", "グループのメンバー同期", "!変更"], ["12", "定例レポートの自動化", "?総合"]], "stamp": "12 本" }
+          ],
+          "ok": ["変更系が例 2 と例 11 の 2 本だけになっている"],
+          "pit": ["変更系を先に並べると、練習でいきなり実データを変えてしまう"],
+          "ref": ["m365-powershell-admin-guide\\index.html（目次）"]
+        }
+      ]
+    },
+    {
+      "title": "準備と書き方の型",
+      "steps": [
+        {
+          "title": "使うモジュールを入れる",
+          "aim": "Graph・Power Platform 管理・Exchange Online の 3 つのモジュールを、管理者権限なしで現在のユーザーに入れる。",
+          "screen": { "type": "terminal", "title": "PowerShell 7" },
+          "ops": [
+            { "text": "Microsoft Graph を入れる", "lines": ["> Install-Module Microsoft.Graph -Scope CurrentUser"] },
+            { "text": "Power Platform 管理モジュールを入れる", "lines": ["> Install-Module Microsoft.PowerApps.Administration.PowerShell -Scope CurrentUser"] },
+            { "text": "Exchange Online を入れる（監査ログ用）", "lines": ["> Install-Module ExchangeOnlineManagement -Scope CurrentUser"], "mark": "管理者権限は不要" },
+            { "text": "文法の要点を書き添える", "screen": { "type": "doc", "title": "index.html（文法解説）" }, "lines": ["Install-Module — ギャラリーから導入する", "命令は「動詞-名詞」（Verb-Noun）でそろう", "-Scope CurrentUser — 名前付きパラメーター"], "stamp": "準備完了" }
+          ],
+          "ok": ["3 つのモジュールが -Scope CurrentUser で入る"],
+          "pit": ["従来の Power Platform 管理モジュールは後継への移行案内がある。未確認事項に書く"],
+          "ref": ["m365-powershell-admin-guide\\index.html（使用する主なモジュールとインストール）"]
+        },
+        {
+          "title": "1 例ごとの書き方の型を決める",
+          "aim": "種別の札・目的の 1 行・コード・文法解説の枠、の順で 12 本をそろえる。",
+          "screen": { "type": "editor", "title": "index.html（<style>）" },
+          "ops": [
+            { "text": "種別の札を用意する", "style": "code", "lines": [".chip{background:var(--chip);", "  color:var(--chip-ink);border-radius:12px}"] },
+            { "text": "文法解説の枠を用意する", "style": "code", "lines": [".gram{background:#eef7f3;", "  border:1px solid #cde9dd}", ".gram b{color:var(--accent2)}"] },
+            { "text": "注意と危険の枠を分ける", "boxes": [ { "title": ".note", "text": "注意（橙）", "tone": "orange" }, { "title": ".danger", "text": "大量削除など（赤）", "tone": "red" } ] },
+            { "text": "1 例の並びを決める", "boxes": [ { "title": "札", "text": "Graph 取得系（安全）" }, { "title": "目的", "text": "1 行" }, { "title": "コード", "tone": "gray" }, { "title": "文法解説", "tone": "green" } ], "flow": true, "stamp": "型を決定" }
+          ],
+          "ok": ["12 本すべてが同じ並びで書ける"],
+          "pit": ["札で取得系と変更系を見分けられないと、危ない例を気軽に試してしまう"],
+          "ref": ["m365-powershell-admin-guide\\index.html（<style>）"]
+        }
+      ]
+    },
+    {
+      "title": "スクリプト例を書く",
+      "steps": [
+        {
+          "title": "例 1〜4 ライセンスと利用状況（Graph）",
+          "aim": "Copilot ライセンスの割当一覧から、一括割当・利用状況レポート・未利用者の抽出までを書く。",
+          "screen": { "type": "editor", "title": "例1: Copilotライセンス割当状況の一覧出力" },
+          "ops": [
+            { "text": "スコープを明示して接続し、SKU を探す", "style": "code", "lines": ["Connect-MgGraph -Scopes \"User.Read.All\",…", "$copilotSku = Get-MgSubscribedSku |", "  Where-Object { $_.SkuPartNumber -like \"*Copilot*\" }"] },
+            { "text": "割当済みの人を CSV に出す", "style": "code", "lines": ["$assigned = foreach ($u in $users) { …", "  [PSCustomObject]@{ 表示名 = …; UPN = … } }", "$assigned | Export-Csv … -Encoding UTF8BOM"] },
+            { "text": "例 3 はレポート API を直接呼ぶ", "style": "code", "lines": ["$uri = \"…/reports/getMicrosoft365Copilot", "  UsageUserDetail(period='$period')\"", "Invoke-MgGraphRequest -Method GET -Uri $uri"] },
+            { "text": "1 行ずつ文法を解説する", "screen": { "type": "doc", "title": "文法解説" }, "lines": ["| — オブジェクトを右へ流す", "$_ — 流れてきた現在のオブジェクト", "-f — 書式演算子 \"{0}\" に値を埋める"], "stamp": "例1〜4" }
+          ],
+          "ok": ["Excel で開いても日本語が化けない（UTF8BOM）"],
+          "pit": ["-Encoding UTF8BOM は PowerShell 7 の書き方。5.1 では使えない"],
+          "ref": ["m365-powershell-admin-guide\\index.html（例1〜例4）"]
+        },
+        {
+          "title": "例 5〜9 Power Platform の棚卸し",
+          "aim": "環境・DLP ポリシー・既定環境のアプリとフロー・退職者のフロー・エージェントを一覧にする。",
+          "screen": { "type": "editor", "title": "例5: Power Platform環境の棚卸し一覧" },
+          "ops": [
+            { "text": "Power Platform に接続して環境を取る", "style": "code", "lines": ["Add-PowerAppsAccount", "$envs = Get-AdminPowerAppEnvironment", "$envs | ForEach-Object { … }"] },
+            { "text": "例ごとに使うコマンドを決める", "columns": ["例", "主なコマンド"], "rows": [["6", "Get-DlpPolicy"], ["7", "Get-AdminPowerApp / Get-AdminFlow"], ["8", "Get-AdminFlow + Get-MgUser"], ["9", "Get-AdminPowerVirtualAgentsBot"]] },
+            { "text": "未知のオブジェクトは中身を覗いて調べる", "lines": ["$envs[0] | Get-Member", "$envs[0] | Format-List *"], "style": "terminal", "mark": "プロパティ名の確認方法", "stamp": "例5〜9" }
+          ],
+          "ok": ["例 8 で Graph と組み合わせて退職者のフローが出せる"],
+          "pit": ["応答の実データが .value の下にある形が多い。Get-Member で先に確かめる"],
+          "ref": ["m365-powershell-admin-guide\\index.html（例5〜例9）"]
+        },
+        {
+          "title": "例 10〜11 監査ログとグループ同期",
+          "aim": "統合監査ログから Copilot の操作を探し、段階展開用グループのメンバーを CSV に合わせて差分同期する。",
+          "screen": { "type": "editor", "title": "例11: セキュリティグループのメンバー同期" },
+          "ops": [
+            { "text": "例 10 は Exchange Online で監査ログを検索する", "style": "code", "lines": ["Connect-ExchangeOnline", "Search-UnifiedAuditLog …", "  # RecordType: CopilotInteraction"] },
+            { "text": "例 11 はあるべき姿と現状の差分を取る", "style": "code", "lines": ["$desired = (Import-Csv \".\\wave2.csv\").UPN", "$toAdd = $desired |", "  Where-Object { $_ -notin $current }", "$toRemove = $current |", "  Where-Object { $_ -notin $desired }"], "mark": "-notin を 2 回" },
+            { "text": "削除を伴う同期に危険の枠を付ける", "note": { "title": "大量削除に注意", "text": "CSV の不備がそのまま大量削除になる。$toRemove を目視確認する", "tone": "red" }, "stamp": "例10〜11" }
+          ],
+          "ok": ["追加と削除の件数が先に表示される"],
+          "pit": ["-All を付けないと既定の件数で切れる。ちょうど 100 件ならページングを疑う"],
+          "ref": ["m365-powershell-admin-guide\\index.html（例10・例11）"]
+        },
+        {
+          "title": "例 12 総合例にまとめる",
+          "aim": "関数・パラメーター検証・ドライラン・ログ・終了コードを備えた、再利用できるスクリプトの形にまとめる。",
+          "screen": { "type": "editor", "title": "Get-CopilotWeeklyReport.ps1" },
+          "ops": [
+            { "text": "ヘルプのコメントを書く", "style": "code", "lines": ["<#", ".SYNOPSIS", " Copilot利用状況の週次レポートを出力する。", ".EXAMPLE", " .\\Get-CopilotWeeklyReport.ps1 -OutDir C:\\Reports -DryRun", "#>"] },
+            { "text": "パラメーターを検証つきで受ける", "style": "code", "lines": ["[CmdletBinding()]", "param(", " [Parameter(Mandatory)][string]$OutDir,", " [ValidateSet(\"D7\",\"D30\",\"D90\")]", " [string]$Period = \"D7\",", " [switch]$DryRun )"] },
+            { "text": "共通のログ関数を作る", "style": "code", "lines": ["function Write-Log {", " param([string]$Message,", "  [ValidateSet(\"INFO\",\"WARN\",\"ERROR\")]", "  [string]$Level = \"INFO\") … }"], "stamp": "例12" }
+          ],
+          "ok": ["-DryRun を付けると何も書き換えずに流れる"],
+          "pit": ["try/catch で捕まるのは終了エラーだけ。-ErrorAction Stop を付ける"],
+          "ref": ["m365-powershell-admin-guide\\index.html（例12）"]
+        }
+      ]
+    },
+    {
+      "title": "まとめの章を書く",
+      "steps": [
+        {
+          "title": "文法の逆引きと学習の順番を書く",
+          "aim": "12 本で使った構文を「やりたいこと」から引ける表にし、どの例に出てくるかを付ける。",
+          "screen": { "type": "browser", "title": "index.html#gram" },
+          "ops": [
+            { "text": "逆引きの表を作る", "columns": ["やりたいこと", "構文", "登場例"], "rows": [["書式付き文字列", "\"{0}件\" -f $n", "例1,12"], ["計算プロパティ", "@{n=…;e={…}}", "例3,7,8"], ["例外処理", "try/catch", "例2,8,9,12"], ["パラメータ検証", "[ValidateSet()]", "例12"], ["JSON 入出力", "ConvertFrom-Json", "例3,10"]] },
+            { "text": "学習の進め方を 4 段で書く", "boxes": [ { "title": "例1・5", "text": "取得系＋Get-Member" }, { "title": "例3・4", "text": "加工 → CSV" }, { "title": "例2・11", "text": "変更系はドライラン", "tone": "orange" }, { "title": "例12", "text": "清書", "tone": "green" } ], "flow": true, "stamp": "逆引き" }
+          ],
+          "ok": ["表のどの構文にも登場する例の番号がある"],
+          "pit": ["登場例の番号は本文を直すとずれる。最後に照らし合わせる"],
+          "ref": ["m365-powershell-admin-guide\\index.html（文法総まとめ・学習の進め方）"]
+        },
+        {
+          "title": "未確認事項と注意点を書く",
+          "aim": "実環境で検証していない値や API の形を、どの例に関わるかとともに一覧にする。",
+          "screen": { "type": "doc", "title": "未確認事項・注意点" },
+          "ops": [
+            { "text": "未確認の値を例の番号つきで並べる", "columns": ["未確認事項", "関わる例"], "rows": [["Copilot SKU の実値", "例1・2"], ["レポート API のパス・列名", "例3・4・12"], ["Get-DlpPolicy の応答構造", "例6"], ["エージェント取得コマンド名", "例9"], ["AuditData のプロパティ名", "例10"]] },
+            { "text": "運用上の注意を書く", "lines": ["-Scopes は管理者同意が要る場合がある", "無人実行はアプリ登録＋証明書認証が別途必要", "変更系は少数で試行し、対象リストを目視確認"], "stamp": "注意点" }
+          ],
+          "ok": ["スクリプトが「未検証の想定例」だと明記されている"],
+          "pit": ["想定の値を確定値のように書かない。実値はテナントで確かめさせる"],
+          "ref": ["m365-powershell-admin-guide\\index.html（未確認事項・注意点）"]
+        }
+      ]
+    },
+    {
+      "title": "Word 版にして取り込む",
+      "steps": [
+        {
+          "title": "Word 版を作る",
+          "aim": "同じ内容を Word 文書にし、ページ番号つきの目次を付けて、印刷や配布にも使えるようにする。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\m365-powershell-admin-guide" },
+          "ops": [
+            { "text": "HTML と同じ章立てで Word 版を作る", "files": ["index.html", "M365Copilot_PowerPlatform_PowerShell学習ガイド.docx"] },
+            { "text": "Word で目次を更新して保存する", "screen": { "type": "doc", "title": "M365Copilot_PowerPlatform_PowerShell学習ガイド.docx - Word" }, "heading": "目次", "lines": ["0. はじめに …… 3", "例1: Copilotライセンス割当状況の一覧出力 …… 3", "例12: 定例レポートの自動化 …… 15", "文法総まとめ（逆引き） …… 17", "未確認事項・注意点 …… 18"] },
+            { "text": "ページ数を確かめる", "lines": ["+19 ページ"], "style": "plain", "stamp": "Word 版" }
+          ],
+          "ok": ["目次のページ番号が本文の見出しと合っている"],
+          "pit": ["コードの行末のバッククォートが Word で消えやすい。解説の文で補う"],
+          "ref": ["m365-powershell-admin-guide\\M365Copilot_PowerPlatform_PowerShell学習ガイド.docx"]
+        },
+        {
+          "title": "README を書いて取り込む",
+          "aim": "HTML と Word の 2 形式を README にまとめ、フォルダーを Git に取り込む。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "収録ファイルを書く", "columns": ["ファイル", "形式"], "rows": [["…学習ガイド.docx", "Word"], ["index.html", "HTML"]] },
+            { "text": "コミットを確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> git log --oneline", "ce0b0f2 README を追加（概要・収録ファイル・補足）", "baa31d9 初期取り込み"], "stamp": "完了" }
+          ],
+          "ok": ["README に 2 つの形式がそろって載っている"],
+          "pit": ["docx は差分が見えない。直すときは HTML を正にして Word に写す"],
+          "ref": ["m365-powershell-admin-guide\\README.md"]
+        }
+      ]
+    }
+  ]
+}

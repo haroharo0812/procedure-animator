@@ -419,6 +419,12 @@ public sealed class StageRenderer : IDisposable
                     using var tb = new SolidBrush(A(Palette.Ink, frac));
                     var indent = line.Length - line.TrimStart().Length;
                     var text = line.Trim();
+                    // 行頭のタブは「前の行の折り返しの続き」。印を付けず、前の行の文字の位置にそろえる
+                    if (line.StartsWith('\t'))
+                    {
+                        g.DrawString(text, font, tb, r.X + font.Size, y + (1 - frac) * 4, _plain);
+                        break;
+                    }
                     var bullet = text.Length == 0 || text[0] is '■' or '・' or '◆' or '※' || char.IsDigit(text[0]) ? "" : indent > 0 ? "－ " : "・";
                     g.DrawString(bullet + text, font, tb, r.X + indent * 8, y + (1 - frac) * 4, _plain);
                     break;
@@ -476,31 +482,7 @@ public sealed class StageRenderer : IDisposable
     }
 
     /// <summary>ファイル名から種類を推し量る (ツリーのアイコン用)。</summary>
-    public static FileKind? KindOf(string name)
-    {
-        var ext = Path.GetExtension(name.Split(' ', '　', '（', '(')[0]).ToLowerInvariant();
-        return ext switch
-        {
-            ".cs" => FileKind.Cs,
-            ".csproj" => FileKind.Proj,
-            ".slnx" or ".sln" => FileKind.Sln,
-            ".sql" => FileKind.Sql,
-            ".json" => FileKind.Json,
-            ".html" => FileKind.Html,
-            ".css" => FileKind.Css,
-            ".md" => FileKind.Md,
-            ".ps1" => FileKind.Ps1,
-            ".cmd" => FileKind.Cmd,
-            ".dll" => FileKind.Dll,
-            ".exe" => FileKind.Exe,
-            ".csv" => FileKind.Csv,
-            ".xlsx" => FileKind.Xlsx,
-            ".docx" => FileKind.Docx,
-            ".png" => FileKind.Png,
-            ".ico" => FileKind.Ico,
-            _ => null,
-        };
-    }
+    public static FileKind? KindOf(string name) => FileKinds.Of(name);
 
     // ---- 表 -----------------------------------------------------------------------
 
@@ -513,18 +495,22 @@ public sealed class StageRenderer : IDisposable
         xs[0] = r.X;
         for (var i = 0; i < t.Weights.Length; i++) xs[i + 1] = xs[i] + r.Width * t.Weights[i] / total;
 
-        var visible = (int)Math.Floor(p * (t.Rows.Length + 1) + 0.001);
+        var head = t.ShowHeader ? 1 : 0;
+        var visible = (int)Math.Floor(p * (t.Rows.Length + head) + 0.001);
         using var line = new Pen(Palette.TableLine);
-        using var hb = new SolidBrush(Palette.TableHead);
-        g.FillRectangle(hb, r.X, r.Y, r.Width, rh);
-        for (var c = 0; c < t.Header.Length && c < t.Weights.Length; c++)
+        if (t.ShowHeader)
         {
-            g.DrawString(t.Header[c], Font(t.Size, FontStyle.Bold), Brushes.Black, new RectangleF(xs[c] + 4, r.Y, xs[c + 1] - xs[c] - 8, rh), _left);
+            using var hb = new SolidBrush(Palette.TableHead);
+            g.FillRectangle(hb, r.X, r.Y, r.Width, rh);
+            for (var c = 0; c < t.Header.Length && c < t.Weights.Length; c++)
+            {
+                g.DrawString(t.Header[c], Font(t.Size, FontStyle.Bold), Brushes.Black, new RectangleF(xs[c] + 4, r.Y, xs[c + 1] - xs[c] - 8, rh), _left);
+            }
+            g.DrawRectangle(line, r.X, r.Y, r.Width, rh);
         }
-        g.DrawRectangle(line, r.X, r.Y, r.Width, rh);
         for (var i = 0; i < visible && i < t.Rows.Length; i++)
         {
-            var y = r.Y + rh * (i + 1);
+            var y = r.Y + rh * (i + head);
             g.FillRectangle(i % 2 == 0 ? Brushes.White : Palette.StripeBrush, r.X, y, r.Width, rh);
             for (var c = 0; c < t.Rows[i].Length && c < t.Weights.Length; c++)
             {
@@ -540,7 +526,7 @@ public sealed class StageRenderer : IDisposable
             }
             g.DrawRectangle(line, r.X, y, r.Width, rh);
         }
-        var bottom = r.Y + rh * (Math.Min(visible, t.Rows.Length) + 1);
+        var bottom = r.Y + rh * (Math.Min(visible, t.Rows.Length) + head);
         for (var c = 1; c < t.Weights.Length; c++) g.DrawLine(line, xs[c], r.Y, xs[c], bottom);
     }
 

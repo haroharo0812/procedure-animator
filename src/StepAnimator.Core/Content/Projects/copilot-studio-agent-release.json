@@ -1,0 +1,223 @@
+{
+  "id": "copilot-studio-agent-release",
+  "title": "Copilot Studio カスタムエージェント 本番リリース手順書",
+  "category": "Copilot Studio・エージェント構築",
+  "kind": "research",
+  "summary": "Copilot Studio のエージェントをソリューションで開発環境から本番環境へ移送し、Teams と Microsoft 365 Copilot に公開して承認を得るまでを、Microsoft Learn を根拠に STEP 0〜9 の HTML 手順書にまとめた流れ",
+  "tech": ["Copilot Studio", "Power Platform", "Microsoft 365 管理センター", "HTML"],
+  "chapters": [
+    {
+      "title": "範囲と出典を決める",
+      "steps": [
+        {
+          "title": "目的・前提・凡例を決める",
+          "aim": "何をどこまで書くか、誰が作業するか、本文で使う記号を最初に決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "対象と作業の範囲を書く", "heading": "■ 対象", "lines": ["DEV → PROD へソリューションで移送する", "M365 Copilot と Teams の両方で全社利用", "作業方式：ブラウザー GUI のみ（コマンド不要）"] },
+            { "text": "作業者の前提ロールを書く", "heading": "■ 前提ロール（Entra ID）", "lines": ["Power Platform 管理者", "AI 管理者"], "mark": "割り当て済みの前提" },
+            { "text": "本文で使う記号の凡例を決める", "columns": ["記号", "意味"], "rows": [["⚠️", "UI 変動リスク"], ["❓", "テナント依存の不確実性"], ["✅", "確認ポイント"], ["DEV / PROD", "作業する環境"], ["管理C", "管理センターでの作業"], ["任意", "推奨・状況に応じて"]] },
+            { "text": "全体を STEP 0〜9 の流れにする", "screen": { "type": "stage", "title": "全体像と作業の流れ" }, "boxes": [{ "title": "STEP 1", "text": "権限付与", "tone": "orange" }, { "title": "STEP 2-3", "text": "DEV で出す", "tone": "blue" }, { "title": "STEP 4", "text": "PROD へ", "tone": "red" }, { "title": "STEP 5", "text": "再設定・公開", "tone": "red" }, { "title": "STEP 6", "text": "チャネル接続", "tone": "red" }, { "title": "STEP 7", "text": "承認", "tone": "orange" }, { "title": "STEP 8", "text": "利用者確認", "tone": "green" }], "flow": true, "stamp": "方針決定" }
+          ],
+          "ok": ["対象・前提ロール・凡例・STEP の流れがメモにある"],
+          "pit": ["Power Platform 管理者だけでは環境の中身に入れない。自己昇格を STEP 1 に入れる"],
+          "ref": ["copilot-studio-agent-release\\copilot-studio-agent-release-procedure.html（凡例・全体像）"]
+        },
+        {
+          "title": "一次情報を集めて出典にする",
+          "aim": "Microsoft Learn と公式ブログだけを根拠にし、確認した日付を残す。",
+          "screen": { "type": "browser", "title": "https://learn.microsoft.com/ja-jp/microsoft-copilot-studio/" },
+          "ops": [
+            { "text": "Copilot Studio のソリューション移送の記事を読む", "heading": "■ リリース方式の本体", "lines": ["ソリューションを使用したエクスポートとインポート", "移送されない項目・制限事項を拾う"] },
+            { "text": "Power Platform 側の記事を集める", "lines": ["ソリューションのインポート / エクスポート", "権限の高い管理者ロールの管理（自己昇格）", "セキュリティ ロールを割り当てる"] },
+            { "text": "チャネル・承認・Teams の記事を集める", "lines": ["Teams と Microsoft 365 Copilot に接続して構成", "Manage requested Copilot Studio agents", "Teams のアプリのセットアップ ポリシー"] },
+            { "text": "出典の一覧と確認日を書く", "screen": { "type": "doc", "title": "参考資料（出典）" }, "columns": ["出典", "根拠にした所"], "rows": [["エクスポートとインポート", "移送されない項目"], ["自己昇格", "STEP 1"], ["チャネル接続", "STEP 6・既知の制限"], ["要求の管理（M365）", "STEP 7"], ["CAT チーム ブログ", "セットアップポリシー"]], "stamp": "2026-08-06 確認" }
+          ],
+          "ok": ["出典 11 件に、それぞれ根拠にした STEP が書いてある"],
+          "pit": ["コミュニティ情報は不確実性の一覧だけに使い、手順の根拠にしない"],
+          "ref": ["copilot-studio-agent-release\\copilot-studio-agent-release-procedure.html（15. 参考資料）"]
+        }
+      ]
+    },
+    {
+      "title": "権限とソリューションを書く（STEP 0〜2）",
+      "steps": [
+        {
+          "title": "STEP 0 事前確認を書く",
+          "aim": "ロール・両環境の Dataverse・DEV 側エージェントの状態を、作業前に確かめる表にする。",
+          "screen": { "type": "browser", "title": "https://admin.powerplatform.microsoft.com" },
+          "ops": [
+            { "text": "左の［管理］→［環境］を開く", "menu": { "items": ["ホーム", "管理", "環境", "ポリシー"], "selected": 2 } },
+            { "text": "DEV と PROD の両方があるかを確かめる", "columns": ["環境", "Dataverse", "控えるもの"], "rows": [["DEV", "+あり", "環境名・環境 ID"], ["PROD", "+あり", "環境名・環境 ID"]], "mark": "両方に Dataverse が必要" },
+            { "text": "DEV 側エージェントの確認項目を表にする", "screen": { "type": "doc", "title": "2-3. DEV 側エージェントの状態確認" }, "columns": ["確認項目", "観点"], "rows": [["動作するか", "テスト パネルで会話"], ["構成要素", "フロー・コネクタ・環境変数"], ["認証方式", "Microsoft で認証する"], ["トピック名", "!ピリオド「.」は不可"], ["アイコン", "192×192px の原本"]] },
+            { "text": "アイコンとチャネルは移送されないと注記する", "note": { "title": "PROD で再設定", "text": "アイコン画像と説明文の原本を先に入手しておく", "tone": "orange" } }
+          ],
+          "ok": ["両環境の環境名・環境 ID と Dataverse の有無を控えた"],
+          "pit": ["トピック名にピリオドがあるとエクスポートできない。DEV で改名する"],
+          "ref": ["copilot-studio-agent-release\\copilot-studio-agent-release-procedure.html（2. STEP 0）"]
+        },
+        {
+          "title": "STEP 1 システム管理者へ自己昇格する",
+          "aim": "DEV と PROD の両方で、自分を Dataverse のシステム管理者に追加する。",
+          "screen": { "type": "browser", "title": "https://admin.powerplatform.microsoft.com/environments" },
+          "ops": [
+            { "text": "対象環境（まず DEV）の名前を選んで詳細を開く", "files": ["DEV", "PROD"], "click": "クリック" },
+            { "text": "コマンドバーの［メンバーシップ］を選ぶ", "button": "メンバーシップ", "click": "クリック" },
+            { "text": "システム管理者ペインで［自分を追加する］を選ぶ", "screen": { "type": "dialog", "title": "システム管理者（System administrators）" }, "lines": ["自分のアカウント名が一覧に出る"], "button": "自分を追加する" },
+            { "text": "同じ操作を PROD でも行う", "screen": { "type": "browser", "title": "https://copilotstudio.microsoft.com" }, "menu": { "items": ["DEV", "PROD"], "selected": 1 }, "lines": ["環境の一覧に DEV と PROD が出る"], "mark": "両方へ切り替えられる" },
+            { "text": "監査と PIM の注意を書き添える", "note": { "title": "PIM 利用時", "text": "割り当てが切れるとシステム管理者ロールも消える", "tone": "orange" }, "stamp": "STEP 1 完了" }
+          ],
+          "ok": ["Copilot Studio の環境切り替えに DEV と PROD の両方が出る"],
+          "pit": ["メンバーシップが無い旧 UI は［設定］→［ユーザー + アクセス許可］から割り当てる"],
+          "ref": ["copilot-studio-agent-release\\copilot-studio-agent-release-procedure.html（3. STEP 1）"]
+        },
+        {
+          "title": "STEP 2 ソリューションを作りエージェントを入れる",
+          "aim": "DEV でソリューションと発行者を作り、エージェントと依存オブジェクトを入れる。",
+          "screen": { "type": "browser", "title": "https://copilotstudio.microsoft.com（DEV）" },
+          "ops": [
+            { "text": "左の［ソリューション］→［新しいソリューション］", "menu": { "items": ["エージェント", "ツール", "ソリューション"], "selected": 2 }, "button": "新しいソリューション" },
+            { "text": "表示名・発行者・バージョンを入れて作成する", "screen": { "type": "dialog", "title": "新しいソリューション" }, "fields": [{ "label": "表示名", "value": "社内FAQエージェント リリース" }, { "label": "発行者", "value": "新しい発行者（会社略称）" }, { "label": "バージョン", "value": "1.0.0.0" }], "button": "作成" },
+            { "text": "［既存を追加］→［エージェント］で対象を追加する", "screen": { "type": "browser", "title": "ソリューション：社内FAQエージェント リリース" }, "menu": { "items": ["エージェント", "オートメーション", "その他"], "selected": 0 }, "button": "追加" },
+            { "text": "⋮ →［詳細］→［必要なオブジェクトの追加］", "lines": ["トピックなど依存するものが自動で入る"], "mark": "依存の取り込み" },
+            { "text": "フロー・環境変数・コネクタの扱いを表にする", "columns": ["構成要素", "作業"], "rows": [["フロー", "必要なオブジェクトの追加"], ["環境変数", "現在の値を外しておく"], ["カスタムコネクタ", "?別ソリューションで先に入れる"]] }
+          ],
+          "ok": ["ソリューションにエージェントと依存オブジェクトが入っている"],
+          "pit": ["既定の CDS Default Publisher は使わない", "ソリューション画面でトピックを消したり直したりしない"],
+          "ref": ["copilot-studio-agent-release\\copilot-studio-agent-release-procedure.html（4. STEP 2）"]
+        }
+      ]
+    },
+    {
+      "title": "移送して公開を書く（STEP 3〜5）",
+      "steps": [
+        {
+          "title": "STEP 3 マネージドでエクスポートする",
+          "aim": "DEV でカスタマイズを公開してからマネージド形式で ZIP を書き出し、移送物にする。",
+          "screen": { "type": "browser", "title": "https://copilotstudio.microsoft.com（DEV）/ソリューション" },
+          "ops": [
+            { "text": "対象を選んで［ソリューションのエクスポート］", "checks": ["社内FAQエージェント リリース"], "button": "ソリューションのエクスポート" },
+            { "text": "エクスポート前パネルで［公開］する", "button": "公開", "lines": ["バージョンが 1.0.0.1 に上がる"] },
+            { "text": "エクスポート形式で［マネージド］を選ぶ", "screen": { "type": "dialog", "title": "ソリューションのエクスポート" }, "checks": ["マネージド", "-アンマネージド"], "button": "エクスポート" },
+            { "text": "通知の［ダウンロード］で ZIP を保存する", "files": ["社内FAQエージェントリリース_1_0_0_1_managed.zip"], "stamp": "リリース資材" },
+            { "text": "なぜマネージドかを書き添える", "note": { "title": "マネージドにする理由", "text": "本番で直接直せなくなり、修正は DEV で行う統制になる", "tone": "blue" } }
+          ],
+          "ok": ["バージョン番号入りの managed.zip が保存できた"],
+          "pit": ["DEV 側のソリューションをマネージド化しない（二度とエクスポートできない）", "ZIP の上限は 95MB"],
+          "ref": ["copilot-studio-agent-release\\copilot-studio-agent-release-procedure.html（5. STEP 3）"]
+        },
+        {
+          "title": "STEP 4 PROD にインポートする",
+          "aim": "環境名を確かめてから ZIP を取り込み、接続と環境変数を本番用にする。",
+          "screen": { "type": "browser", "title": "https://copilotstudio.microsoft.com（PROD）/ソリューション" },
+          "ops": [
+            { "text": "環境を PROD に切り替え、右上の環境名を確かめる", "menu": { "items": ["DEV", "PROD"], "selected": 1 }, "lines": ["右上の表示：本番環境名"], "mark": "取り違えが最大の事故要因" },
+            { "text": "［ソリューションのインポート］→［このデバイス］で ZIP を選ぶ", "screen": { "type": "dialog", "title": "ソリューションのインポート" }, "files": ["社内FAQエージェントリリース_1_0_0_1_managed.zip"], "button": "次へ" },
+            { "text": "名前・バージョン・マネージドを確かめる", "columns": ["項目", "値"], "rows": [["バージョン", "+1.0.0.1"], ["種類", "マネージド"]] },
+            { "text": "接続を割り当て、環境変数に本番の値を入れる", "fields": [{ "label": "接続", "value": "+ 新しい接続（サービスアカウント）" }, { "label": "環境変数", "value": "本番の SharePoint サイト URL" }], "button": "インポート" },
+            { "text": "「正常にインポートされました」を確かめる", "progress": "インポート", "stamp": "インポート完了" }
+          ],
+          "ok": ["ソリューション一覧に対象が出て、通知が成功になっている"],
+          "pit": ["失敗したら［ログ ファイルのダウンロード］で XML を見る。多くは依存不足"],
+          "ref": ["copilot-studio-agent-release\\copilot-studio-agent-release-procedure.html（6. STEP 4）"]
+        },
+        {
+          "title": "STEP 5 再設定してテストし公開する",
+          "aim": "移送で引き継がれない設定を PROD で戻し、テストしてから公開する。",
+          "screen": { "type": "doc", "title": "7-1. 引き継がれない項目" },
+          "ops": [
+            { "text": "引き継がれない項目を表にする", "columns": ["項目", "PROD での対応"], "rows": [["アイコン", "詳細の編集で再設定"], ["チャネル設定", "STEP 6 で接続"], ["!エンドユーザー認証", "7-2 で再構成（必須）"], ["トピックのコメント", "移送されない"]] },
+            { "text": "［設定］→［セキュリティ］→［認証］を戻す", "screen": { "type": "browser", "title": "Copilot Studio（PROD）- 設定 > セキュリティ > 認証" }, "checks": ["Microsoft で認証する"], "button": "保存" },
+            { "text": "ナレッジの参照先とフローのオンを確かめる", "lines": ["ナレッジ：DEV 専用サイトなら本番に差し替え", "フロー：make.powerapps.com で「オン」"] },
+            { "text": "テスト パネルで代表的な質問を流す", "lines": ["DEV と同じ回答が返る"] },
+            { "text": "右上の［公開］→ 確認で［公開］", "button": "公開", "stamp": "公開済み" }
+          ],
+          "ok": ["最終公開日時が表示されている"],
+          "pit": ["インポートしただけでは下書き相当。公開しないとチャネル接続できない"],
+          "ref": ["copilot-studio-agent-release\\copilot-studio-agent-release-procedure.html（7. STEP 5）"]
+        }
+      ]
+    },
+    {
+      "title": "チャネル・承認・利用者確認を書く（STEP 6〜9）",
+      "steps": [
+        {
+          "title": "STEP 6 Teams と M365 Copilot に接続する",
+          "aim": "統合チャネルを追加し、表示情報を整え、共有を組織内の全員に開く。",
+          "screen": { "type": "browser", "title": "Copilot Studio（PROD）- チャネル" },
+          "ops": [
+            { "text": "［チャネル］→［Teams と Microsoft 365 Copilot］タイル", "boxes": [{ "title": "Teams と Microsoft 365 Copilot", "text": "1 つの統合チャネル", "tone": "blue" }], "click": "クリック" },
+            { "text": "M365 Copilot で使えるチェックを確かめて追加", "checks": ["エージェントを Microsoft 365 Copilot で利用可能にする"], "button": "チャネルを追加", "mark": "オフだと Teams のみ" },
+            { "text": "［詳細の編集］でアイコンと説明を入れる", "screen": { "type": "dialog", "title": "詳細の編集" }, "fields": [{ "label": "アイコン", "value": "192×192px PNG" }, { "label": "開発者名", "value": "情報システム部門名" }, { "label": "使用条件", "value": "社内ポータルの URL" }], "button": "保存" },
+            { "text": "［共有］で組織内の全員がチャットできるようにする", "screen": { "type": "dialog", "title": "共有" }, "checks": ["組織内のすべてのユーザー"], "button": "保存", "stamp": "全社に共有" }
+          ],
+          "ok": ["チャネルが追加され、共有が組織内の全員になっている"],
+          "pit": ["共有を開く前に承認提出すると、入れた人が権限エラーになる"],
+          "ref": ["copilot-studio-agent-release\\copilot-studio-agent-release-procedure.html（8. STEP 6）"]
+        },
+        {
+          "title": "STEP 7 承認に出して管理センターで承認する",
+          "aim": "PROD から組織向けに提出し、Microsoft 365 管理センターで公開範囲を決めて承認する。",
+          "screen": { "type": "dialog", "title": "可用性オプション" },
+          "ops": [
+            { "text": "［組織内の全員に表示する］を選ぶ", "checks": ["-チームメイトと共有ユーザーに表示", "組織内の全員に表示する"] },
+            { "text": "［管理者の承認のために送信する］→［はい］", "button": "管理者の承認のために送信する", "stamp": "承認待ち" },
+            { "text": "M365 管理センターの要求タブを開く", "screen": { "type": "browser", "title": "https://admin.microsoft.com - エージェント" }, "menu": { "items": ["すべてのエージェント", "要求"], "selected": 1 } },
+            { "text": "［データとツール］で参照先を最終確認する", "columns": ["タブ", "見るもの"], "rows": [["データとツール", "機能・データソース・アクション"]], "mark": "全社公開前の最終チェック" },
+            { "text": "［公開］で利用可能範囲を選ぶ", "checks": ["すべてのユーザー", "-特定のユーザーまたはグループ", "-ユーザーなし"], "button": "公開", "stamp": "承認済み" }
+          ],
+          "ok": ["すべてのエージェント一覧で状態が公開済みになっている"],
+          "pit": ["要求タブに出ないテナントは Teams 管理センターの［アプリの管理］を探す", "AI 管理者だけで承認できないときは Teams 管理者を足す"],
+          "ref": ["copilot-studio-agent-release\\copilot-studio-agent-release-procedure.html（9. STEP 7）"]
+        },
+        {
+          "title": "STEP 8・9 利用者側で確かめ、ピン留めする",
+          "aim": "M365 Copilot と Teams で実際に会話でき、任意でセットアップポリシーで配れるようにする。",
+          "screen": { "type": "browser", "title": "Microsoft 365 Copilot" },
+          "ops": [
+            { "text": "エージェント一覧か［エージェントを入手］で追加する", "lines": ["組織で構築（Built by your org）から追加", "チャット欄で @ → エージェントを選んで質問"] },
+            { "text": "Teams の［アプリ］→ 組織向けに構築 から追加", "screen": { "type": "browser", "title": "Microsoft Teams - アプリ" }, "button": "追加", "lines": ["1 対 1 チャットで質問して応答を見る"] },
+            { "text": "M365 Copilot チャネルの既知の制限を表にする", "columns": ["制限", "内容"], "rows": [["会話の開始", "プロンプトの候補が出る"], ["画像・ファイル", "!メッセージ送信は不可"], ["フィードバック", "非対応"], ["グループチャット", "認証ナレッジは不可"]] },
+            { "text": "（任意）Teams 管理センターのセットアップ ポリシー", "screen": { "type": "browser", "title": "https://admin.teams.microsoft.com" }, "checks": ["インストール済みアプリに追加", "固定されたアプリに追加"], "button": "保存", "stamp": "ピン留め" }
+          ],
+          "ok": ["M365 Copilot と Teams の両方で応答が返る"],
+          "pit": ["アイコンの反映は最大 24 時間。出ないときは再サインインしてから待つ"],
+          "ref": ["copilot-studio-agent-release\\copilot-studio-agent-release-procedure.html（10. STEP 8・11. STEP 9）"]
+        }
+      ]
+    },
+    {
+      "title": "運用の章を足して仕上げる",
+      "steps": [
+        {
+          "title": "更新手順とトラブル対処を書く",
+          "aim": "2 回目以降のリリースと、よくある症状の原因・対処を表にまとめる。",
+          "screen": { "type": "doc", "title": "12. 2 回目以降のリリース" },
+          "ops": [
+            { "text": "更新の基本サイクルを書く", "boxes": [{ "title": "DEV で修正", "tone": "blue" }, { "title": "1.0.0.2 で出す", "tone": "blue" }, { "title": "PROD に入れる", "text": "アップグレード", "tone": "red" }, { "title": "公開", "tone": "green" }], "flow": true },
+            { "text": "再承認が要るかどうかを分ける", "columns": ["変更", "再承認"], "rows": [["トピック・ナレッジ・フロー", "+不要"], ["名前・アイコン・説明", "!必要"]] },
+            { "text": "症状ごとの原因と対処を表にする", "screen": { "type": "doc", "title": "13. トラブルシューティング" }, "columns": ["症状", "まず見る所"], "rows": [["インポート失敗", "XML ログ・依存不足"], ["PROD に切り替わらない", "自己昇格の反映"], ["SystemError", "ブロック→許可・再追加"], ["権限エラー", "共有が全員か"], ["M365 だけ出ない", "利用可能にするチェック"]] },
+            { "text": "残る不確実性を観点つきで一覧にする", "screen": { "type": "doc", "title": "14. 不確実性の一覧" }, "columns": ["項目", "記号"], "rows": [["メニュー名・配置", "⚠️ UI 変動"], ["承認画面の場所", "❓ テナント依存"], ["PIM のロール失効", "❓ Entra 設定"], ["ライセンス・課金", "❓ 契約依存"]] }
+          ],
+          "ok": ["更新・トラブル・不確実性の 3 つの章がそろっている"],
+          "pit": ["更新時は［更新］でなく［アップグレード］を選ぶ（削除が反映される）"],
+          "ref": ["copilot-studio-agent-release\\copilot-studio-agent-release-procedure.html（12〜14 章）"]
+        },
+        {
+          "title": "1 枚の HTML に仕上げる",
+          "aim": "目次・流れ図・手順番号・作業環境の印を付けた 1 ファイルの HTML にして、README を添える。",
+          "screen": { "type": "editor", "title": "copilot-studio-agent-release-procedure.html" },
+          "ops": [
+            { "text": "色の変数と手順番号の CSS を書く", "lines": [":root{ --navy:#1a2f4b; --blue:#2563eb; }", "ol.steps>li::before{content:counter(step);}", ".ui{background:#e2e8f0; border-radius:5px;}", ".b-dev{background:#dbeafe;}", ".b-prod{background:#fee2e2;}"] },
+            { "text": "画面名・ボタン名を .ui の枠で書く", "lines": ["<span class=\"ui\">メンバーシップ</span> を選択", "<span class=\"badge b-prod\">PROD</span>"], "mark": "ボタン名 141 か所" },
+            { "text": "注意の箱を 4 種類で使い分ける", "boxes": [{ "title": ".note", "text": "補足", "tone": "blue" }, { "title": ".warn", "text": "UI 変動", "tone": "orange" }, { "title": ".danger", "text": "してはいけない", "tone": "red" }, { "title": ".ok", "text": "完了確認", "tone": "green" }] },
+            { "text": "README を足して収める", "screen": { "type": "explorer", "title": "Desktop\\Calude\\copilot-studio-agent-release" }, "files": ["copilot-studio-agent-release-procedure.html", "README.md"], "stamp": "完成" }
+          ],
+          "ok": ["ブラウザーで開いて目次から各 STEP へ飛べる", "印刷しても箱と表が崩れない"],
+          "pit": ["作成日（2026-08-06）を明記し、最新の公式情報で確かめるよう注記する"],
+          "ref": ["copilot-studio-agent-release\\copilot-studio-agent-release-procedure.html", "copilot-studio-agent-release\\README.md"]
+        }
+      ]
+    }
+  ]
+}

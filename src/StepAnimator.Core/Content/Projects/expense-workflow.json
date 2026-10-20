@@ -1,0 +1,288 @@
+{
+  "id": "expense-workflow",
+  "title": "経費精算ワークフロー（expense-workflow）",
+  "category": "Web・モバイル アプリ（JavaScript / TypeScript）",
+  "kind": "mixed",
+  "summary": "申請 → 承認 → 仕訳作成 → CSV 出力までをローカル PC で完結させる依存パッケージゼロの Web アプリを、仕様書を契約にして担当ごとに分けて作り、237 件のテストと設計書・解説書まで仕上げた流れ",
+  "tech": ["Node.js 24", "node:sqlite", "JavaScript（ES Modules）", "Vanilla JS SPA", "node --test", "Microsoft Edge（ヘッドレス）"],
+  "chapters": [
+    {
+      "title": "仕様書を固める",
+      "steps": [
+        {
+          "title": "要件を写して技術方針を決める",
+          "aim": "ユーザー要件を仕様書の冒頭に写し、npm install もビルドも要らない「依存ゼロ」の技術方針を決める。",
+          "screen": { "type": "doc", "title": "docs\\SPEC.md" },
+          "ops": [
+            { "text": "要件を写して章と確認方法に対応させる", "columns": ["要件", "対応章"], "rows": [["申請→承認→仕訳がローカル完結", "5, 6, 7"], ["承認フローの自由設計", "6"], ["複合仕訳の自由設定", "7"], ["ログイン別に申請状況・承認対象", "3, 6.4, 8, 9"], ["設計書・ソース・解説書", "12"]] },
+            { "text": "技術方針を決める", "columns": ["項目", "決定"], "rows": [["ランタイム", "Node.js v22.16 以上（推奨 v24）"], ["依存パッケージ", "+ゼロ（Node 標準のみ）"], ["DB", "SQLite（node:sqlite・WAL）"], ["フロント", "Vanilla JS の SPA（hash）"], ["テスト", "node --test"]] },
+            { "text": "起動と待受を決める", "lines": ["start.cmd → http://localhost:8787", "待受は 127.0.0.1 のみ", "外部 CDN・Web フォントを参照しない"], "mark": "完全オフライン", "stamp": "方針決定" }
+          ],
+          "ok": ["要件ごとに対応章と確認方法が表になっている"],
+          "pit": ["node:sqlite の isTransaction は v22.16 以降。最低版を仕様に書いておく"],
+          "ref": ["expense-workflow\\docs\\SPEC.md（0. 目的と要件 / 1. 技術方針）"]
+        },
+        {
+          "title": "データモデルと状態遷移を決める",
+          "aim": "テーブル・金額と税の計算規約・採番と、申請の 9 つの状態の移り方を先に決める。",
+          "screen": { "type": "doc", "title": "docs\\SPEC.md（4〜5 章）" },
+          "ops": [
+            { "text": "主なテーブルを並べる", "files": ["users", "departments", "accounts", "tax_codes", "expense_reports", "expense_lines", "approval_routes", "approval_tasks", "journal_templates", "journal_entries", "sessions", "audit_logs"] },
+            { "text": "申請の状態遷移を決める", "boxes": [ { "title": "DRAFT", "text": "下書き", "tone": "gray" }, { "title": "PENDING", "text": "承認中", "tone": "blue" }, { "title": "APPROVED", "text": "承認済", "tone": "green" }, { "title": "JOURNALIZED", "text": "仕訳済", "tone": "purple" }, { "title": "PAID", "text": "支払済", "tone": "green" } ], "flow": true },
+            { "text": "分かれ道の状態を足す", "boxes": [ { "title": "RETURNED", "text": "差戻し → 再提出", "tone": "orange" }, { "title": "WITHDRAWN", "text": "取下げ", "tone": "orange" }, { "title": "REJECTED", "text": "却下", "tone": "red" }, { "title": "CANCELLED", "text": "取消", "tone": "red" } ] },
+            { "text": "採番の形を決める", "lines": ["申請番号 EXP-{年度}-{5桁}", "仕訳番号 JE-{年度}-{5桁}"], "stamp": "モデル決定" }
+          ],
+          "ok": ["状態を変える操作はすべて version を +1 すると書いてある"],
+          "pit": ["NET を合計から逆算しない。明細ごとの税額（FLOOR）を合算する"],
+          "ref": ["expense-workflow\\docs\\SPEC.md（4. データモデル / 5. 申請の状態遷移）"]
+        },
+        {
+          "title": "担当とファイルの持ち分を決める",
+          "aim": "並べて作っても衝突しないよう、担当ごとに触ってよいファイルを決め、受け渡しのメモの置き場を作る。",
+          "screen": { "type": "doc", "title": "docs\\SPEC.md（16.3 ファイル所有権）" },
+          "ops": [
+            { "text": "サーバー側の担当を決める", "columns": ["担当", "持ち分"], "rows": [["B0 基盤", "server.js・db.js・auth.js"], ["B1 承認", "engines/approval.js"], ["B2 仕訳", "engines/journal.js"], ["B3 管理", "services/admin.js"]] },
+            { "text": "画面側と統合の担当を決める", "rows": [["F0 シェル", "index.html・core/*.js"], ["F1〜F4", "申請 / 承認・経理 / 管理 / 設計画面"], ["I0 統合", "seed-samples.js・e2e・README"]] },
+            { "text": "受け渡しのメモを docs\\dev に置く", "screen": { "type": "explorer", "title": "expense-workflow\\docs\\dev" }, "files": ["API_SHAPES.md", "BACKEND_CONVENTIONS.md", "FRONTEND_CONVENTIONS.md", "INTEGRATION_NOTES.md"], "mark": "他人のファイルは直さず追記", "stamp": "分担決定" }
+          ],
+          "ok": ["各担当が実測した API の応答形が API_SHAPES.md に追記されている"],
+          "pit": ["他担当のファイルを直接直すと衝突する。INTEGRATION_NOTES.md に書いて I0 が反映する"],
+          "ref": ["expense-workflow\\docs\\SPEC.md（16. 実装補足）", "expense-workflow\\docs\\dev\\INTEGRATION_NOTES.md"]
+        }
+      ]
+    },
+    {
+      "title": "基盤を作る（B0）",
+      "steps": [
+        {
+          "title": "起動の入口（server.js と start.cmd）を作る",
+          "aim": "Node の版を最初に検査し、設定を読み、HTTP サーバー・静的配信・終了処理までを 1 つの入口にまとめる。",
+          "screen": { "type": "editor", "title": "server.js" },
+          "ops": [
+            { "text": "版が足りなければ日本語で知らせて終わる", "lines": ["const [maj, min] = process.versions.node", "  .split('.').map(Number);", "if (maj < 22 || (maj === 22 && min < 16)) {", "  console.error(`Node.js v22.16 以上が必要です…`);", "  process.exit(1);", "}", "process.env.TZ = 'Asia/Tokyo';"] },
+            { "text": "設定の優先順位を決める", "boxes": [ { "title": "overrides", "text": "テスト用", "tone": "red" }, { "title": "環境変数 EWF_*", "tone": "orange" }, { "title": "config.json", "tone": "blue" }, { "title": "既定値", "tone": "gray" } ], "flow": true },
+            { "text": "config.json の既定を書く", "screen": { "type": "editor", "title": "config.json" }, "lines": ["\"host\": \"127.0.0.1\",", "\"port\": 8787,", "\"sessionHours\": 12,", "\"demoMode\": true"] },
+            { "text": "ダブルクリックで起動する start.cmd を書く", "screen": { "type": "editor", "title": "start.cmd" }, "lines": ["@echo off", "chcp 65001 >nul", "cd /d %~dp0", "node --disable-warning=ExperimentalWarning server.js", "pause"], "stamp": "入口" }
+          ],
+          "ok": ["起動するとコンソールに READY http://localhost:8787 が出てブラウザーが開く"],
+          "pit": ["ESM の静的 import は検査より先に走る。node:sqlite を使う自前モジュールは検査後に動的 import する"],
+          "ref": ["expense-workflow\\server.js", "expense-workflow\\config.json", "expense-workflow\\start.cmd"]
+        },
+        {
+          "title": "DB と同期トランザクションの土台を作る",
+          "aim": "WAL で開き、全書き込みを tx() 経由に限り、PRAGMA user_version でマイグレーションを管理する。",
+          "screen": { "type": "editor", "title": "src\\db.js" },
+          "ops": [
+            { "text": "PRAGMA を設定して開く", "lines": ["PRAGMA journal_mode=WAL;", "PRAGMA synchronous=NORMAL;", "PRAGMA busy_timeout=5000;", "PRAGMA foreign_keys=ON;"] },
+            { "text": "入れ子に参加する tx() を作る", "lines": ["function tx(fn) {", "  if (db.isTransaction) return fn();", "  db.exec('BEGIN IMMEDIATE');", "  try { const r = fn(); db.exec('COMMIT'); return r; }", "  catch (e) { db.exec('ROLLBACK'); throw e; }", "}"], "mark": "中で await しない" },
+            { "text": "user_version でマイグレーションを順に当てる", "lines": ["export const migrations = [SQL_V1, SQL_V2];", "db.exec(`PRAGMA user_version = ${v + 1}`);"] },
+            { "text": "終了時に WAL をまとめてから閉じる", "lines": ["PRAGMA wal_checkpoint(TRUNCATE)", "db.close()"], "stamp": "DB 基盤" }
+          ],
+          "ok": ["v1 の DB を開くと v2（委任先スナップショット列）に上がる"],
+          "pit": ["tx() の中で非同期処理をすると COMMIT 前に別の書き込みが割り込む。検証・scrypt は外で済ませる"],
+          "ref": ["expense-workflow\\src\\db.js", "expense-workflow\\docs\\dev\\BACKEND_CONVENTIONS.md"]
+        },
+        {
+          "title": "認証・セッション・CSRF 対策を作る",
+          "aim": "scrypt でパスワードを守り、トークンはハッシュだけを DB に置き、CSRF とログイン総当たりを防ぐ。",
+          "screen": { "type": "editor", "title": "src\\auth.js" },
+          "ops": [
+            { "text": "パスワードは scrypt と 16 byte の salt", "lines": ["scrypt（N=16384, r=8, p=1, 64 byte）", "比較は timingSafeEqual"] },
+            { "text": "セッションはハッシュだけを保存する", "lines": ["token = crypto.randomBytes(32)", "  .toString('base64url')", "sessions.id = sha256(token)", "Cookie: ewf_session; HttpOnly; SameSite=Lax"] },
+            { "text": "API の入口で 3 つを検査する", "columns": ["検査", "違反時"], "rows": [["Host が allowedHosts にある", "400 BAD_HOST"], ["X-Requested-With: fetch", "400"], ["Sec-Fetch-Site が cross-site", "403"]] },
+            { "text": "5 分以内に 5 回失敗したら 5 分ロックする", "lines": ["429 LOCKED（Retry-After ヘッダ）", "ロックはメモリー上だけ。再起動で解除"], "mark": "ログインガード", "stamp": "認証" }
+          ],
+          "ok": ["存在しない ID でも同じ時間がかかる（ダミーハッシュで比較）"],
+          "pit": ["CSP は style-src 'self'。HTML に style= や on*= を書くとブロックされる"],
+          "ref": ["expense-workflow\\src\\auth.js", "expense-workflow\\src\\api\\auth.js", "expense-workflow\\docs\\SPEC.md（11. 非機能・セキュリティ）"]
+        }
+      ]
+    },
+    {
+      "title": "承認と仕訳のエンジンを作る（B1・B2・B3）",
+      "steps": [
+        {
+          "title": "承認ルートの選択と実体化を作る",
+          "aim": "条件に合うルートを優先順に選び、ステップごとに候補者を解決して承認タスクを作る純関数を作る。",
+          "screen": { "type": "editor", "title": "src\\engines\\approval.js" },
+          "ops": [
+            { "text": "ルートは priority 順に条件を当てる", "lines": ["export function selectRoute(routes, subject) …", "// 一致なし → is_default=1", "// それも無ければ 422 NO_ROUTE"] },
+            { "text": "デモのルートを 4 本用意する", "columns": ["code", "名称", "priority", "条件"], "rows": [["R_HIGH", "高額申請", "10", "100,000 円以上"], ["R_DEV", "開発部", "12", "開発部"], ["R_ENT", "交際費", "15", "交際費"], ["R_STD", "標準", "20", "既定"]] },
+            { "text": "ステップの選択肢を決める", "columns": ["項目", "値"], "rows": [["approver_type", "DEPT_MANAGER / USER / ROLE …"], ["mode", "ANY / ALL"], ["self_action", "SKIP / ALLOW / ESCALATE"], ["on_empty", "SKIP / ERROR（既定）"]] },
+            { "text": "本人が部門長なら上位の部門長へ上げる", "lines": ["resolveManager(departmentId, excludeUserId)", "// 無効・本人なら parent_id を辿る（深さ 20）"], "mark": "ESCALATE", "stamp": "承認エンジン" }
+          ],
+          "ok": ["R_HIGH は 100,000 円ちょうどで一致し、99,999 円で一致しない（半開区間）"],
+          "pit": ["on_empty の既定は ERROR。黙ってスキップすると設定の不備に気づけない"],
+          "ref": ["expense-workflow\\src\\engines\\approval.js", "expense-workflow\\docs\\SPEC.md（6. 承認エンジン）"]
+        },
+        {
+          "title": "複合仕訳を作る仕訳エンジンを作る",
+          "aim": "テンプレートの行ルールから明細を集約して仕訳行を作り、貸借の一致を確かめる純関数を作る。",
+          "screen": { "type": "editor", "title": "src\\engines\\journal.js" },
+          "ops": [
+            { "text": "行ルールの要素を決める", "columns": ["項目", "値"], "rows": [["side", "DR / CR"], ["account_source", "FIXED / CATEGORY / PAYMENT_METHOD / TAX"], ["amount_source", "GROSS / NET / TAX"], ["group_by", "LINE / CATEGORY / … / REPORT"]] },
+            { "text": "実効グループキーで集約し、明細値を合算する", "lines": ["export function generateJournal(input) …", "// GROSS=Σamount", "// NET=Σ(amount−tax_amount)", "// TAX=Σtax_amount"] },
+            { "text": "標準テンプレート J_STD で例を確かめる", "screen": { "type": "doc", "title": "J_STD の仕訳（旅費 10,000 + 会議費 5,000）" }, "columns": ["借貸", "科目", "金額"], "rows": [["借", "6110 旅費交通費", "9,091"], ["借", "6140 会議費", "4,546"], ["借", "1310 仮払消費税", "1,363"], ["貸", "2110 未払金", "15,000"]], "mark": "貸借一致" },
+            { "text": "テンプレートを 4 本用意する", "files": ["J_STD 標準（税抜）", "J_INC 税込経理", "J_LINE 明細別", "J_PAY 支払（振込）"], "stamp": "仕訳エンジン" }
+          ],
+          "ok": ["貸借が合わないときは 422 JOURNAL_UNBALANCED と差額を返す"],
+          "pit": ["15,000×100÷110 で NET を出すと 13,636 になり 1 円ずれる。再計算は禁止"],
+          "ref": ["expense-workflow\\src\\engines\\journal.js", "expense-workflow\\docs\\SPEC.md（7. 仕訳エンジン）"]
+        },
+        {
+          "title": "画面とサーバーで共通の検証を作る",
+          "aim": "ルートとテンプレートの保存前の検証を、DOM も DB も使わない .mjs にして画面とサーバーの両方から読む。",
+          "screen": { "type": "editor", "title": "public\\js\\shared\\validators.mjs" },
+          "ops": [
+            { "text": "2 つの検証をまとめて出す", "lines": ["export { validateRoute }", "  from './validate-route.mjs';", "export { validateTemplate }", "  from './validate-template.mjs';"] },
+            { "text": "戻り値の形をそろえる", "lines": ["{ ok: boolean,", "  errors: [{ path, message }],", "  warnings: [{ path, message }] }"] },
+            { "text": "主な検証を書く", "columns": ["対象", "違反時"], "rows": [["seq が 1 からの連番", "422"], ["INCLUSIVE で NET / TAX を使う", "422"], ["構造的に貸借不一致", "?警告"], ["JSON が 64 KB 超", "413"]], "stamp": "共通検証" }
+          ],
+          "ok": ["ブラウザーと Node のどちらからも副作用なしで import できる"],
+          "pit": ["画面だけで検証するとサーバーで漏れる。同じファイルをサーバーでも必ず通す"],
+          "ref": ["expense-workflow\\public\\js\\shared\\validators.mjs", "expense-workflow\\public\\js\\shared\\validate-route.mjs", "expense-workflow\\public\\js\\shared\\validate-template.mjs"]
+        },
+        {
+          "title": "業務ロジックと API をつなぐ",
+          "aim": "services に業務ロジック、api に薄い HTTP ハンドラを置き、提出・承認・仕訳・管理を API として出す。",
+          "screen": { "type": "stage", "title": "サーバーの層" },
+          "ops": [
+            { "text": "3 つの層に分ける", "boxes": [ { "title": "src/api", "text": "入力を取り出し認可を宣言", "tone": "blue" }, { "title": "src/services", "text": "業務ロジック（tx() を使う）", "tone": "green" }, { "title": "src/engines", "text": "純関数（DB に触れない）", "tone": "purple" } ], "flow": true },
+            { "text": "提出は 1 トランザクションで行う", "screen": { "type": "editor", "title": "src\\services\\reports.js" }, "lines": ["export function submit(ctx, id, body = {}) {", "  // 合計を明細から再計算", "  // ルートを選び route_snapshot_json に保存", "  // approval_tasks を round 単位で作る"] },
+            { "text": "services は ctx を最初に受け取る", "lines": ["ctx = { db, tx, user, ip, now }", "audit(ctx, action, targetType, targetId)"], "mark": "監査ログ" },
+            { "text": "管理の API を足す（B3）", "files": ["users", "departments", "accounts", "tax-codes", "approval-routes", "templates", "approval-tasks", "audit", "backup"], "stamp": "API 完成" }
+          ],
+          "ok": ["古い version で更新すると 409 STALE_VERSION が返る"],
+          "pit": ["認可は必ずサーバーで判定する。画面の出し分けは便利さのためだけ"],
+          "ref": ["expense-workflow\\src\\services\\reports.js", "expense-workflow\\src\\services\\journals.js", "expense-workflow\\src\\services\\admin.js", "expense-workflow\\src\\router.js"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（F0〜F4）",
+      "steps": [
+        {
+          "title": "SPA の土台（F0）を作る",
+          "aim": "インラインの script も style も置かない index.html と、API・ルーター・UI 部品の core を作る。",
+          "screen": { "type": "editor", "title": "public\\index.html" },
+          "ops": [
+            { "text": "読み込むのは CSS と JS の 2 つだけ", "lines": ["<link rel=\"stylesheet\" href=\"/styles.css\">", "<script type=\"module\" src=\"/js/app.js\">"] },
+            { "text": "core に 4 つの部品を置く", "files": ["core/api.js", "core/router.js", "core/store.js", "core/ui.js"] },
+            { "text": "API は必ずヘッダーを付けて呼ぶ", "screen": { "type": "editor", "title": "public\\js\\core\\api.js" }, "lines": ["headers: { 'X-Requested-With': 'fetch' },", "credentials: 'same-origin',", "// 401 → #/login?next= へ"] },
+            { "text": "DOM は textContent ベースの部品で作る", "screen": { "type": "editor", "title": "public\\js\\core\\ui.js" }, "lines": ["// DOM 生成: el() / append() / clear() / esc()", "// textContent ベース。innerHTML は使わない", "node.textContent = String(v);"], "mark": "XSS 対策", "stamp": "土台" }
+          ],
+          "ok": ["ロールに応じてナビが変わる（経理は +経理、管理者は +管理）"],
+          "pit": ["file:// で index.html を開くと動かない。必ず http://localhost:8787 から開く"],
+          "ref": ["expense-workflow\\public\\index.html", "expense-workflow\\public\\js\\core\\api.js", "expense-workflow\\docs\\dev\\FRONTEND_CONVENTIONS.md"]
+        },
+        {
+          "title": "申請・承認・経理の画面を作る（F1・F2）",
+          "aim": "明細グリッドの申請画面、ステッパー付きの詳細、承認待ちの受信箱、仕訳作成と CSV 出力の経理画面を作る。",
+          "screen": { "type": "viewer", "title": "経費精算 - 申請詳細" },
+          "ops": [
+            { "text": "画面の hash を決める", "columns": ["hash", "画面"], "rows": [["#/", "ダッシュボード"], ["#/reports", "申請一覧"], ["#/reports/:id", "申請詳細"], ["#/approvals", "承認"], ["#/accounting", "経理"], ["#/admin/routes", "承認ルート設計"]] },
+            { "text": "詳細にステップごとのステッパーを出す", "boxes": [ { "title": "部門長承認", "text": "済", "tone": "green" }, { "title": "役員承認 ALL", "text": "現在 1/2", "tone": "blue" }, { "title": "経理確認", "text": "待ち", "tone": "gray" } ], "flow": true },
+            { "text": "承認は「承認待ち」「処理済」の 2 タブにする", "menu": { "items": ["承認待ち", "処理済"], "selected": 0 }, "button": "承認" },
+            { "text": "経理は 4 つのタブにする", "screen": { "type": "viewer", "title": "経費精算 - 経理" }, "menu": { "items": ["仕訳待ち", "支払待ち", "仕訳一覧", "CSV出力"], "selected": 0 }, "button": "仕訳作成", "stamp": "業務画面" }
+          ],
+          "ok": ["ボタンの文言が仕様の固定文言（保存・提出・承認・確定 …）と一致する"],
+          "pit": ["保存ボタンの多重送信を防ぐ。押している間はボタンを無効にする"],
+          "ref": ["expense-workflow\\public\\js\\pages\\reports-edit.js", "expense-workflow\\public\\js\\pages\\approvals.js", "expense-workflow\\public\\js\\pages\\accounting.js"]
+        },
+        {
+          "title": "設計画面と管理マスタを作る（F3・F4）",
+          "aim": "承認ルートと仕訳テンプレートを画面で設計し、保存前にテスト実行・プレビューできるようにする。",
+          "screen": { "type": "viewer", "title": "経費精算 - 承認ルート設計" },
+          "ops": [
+            { "text": "ステップ表を追加・削除・並べ替えで編集する", "columns": ["seq", "名前", "種別", "mode"], "rows": [["1", "部門長承認", "DEPT_MANAGER", "ANY"], ["2", "役員承認", "ROLE", "ALL"], ["3", "経理確認", "ROLE", "ANY"]] },
+            { "text": "申請者と金額を入れてテスト実行する", "fields": [ { "label": "申請者", "value": "伊藤" }, { "label": "金額", "value": "150,000" } ], "button": "テスト実行" },
+            { "text": "仕訳テンプレートは承認済の申請でプレビューする", "screen": { "type": "viewer", "title": "経費精算 - 仕訳テンプレート設計" }, "button": "プレビュー", "mark": "保存前に確かめる" },
+            { "text": "管理マスタの画面をそろえる", "files": ["admin-users.js", "admin-masters.js", "admin-tasks.js", "admin-audit.js", "admin-settings.js"], "stamp": "設計画面" }
+          ],
+          "ok": ["R_HIGH のテスト実行で 田中 → 社長・専務（全員）→ 高橋・鈴木 が出る"],
+          "pit": ["admin-design-shared.js は F4 の持ち分。F3 の admin-*.js に見えるが触らない"],
+          "ref": ["expense-workflow\\public\\js\\pages\\admin-routes.js", "expense-workflow\\public\\js\\pages\\admin-templates.js", "expense-workflow\\public\\js\\pages\\admin-design-shared.js"]
+        }
+      ]
+    },
+    {
+      "title": "統合して確かめる（I0）",
+      "steps": [
+        {
+          "title": "デモのマスタとサンプル申請 12 件を入れる",
+          "aim": "初回起動時にマスタと、services 経由で作成・提出・承認・仕訳を実際に通したサンプル申請 12 件を入れる。",
+          "screen": { "type": "editor", "title": "src\\seed-samples.js" },
+          "ops": [
+            { "text": "マスタは seed.js、申請は seed-samples.js に分ける", "lines": ["seedMasters(db)  // 部門・ユーザー・科目・税区分 …", "seedSamples(db)  // services 経由で 12 件"] },
+            { "text": "どの状態も 1 件はあるように並べる", "columns": ["#", "申請者", "件名", "状態"], "rows": [["2", "yamada", "展示会出張", "PENDING"], ["4", "ito", "検証機材購入", "PENDING（ALL 1/2）"], ["5", "ito", "開発合宿交通費", "JOURNALIZED"], ["8", "suzuki", "事務用品", "PENDING"], ["9", "takahashi", "決算説明会会場費", "APPROVED"]] },
+            { "text": "やり直し用の reset.cmd を作る", "screen": { "type": "terminal", "title": "コマンド プロンプト - expense-workflow" }, "lines": ["> reset.cmd", "  node … server.js --reset-demo"], "stamp": "デモデータ" }
+          ],
+          "ok": ["demoMode=true かつ新規の DB のときだけ投入される"],
+          "pit": ["サーバー起動中に reset するとファイルが使用中で失敗する。先に止める"],
+          "ref": ["expense-workflow\\src\\seed.js", "expense-workflow\\src\\seed-samples.js", "expense-workflow\\reset.cmd"]
+        },
+        {
+          "title": "テストを流して結果を残す",
+          "aim": "一時ディレクトリにサーバーを in-process で起動し、単体・API・e2e・画面モジュールのテストをまとめて流す。",
+          "screen": { "type": "editor", "title": "tests\\helpers.js" },
+          "ops": [
+            { "text": "テストはポート 0・一時ディレクトリで起動する", "lines": ["startServer({ port: 0,", "  dataDir: <一時ディレクトリ>,", "  openBrowser: false, demoMode: true })"], "mark": "data\\expense.db に触れない" },
+            { "text": "テストのファイルを分ける", "files": ["util", "auth", "approval-engine", "journal-engine", "reports-api", "journals-api", "admin-api", "e2e", "frontend-pages", "db-migration", "server-cli", "seed-samples"] },
+            { "text": "流して docs\\test-result.txt に保存する", "screen": { "type": "terminal", "title": "ターミナル - expense-workflow" }, "lines": ["> node --test \"tests/**/*.test.js\" --test-reporter=spec > docs/test-result.txt", "ℹ tests 237", "ℹ suites 54", "+ℹ pass 237", "ℹ fail 0"], "stamp": "237 件合格" }
+          ],
+          "ok": ["fail 0 で、稼働中のサーバーを止めずに流せる"],
+          "pit": ["画面モジュールは最小の DOM シム（frontend-dom.js）で描いて確かめる"],
+          "ref": ["expense-workflow\\tests\\helpers.js", "expense-workflow\\tests\\e2e.test.js", "expense-workflow\\docs\\test-result.txt"]
+        },
+        {
+          "title": "デモウォークスルーで一巡する",
+          "aim": "差戻し → 再提出 → 承認 → 仕訳作成 → 支払 → CSV 出力 → 監査ログまでを、ロールを替えてブラウザーで通す。",
+          "screen": { "type": "browser", "title": "http://localhost:8787/#/" },
+          "ops": [
+            { "text": "yamada で差戻しの申請 #3 を直して再提出する", "fields": [ { "label": "ログインID", "value": "yamada" } ], "button": "再提出" },
+            { "text": "sato と takahashi で承認する", "button": "承認" },
+            { "text": "takahashi で J_STD の仕訳を作って確定する", "lines": ["プレビュー: 会議費が T08 / T10 の 2 行に分かれる", "摘要を 1 行直して保存 → 確定", "#3 は「仕訳済」"], "button": "確定" },
+            { "text": "J_PAY で支払仕訳を確定し、CSV を出す", "lines": ["#3 は「支払済」", "CSV: UTF-8 BOM 付き・20 列"] },
+            { "text": "admin で監査ログを確かめる", "columns": ["action"], "rows": [["REPORT_SUBMIT"], ["APPROVE"], ["JOURNAL_CONFIRM"], ["JOURNAL_EXPORT"]], "stamp": "一巡完了" }
+          ],
+          "ok": ["手順 ①〜⑤ の期待結果がすべて README の表と一致する"],
+          "pit": ["別タブで先に更新されると 409。再読込してから操作し直す"],
+          "ref": ["expense-workflow\\README.md（5. デモウォークスルー）", "expense-workflow\\docs\\SPEC.md（10.4）"]
+        }
+      ]
+    },
+    {
+      "title": "設計書と解説書に仕上げる",
+      "steps": [
+        {
+          "title": "解説書の画面キャプチャを自動で撮る",
+          "aim": "デモデータ入りのサーバーを一時的に起動し、ヘッドレス Edge で各ロールの画面 28 枚を撮る。",
+          "screen": { "type": "editor", "title": "tools\\capture-docs.mjs" },
+          "ops": [
+            { "text": "一時ディレクトリでサーバーを起動する", "lines": ["const dataDir = mkdtempSync(", "  path.join(tmpdir(), 'ewf-docs-'));", "import { startServer } from '../server.js';"] },
+            { "text": "行の中のボタンを探して押す小さな関数を作る", "lines": ["const clickRowBtn = (rowText, label) => …", "const clickText = (sel, text) => …"] },
+            { "text": "撮影を実行する", "screen": { "type": "terminal", "title": "ターミナル - expense-workflow" }, "lines": ["> node --disable-warning=ExperimentalWarning tools/capture-docs.mjs"], "progress": "撮影" },
+            { "text": "docs\\img に 28 枚ができる", "screen": { "type": "explorer", "title": "expense-workflow\\docs\\img" }, "files": ["01-login.png", "02-dashboard-yamada.png", "08-approvals-inbox.png", "13-journal-create-preview.png", "20-admin-route-edit-test.png", "28-account.png"], "stamp": "28 枚" }
+          ],
+          "ok": ["本番の data\\ を使わずに撮れている"],
+          "pit": ["追加パッケージは使わない。Windows 標準の Edge を DevTools Protocol で動かす"],
+          "ref": ["expense-workflow\\tools\\capture-docs.mjs", "expense-workflow\\tools\\screenshot.mjs"]
+        },
+        {
+          "title": "設計書・解説書・README を書いて PDF にする",
+          "aim": "設計判断を残す設計書と、役割別の操作を説明する解説書を HTML で書き、Edge で PDF に変換する。",
+          "screen": { "type": "doc", "title": "docs\\設計書.html" },
+          "ops": [
+            { "text": "設計書の章立てを作る", "lines": ["1. 概要 / 2. 要件と対応 / 3. 設計判断と理由", "4. システム構成 / 5. 画面設計 / 6. データモデル", "7. 状態遷移 / 8. 承認エンジン / 9. 仕訳エンジン", "10. API / 11. セキュリティ / 12. テスト", "13. 既知の制約 / 付録 A〜C"] },
+            { "text": "解説書を役割別に書く", "screen": { "type": "doc", "title": "docs\\解説書.html" }, "lines": ["2. 5 分で一巡するデモウォークスルー", "3. 申請者 / 4. 承認者 / 5. 経理 / 6. 管理者", "7. 承認ルートの設計ガイド", "8. 仕訳テンプレートの設計ガイド"] },
+            { "text": "HTML を PDF に変換する", "screen": { "type": "terminal", "title": "ターミナル - expense-workflow" }, "lines": ["> node tools/export-pdf.mjs docs/設計書.html docs/解説書.html"], "files": ["設計書.pdf", "解説書.pdf"] },
+            { "text": "README に起動・導入・トラブルシュートをまとめる", "screen": { "type": "doc", "title": "README.md" }, "lines": ["1. 起動手順 / 2. 他 PC への導入", "4. デモアカウント / 5. デモウォークスルー", "7. 実運用時の設定 / 9. トラブルシュート"], "stamp": "成果物完成" }
+          ],
+          "ok": ["SPEC 12 章の成果物 1〜5 がすべてそろっている"],
+          "pit": ["CSV は Shift_JIS に変換しない（Node 標準にエンコーダが無い）。Excel で別名保存する手順を書く"],
+          "ref": ["expense-workflow\\docs\\設計書.html", "expense-workflow\\docs\\解説書.html", "expense-workflow\\tools\\export-pdf.mjs", "expense-workflow\\README.md"]
+        }
+      ]
+    }
+  ]
+}

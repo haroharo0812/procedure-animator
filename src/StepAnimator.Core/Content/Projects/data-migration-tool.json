@@ -1,0 +1,221 @@
+{
+  "id": "data-migration-tool",
+  "title": "データ移行ツール",
+  "category": "業務システム（C# / .NET）",
+  "kind": "dev",
+  "summary": "他システムの大容量 CSV・固定長を SQL Server に一括で取り込み、構造を解析して、26 種の変換で SharePoint・Dataverse などの形式へ出力する WinForms と CLI のツールを、全作業を履歴に残す形で作った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "SQL Server", "SqlBulkCopy", "PowerShell", "xUnit"],
+  "chapters": [
+    {
+      "title": "要件と土台を作る",
+      "steps": [
+        {
+          "title": "5 つの機能と前提を決める",
+          "aim": "取込から出力までを 5 つの機能に分け、どの作業も履歴に残すという前提を決める。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "作業の流れを 5 つの機能に分ける", "boxes": [ { "title": "① 取込", "tone": "blue" }, { "title": "② 構造解析", "tone": "blue" }, { "title": "③ 変換定義", "tone": "green" }, { "title": "④ 出力", "tone": "green" }, { "title": "⑤ 履歴", "tone": "gray" } ], "flow": true },
+            { "text": "扱う入力を決める", "heading": "■ 入力", "lines": ["CSV・TSV・任意区切り・固定長（バイト位置）", "Shift_JIS／UTF-8／EUC-JP／UTF-16 を自動判定"] },
+            { "text": "動かす環境を決める", "heading": "■ 前提", "lines": [".NET 10 SDK と SQL Server（.\\SQLEXPRESS）", "Windows 認証で接続"], "mark": "画面と CLI の両方", "stamp": "要件決定" }
+          ],
+          "ok": ["5 つの機能と入力・前提が README にある"],
+          "pit": ["大容量を全件メモリに載せる作りにすると、100 万行で動かなくなる"],
+          "ref": ["data-migration-tool\\README.md"]
+        },
+        {
+          "title": "4 つのプロジェクトを作る",
+          "aim": "画面に依存しない Core、画面の App、コマンドラインの Cli、xUnit の Tests に分ける。",
+          "screen": { "type": "editor", "title": "DataMigrationTool.slnx" },
+          "ops": [
+            { "text": "src・tests・tools のフォルダーで .slnx に入れる", "lines": ["<Folder Name=\"/src/\">", "  <Project Path=\"src/DataMigration.App/…App.csproj\" />", "  <Project Path=\"src/DataMigration.Core/…Core.csproj\" />", "<Folder Name=\"/tests/\">", "  <Project Path=\"tests/DataMigration.Tests/…\" />", "<Folder Name=\"/tools/\">", "  <Project Path=\"tools/DataMigration.Cli/…Cli.csproj\" />"] },
+            { "text": "Core の中を役割ごとに分ける", "screen": { "type": "explorer", "title": "src\\DataMigration.Core" }, "lines": ["DataMigration.Core/", "  Text/      文字コード・全角半角・和暦", "  Import/    逐次パーサー・SqlBulkCopy", "  Analysis/  列の解析", "  Mapping/   変換定義・変換エンジン", "  Export/    各形式の書き出し", "  Data/      接続・スキーマ・履歴"], "style": "tree", "stamp": "4 プロジェクト" }
+          ],
+          "ok": ["App と Cli が同じ Core を使っている"],
+          "pit": ["取込や変換の処理を画面に書かない。CLI から同じ処理を呼べなくなる"],
+          "ref": ["data-migration-tool\\DataMigrationTool.slnx"]
+        },
+        {
+          "title": "管理 DB とスキーマを用意する",
+          "aim": "初回起動で管理 DB を作り、管理・取込・出力の 3 スキーマと 7 つの管理テーブルを用意する。",
+          "screen": { "type": "editor", "title": "db\\schema.sql" },
+          "ops": [
+            { "text": "スキーマを 3 つに分ける", "lines": ["IF SCHEMA_ID(N'dm') IS NULL EXEC(N'CREATE SCHEMA dm');", "IF SCHEMA_ID(N'stg') IS NULL EXEC(N'CREATE SCHEMA stg');", "IF SCHEMA_ID(N'out') IS NULL EXEC(N'CREATE SCHEMA [out]');"] },
+            { "text": "管理テーブルを 7 つ作る", "columns": ["テーブル", "中身"], "rows": [["dm.ImportJob / ImportIssue", "取込と問題行"], ["dm.AnalysisRun", "解析の結果"], ["dm.MappingDefinition / Version", "変換定義と版"], ["dm.ExportJob / ExportError", "出力とエラー"]] },
+            { "text": "履歴を 1 つのビューにまとめる", "lines": ["CREATE OR ALTER VIEW dm.vHistory AS"], "mark": "⑤ 履歴の元" },
+            { "text": "接続先の決め方を決める", "note": { "title": "接続先の順番", "text": "appsettings.json → settings.json → 環境変数 DATAMIGRATION_CONNECTION", "tone": "blue" }, "stamp": "DataMigrationDb" }
+          ],
+          "ok": ["初回起動で DataMigrationDb（復旧モデル SIMPLE）ができる"],
+          "pit": ["out は予約語なので [out] と囲む"],
+          "ref": ["data-migration-tool\\db\\schema.sql", "data-migration-tool\\src\\DataMigration.Core\\Data\\AppSettings.cs"]
+        }
+      ]
+    },
+    {
+      "title": "取り込んで解析する",
+      "steps": [
+        {
+          "title": "文字コードと日本語の処理を作る",
+          "aim": "他システムの出力に混ざる文字コードを自動で見分け、全角半角・カナ・和暦を扱える部品を作る。",
+          "screen": { "type": "editor", "title": "src\\DataMigration.Core\\Text\\TextEncodings.cs" },
+          "ops": [
+            { "text": ".NET 既定で使えないコードページを最初に登録する", "lines": ["// Shift_JIS(CP932)・EUC-JP・UTF-16 が混在するため", "// 既定では使えないコードページを最初に登録しておく"] },
+            { "text": "ファイル先頭のバイト列から文字コードを推定する", "boxes": [ { "title": "BOM", "tone": "gray" }, { "title": "UTF-16", "text": "0 バイトの分布", "tone": "blue" }, { "title": "UTF-8", "text": "厳密に読めるか", "tone": "blue" }, { "title": "Shift_JIS / EUC-JP", "tone": "green" } ], "flow": true },
+            { "text": "全角半角・カナ・和暦の部品を足す", "files": ["JapaneseText.cs", "DateParsing.cs", "ColumnNames.cs", "TextEncodings.cs"], "stamp": "日本語対応" }
+          ],
+          "ok": ["Shift_JIS と UTF-8 のサンプルを自動判定で正しく読める"],
+          "pit": ["末尾で切れたマルチバイト文字で UTF-8 判定を落とさない"],
+          "ref": ["data-migration-tool\\src\\DataMigration.Core\\Text\\TextEncodings.cs", "data-migration-tool\\src\\DataMigration.Core\\Text\\DateParsing.cs"]
+        },
+        {
+          "title": "① 逐次読みと一括取込を作る",
+          "aim": "ファイルを全件メモリに載せず 1 件ずつ読み、SqlBulkCopy で stg スキーマへ流し込む。",
+          "screen": { "type": "editor", "title": "src\\DataMigration.Core\\Import\\DelimitedParser.cs" },
+          "ops": [
+            { "text": "RFC 4180 に沿って、囲み内の改行や \"\" に対応する", "lines": ["/// RFC 4180 準拠の区切りテキスト解析（ストリーム逐次読み）。", "/// 囲み内の改行・区切り文字、\"\" によるエスケープに対応。", "/// 囲まれていない項目の途中の \" は文字として扱う。"] },
+            { "text": "SqlBulkCopy をストリーミングで使う", "screen": { "type": "editor", "title": "src\\DataMigration.Core\\Import\\ImportService.cs" }, "lines": ["using var bulk = new SqlBulkCopy(cn,", "    SqlBulkCopyOptions.TableLock, null)", "{", "    BatchSize = req.BatchSize,   // 既定 10000", "    BulkCopyTimeout = 0,", "    EnableStreaming = true,", "};"] },
+            { "text": "列数の過不足がある行は問題行として残して取り込む", "lines": ["new SqlBulkCopy(cn) { DestinationTableName = \"dm.ImportIssue\" }"], "mark": "止めずに記録" },
+            { "text": "先に全件の最大長を測って列幅を決める", "note": { "title": "列幅を先に決める", "text": "すべて NVARCHAR(MAX) より約 5 倍速い", "tone": "green" }, "stamp": "一括取込" }
+          ],
+          "ok": ["中止・失敗したときは途中まで入れた行が取り消される"],
+          "pit": ["追記取込の失敗で既存の行まで消さない（入れ始めた後だけ取り消す）"],
+          "ref": ["data-migration-tool\\src\\DataMigration.Core\\Import\\DelimitedParser.cs", "data-migration-tool\\src\\DataMigration.Core\\Import\\ImportService.cs"]
+        },
+        {
+          "title": "② 列ごとの構造解析を作る",
+          "aim": "列ごとに型・長さ・分布と移行で困る文字を数え、移行先テーブル案（DDL）まで作る。",
+          "screen": { "type": "editor", "title": "src\\DataMigration.Core\\Analysis\\ColumnProfiler.cs" },
+          "ops": [
+            { "text": "行数が多くてもメモリが一定になるように数える", "lines": ["/// 1列分の値を1件ずつ受け取り、型・長さ・分布・注意点を集計。", "/// ユニーク数は64bitハッシュで、頻出値は上限付きで数える。"], "mark": "メモリ一定" },
+            { "text": "列ごとに出す項目を決める", "columns": ["項目", "例"], "rows": [["推定型・SQL型", "日付・数値・コード"], ["空の率・ユニーク数", "キー候補の判定"], ["文字数・バイト数", "SJIS / UTF-8"], ["日付書式", "和暦を含む"]] },
+            { "text": "移行で問題になる文字を数える", "columns": ["数えるもの"], "rows": [["機種依存文字・Shift_JIS に無い文字"], ["半角カナ・全角英数"], ["前後の空白・改行"], ["先頭ゼロ・桁区切り"]] },
+            { "text": "解析結果を CSV でも出す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（data-migration-tool）" }, "lines": ["> dmtool analyze 受注明細 --csv 解析結果.csv"], "stamp": "構造解析" }
+          ],
+          "ok": ["100 万行×10 列を 14.6 秒で解析できる"],
+          "pit": ["yyyy/MM/dd と yyyy/M/d はゼロ埋めの違いだけなので同じ系統で数える"],
+          "ref": ["data-migration-tool\\src\\DataMigration.Core\\Analysis\\ColumnProfiler.cs", "data-migration-tool\\src\\DataMigration.Core\\Analysis\\AnalysisService.cs"]
+        }
+      ]
+    },
+    {
+      "title": "変換して出力する",
+      "steps": [
+        {
+          "title": "③ 変換定義と変換エンジンを作る",
+          "aim": "出力項目ごとに元の値を 26 種類の変換で順に加工する定義を作り、保存するたびに新しい版として残す。",
+          "screen": { "type": "editor", "title": "src\\DataMigration.Core\\Mapping\\TransformCatalog.cs" },
+          "ops": [
+            { "text": "変換の種類を名前と引数つきで並べる", "lines": ["new(Trim, \"前後の空白を除去\", …),", "new(HalfKanaToFull, \"半角カナ→全角カナ\", …),", "new(RegexReplace, \"正規表現で置換\", \"パターン\", \"置換後\", …),", "new(PadLeft, \"左を埋めて桁合わせ\", \"桁数\", …),", "new(WarekiToSeireki, \"和暦→西暦\", \"出力書式\", …),", "new(CodeMap, \"コード変換表\", \"変換表の名前\", …),"] },
+            { "text": "定義を 1 行ずつ変換する関数に組み立てる", "screen": { "type": "editor", "title": "src\\DataMigration.Core\\Mapping\\RowConverter.cs" }, "lines": ["/// 変換定義を「1行ずつ変換する関数」に組み立てる。", "/// 正規表現やコード表は最初に1回だけ作るので速い。"], "mark": "大量行でも速い" },
+            { "text": "型・桁・必須・抽出条件・並び順・重複除外も決める", "boxes": [ { "title": "元の列 / 固定値", "tone": "gray" }, { "title": "変換を順に適用", "text": "26 種類", "tone": "blue" }, { "title": "型・桁・必須の検査", "tone": "orange" }, { "title": "出力値", "tone": "green" } ], "flow": true, "stamp": "26 種の変換" }
+          ],
+          "ok": ["定義を保存するたびに版番号が 1 つ増える"],
+          "pit": ["固定長はマルチバイト文字の途中で切らないよう、バイト数で切り詰める"],
+          "ref": ["data-migration-tool\\src\\DataMigration.Core\\Mapping\\TransformCatalog.cs", "data-migration-tool\\src\\DataMigration.Core\\Mapping\\RowConverter.cs", "data-migration-tool\\src\\DataMigration.Core\\Mapping\\MappingRepository.cs"]
+        },
+        {
+          "title": "④ 9 つの形式へ出力し、件数を照合する",
+          "aim": "ファイル・SQL Server・Power Platform に出し、元の件数が出力と除外の合計に一致するかを確かめる。",
+          "screen": { "type": "editor", "title": "src\\DataMigration.Core\\Mapping\\TransformCatalog.cs（FormatLabel）" },
+          "ops": [
+            { "text": "出力形式を 9 つ用意する", "columns": ["形式"], "rows": [["区切りテキスト（CSV/TSV）・固定長テキスト"], ["JSON（配列）・JSON Lines・XML"], ["SQL INSERT 文・SQL Server テーブルへ直接"], ["SharePoint リスト（CSV＋PnP.PowerShell）"], ["Dataverse テーブル（CSV＋Web API）"]] },
+            { "text": "件数照合の式を決める", "screen": { "type": "editor", "title": "src\\DataMigration.Core\\Export\\ExportService.cs" }, "lines": ["// 元の件数 = 出力 + 抽出条件で除外 + 重複除外 + エラー除外", "SourceRows == OutputRows + FilteredRows", "            + DuplicateRows + ErrorRows;"], "mark": "件数照合" },
+            { "text": "出力したファイルの SHA-256 を記録する", "lines": ["foreach (var f in result.Files)", "    f.Sha256 = await HashFileAsync(f.Path, ct);"], "stamp": "照合 OK" }
+          ],
+          "ok": ["サンプル顧客 2,000 行が 出力 1,895 ＋ 除外 105 で一致する"],
+          "pit": ["エラー行を空欄で出す設定のときは、エラー件数を照合の式から外す"],
+          "ref": ["data-migration-tool\\src\\DataMigration.Core\\Export\\ExportService.cs", "data-migration-tool\\src\\DataMigration.Core\\Export\\RowWriters.cs", "data-migration-tool\\src\\DataMigration.Core\\Export\\SqlTableSink.cs"]
+        },
+        {
+          "title": "SharePoint・Dataverse の取込スクリプトを生成する",
+          "aim": "公式ドキュメントで書き方を確かめ、データ CSV と取込用 PowerShell・列一覧・手順書の 4 つを 1 フォルダーに作る。",
+          "screen": { "type": "doc", "title": "docs\\PowerPlatform取込の根拠.md" },
+          "ops": [
+            { "text": "コマンドごとに確かめた内容と出典を表にする", "columns": ["項目", "確かめた内容"], "rows": [["接続", "-Interactive には -ClientId が要る"], ["一括登録", "New-PnPBatch → Invoke-PnPBatch"], ["テーブル作成", "POST EntityDefinitions"], ["日時の動作", "DateTimeBehavior は後から変更不可"]] },
+            { "text": "確かめられなかった点は「未確認」と書く", "lines": ["Invoke-PnPBatch の1バッチの上限は記載なし", "→ 既定 100 件、-BatchSize で変える"], "style": "plain", "mark": "推測で決めない" },
+            { "text": "1 つのフォルダーに 4 つを作る", "screen": { "type": "explorer", "title": "C:\\Users\\…\\work\\scripts" }, "files": ["データ.csv", "import-sharepoint.ps1", "import-dataverse.ps1", "columns.csv", "取込手順.html"] },
+            { "text": "途中から再開できるオプションを付ける", "lines": ["-SchemaOnly / -SkipSchema / -StartRow / -EndRow", "失敗した行は failed_rows_*.csv に残す"], "style": "plain", "stamp": "スクリプト生成" }
+          ],
+          "ok": ["列の種類と長さが出力した実データの最大長から決まる"],
+          "pit": ["日本語の表示名で列を作ると内部名が _x30a2_ の形になる。英数字で作ってから表示名を変える"],
+          "ref": ["data-migration-tool\\docs\\PowerPlatform取込の根拠.md", "data-migration-tool\\src\\DataMigration.Core\\Export\\PowerPlatformScripts.cs", "data-migration-tool\\src\\DataMigration.Core\\Export\\PowerPlatformPlan.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面とコマンドラインを作る",
+      "steps": [
+        {
+          "title": "① 〜 ⑤ のタブの画面を作る",
+          "aim": "主画面に 5 つのタブを並べ、取込・解析・変換定義・出力・履歴を順に操作できるようにする。",
+          "screen": { "type": "editor", "title": "src\\DataMigration.App\\MainForm.cs" },
+          "ops": [
+            { "text": "5 つのタブを足す", "lines": ["AddTab(\"① 取込\", ImportPage);", "AddTab(\"② 構造解析\", AnalysisPage);", "AddTab(\"③ 変換定義\", MappingPage);", "AddTab(\"④ 出力\", ExportPage);", "AddTab(\"⑤ 履歴\", HistoryPage);"] },
+            { "text": "取込タブで旧システムを模したサンプルを作れるようにする", "screen": { "type": "viewer", "title": "データ移行ツール - ① 取込" }, "button": "サンプルを作成…", "files": ["旧販売_顧客マスタ.csv", "旧販売_受注明細.tsv", "旧販売_商品マスタ.dat"] },
+            { "text": "変換定義のプレビューでエラーのセルを赤くする", "screen": { "type": "viewer", "title": "データ移行ツール - ③ 変換定義" }, "columns": ["顧客コード", "顧客名", "与信限度額"], "rows": [["（値）", "（値）", "（値）"], ["（値）", "（値）", "!（エラーのセル）"]], "mark": "エラーは赤" },
+            { "text": "接続先は［ファイル］→［接続設定］で変える", "menu": { "items": ["接続設定…", "取込テーブルの管理…", "終了"], "selected": 0 }, "stamp": "画面完成" }
+          ],
+          "ok": ["サンプルを作って ① から ⑤ まで画面だけで通せる"],
+          "pit": ["サンプルにはわざと崩れた行（列数不足・囲み内の改行）を混ぜてある"],
+          "ref": ["data-migration-tool\\src\\DataMigration.App\\MainForm.cs", "data-migration-tool\\src\\DataMigration.App\\Ui\\ImportPage.cs", "data-migration-tool\\src\\DataMigration.App\\Ui\\MappingPage.cs"]
+        },
+        {
+          "title": "画面なしで動く dmtool を作る",
+          "aim": "画面と同じ Core を呼ぶコマンドラインを作り、大量データの生成から出力・履歴までを画面なしで行えるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（data-migration-tool）" },
+          "ops": [
+            { "text": "使えるコマンドを help で確かめる", "lines": ["> dmtool help", "  init-db / gen-sample / import / analyze", "  mapping-new / mapping-save / mapping-show", "  export / scripts / history"] },
+            { "text": "100 万行のサンプルを作って取り込む", "lines": ["> dmtool gen-sample work\\samples --customers 2000 --orders 1000000", "> dmtool import work\\samples\\旧販売_受注明細.tsv --table 受注明細"] },
+            { "text": "解析結果から変換定義のひな形を作り、出力する", "lines": ["> dmtool mapping-new 受注明細 受注_移行", "> dmtool export 顧客_Dataverse --out work\\out", "> dmtool history --kind 出力"], "stamp": "CLI 完成" }
+          ],
+          "ok": ["CLI で作った履歴が画面の ⑤ 履歴にも出る"],
+          "pit": ["固定長の取込には --layout で固定長定義の JSON を渡す"],
+          "ref": ["data-migration-tool\\tools\\DataMigration.Cli\\Program.cs", "data-migration-tool\\samples\\商品マスタ_固定長定義.json"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "テストを流し、速さを測る",
+          "aim": "単体・SQL Server 結合・生成スクリプトの実行テストを流し、100 万行の取込と解析の時間を測る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（data-migration-tool）" },
+          "ops": [
+            { "text": "テストのファイルを分ける", "screen": { "type": "explorer", "title": "tests\\DataMigration.Tests" }, "files": ["TextTests.cs", "ImportTests.cs", "AnalysisTests.cs", "MappingTests.cs", "WriterTests.cs", "PowerPlatformTests.cs", "SqlIntegrationTests.cs"] },
+            { "text": "テストを流す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（data-migration-tool）" }, "lines": ["> dotnet test DataMigrationTool.slnx", "+195 件すべて合格"], "progress": "テスト" },
+            { "text": "取込と解析の速さを記録する", "columns": ["測ったもの", "結果"], "rows": [["100 万行×10 列 TSV（63MB）の取込", "+10.2 秒（約 9.8 万行/秒）"], ["全列 NVARCHAR(MAX) の場合", "?54 秒"], ["100 万行×10 列の解析", "+14.6 秒"]], "stamp": "195 件合格" }
+          ],
+          "ok": ["195 件がすべて合格する"],
+          "pit": ["結合テストで追記取込の不具合（既存行の削除）が見つかった。結合テストを省かない"],
+          "ref": ["data-migration-tool\\tests\\DataMigration.Tests\\SqlIntegrationTests.cs", "data-migration-tool\\README.md（検証結果）"]
+        },
+        {
+          "title": "画面を自動で撮影する",
+          "aim": "--shots で起動すると、サンプルを作って ① から ⑤ を実際に操作しながら各画面を PNG にする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（data-migration-tool）" },
+          "ops": [
+            { "text": "撮影モードで起動する", "lines": ["> DataMigrationTool.exe --shots docs\\screens"] },
+            { "text": "8 枚の画面写真がそろう", "screen": { "type": "explorer", "title": "C:\\Users\\…\\data-migration-tool\\docs\\screens" }, "files": ["01_取込.png", "02_取込_固定長.png", "03_構造解析.png", "04_変換定義_プレビュー.png", "05_変換定義_出力形式.png", "06_変換定義_コード変換表.png", "07_出力.png", "08_履歴.png"] },
+            { "text": "README に画面の表を貼る", "screen": { "type": "doc", "title": "README.md（画面）" }, "columns": ["① 取込", "② 構造解析"], "rows": [["01_取込.png", "03_構造解析.png"]], "stamp": "撮影完了" }
+          ],
+          "ok": ["出力画面に件数照合とハッシュが写っている"],
+          "pit": ["撮影は実際の操作で行うので、SQL Server が動いていないと撮れない"],
+          "ref": ["data-migration-tool\\src\\DataMigration.App\\Program.cs", "data-migration-tool\\docs\\screens\\07_出力.png"]
+        },
+        {
+          "title": "依存の脆弱性を直して発行する",
+          "aim": "推移的に入る古いパッケージを修正版で上書きし、画面版と CLI 版を dist に分けて発行する。",
+          "screen": { "type": "editor", "title": "src\\DataMigration.Core\\DataMigration.Core.csproj" },
+          "ops": [
+            { "text": "Pkcs を修正版で上書きする", "lines": ["<PackageReference", "  Include=\"System.Security.Cryptography.Pkcs\"", "  Version=\"10.0.13\" />"], "mark": "推移的な依存" },
+            { "text": "画面版と CLI 版を dist に分けて置く", "screen": { "type": "explorer", "title": "C:\\Users\\…\\data-migration-tool\\dist" }, "lines": ["dist/", "  app/", "    DataMigrationTool.exe", "    appsettings.json", "  cli/", "    dmtool.exe"], "style": "tree", "progress": "発行" },
+            { "text": "dist・work・out は Git に入れない", "screen": { "type": "editor", "title": ".gitignore" }, "lines": ["bin/", "obj/", "/out/", "/work/", "samples/large/", "/dist/"], "stamp": "完成" }
+          ],
+          "ok": ["dist\\app\\DataMigrationTool.exe と dist\\cli\\dmtool.exe が動く"],
+          "pit": ["大きなサンプルデータを samples に置いたままコミットしない"],
+          "ref": ["data-migration-tool\\src\\DataMigration.Core\\DataMigration.Core.csproj", "data-migration-tool\\.gitignore"]
+        }
+      ]
+    }
+  ]
+}

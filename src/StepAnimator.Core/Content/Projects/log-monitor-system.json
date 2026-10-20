@@ -1,0 +1,303 @@
+{
+  "id": "log-monitor-system",
+  "title": "ログ監視システム",
+  "category": "業務システム（C# / .NET）",
+  "kind": "dev",
+  "summary": "社内の端末・回線・SQL Server・サーバーのログを 1 画面で監視し、異常をメールと Teams に知らせる WinForms アプリを、Core・App・Agent と DB・検証ツールで作り、通しで確かめた流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "SQL Server Express", "xUnit", "PowerShell"],
+  "chapters": [
+    {
+      "title": "要件と構成を決める",
+      "steps": [
+        {
+          "title": "監視する 5 機能と動き方を決める",
+          "aim": "端末・回線・SQL Server・ログを 1 画面で見るため、5 つの機能と「アプリ起動中だけ動く」方式を決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "監視する 5 つの機能と画面を決める", "columns": ["#", "機能", "画面"], "rows": [["①", "同じネットワークの端末を一覧", "端末スキャン"], ["②", "送受信速度と外部への経路", "回線速度・経路"], ["③", "SQL Server の正常性と負荷", "SQL Server 診断"], ["④", "登録サーバーのログを即時収集", "ログ収集"], ["⑤", "異常時にメールと Teams へ通知", "異常検知・通知"]] },
+            { "text": "常駐させず、アプリ起動中だけ収集する", "heading": "■ 動き方", "lines": ["監視アプリが TCP 9701 で待ち受ける", "エージェントの側から接続してくる"], "mark": "対象サーバーで受信ポートを開けない" },
+            { "text": "全体の流れを決める", "boxes": [{ "title": "LogMonitor.Agent", "text": "ログファイル・イベントログ", "tone": "gray" }, { "title": "LogMonitor.App", "text": "コレクタ・異常判定", "tone": "blue" }, { "title": "SQL Server", "text": "LogMonitorDb", "tone": "green" }, { "title": "通知", "text": "SMTP・Teams Webhook", "tone": "orange" }], "flow": true },
+            { "text": "対象外にするものを決める", "heading": "■ 対象外", "lines": ["エージェントの自動配布", "SNMP / WMI によるハードウェア監視", "ログの長期アーカイブ"], "stamp": "要件決定" }
+          ],
+          "ok": ["5 機能・動き方・対象外がメモにある"],
+          "pit": ["アプリを閉じると収集は止まる。常時監視は端末の常時起動で補う"],
+          "ref": ["log-monitor-system\\README.md", "log-monitor-system\\docs\\設計書.md（1. システムの目的と範囲）"]
+        },
+        {
+          "title": "7 つのプロジェクトを作る",
+          "aim": "業務ロジックの Core、画面の App、配布用の Agent に分け、試験と検証ツールも同じソリューションに入れる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（log-monitor-system）" },
+          "ops": [
+            { "text": "ソリューション（.slnx）を作る", "lines": ["> dotnet new sln -n LogMonitor --format slnx"] },
+            { "text": "Core・App・Agent を src に作る", "lines": ["> dotnet new classlib -o src\\LogMonitor.Core", "> dotnet new winforms -o src\\LogMonitor.App", "> dotnet new console -o src\\LogMonitor.Agent"] },
+            { "text": "試験と検証ツールを作る", "lines": ["> dotnet new xunit -o tests\\LogMonitor.Tests", "> dotnet new console -o tools\\LogMonitor.Probe", "> dotnet new console -o tools\\LogMonitor.NotifySink", "> dotnet new winforms -o tools\\LogMonitor.UiSmoke"] },
+            { "text": "Agent は Core を参照せず、3 ファイルだけ共有する", "screen": { "type": "editor", "title": "src\\LogMonitor.Agent\\LogMonitor.Agent.csproj" }, "boxes": [{ "title": "Severity.cs", "tone": "blue" }, { "title": "AgentProtocol.cs", "tone": "blue" }, { "title": "LogLineParser.cs", "tone": "blue" }], "mark": "SqlClient を含めず配布物を軽くする" },
+            { "text": "できたフォルダーの形を確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\log-monitor-system" }, "lines": ["log-monitor-system/", "  LogMonitor.slnx", "  src/", "    LogMonitor.Core/  LogMonitor.App/", "    LogMonitor.Agent/", "  tests/LogMonitor.Tests/", "  tools/", "    Probe/  NotifySink/  UiSmoke/"], "stamp": "7 プロジェクト" }
+          ],
+          "ok": ["LogMonitor.slnx に src 3・tests 1・tools 3 が入っている"],
+          "pit": ["App・Agent・UiSmoke は net10.0-windows。Core は net10.0 のまま"],
+          "ref": ["log-monitor-system\\LogMonitor.slnx", "log-monitor-system\\src\\LogMonitor.Agent\\LogMonitor.Agent.csproj"]
+        }
+      ]
+    },
+    {
+      "title": "データベースを作る",
+      "steps": [
+        {
+          "title": "スキーマを書く",
+          "aim": "マスタ 7 表と、機能ごとの記録の表・ビューを、何度でも流し直せる SQL にまとめる。",
+          "screen": { "type": "editor", "title": "db\\01_schema.sql" },
+          "ops": [
+            { "text": "DB 名を変数にし、既存の表を先に消す", "lines": [":setvar DbName \"LogMonitorDb\"", ":on error exit", "ALTER DATABASE [$(DbName)]", "    SET RECOVERY SIMPLE;", "IF OBJECT_ID(N'dbo.t_alert', N'U')", "    IS NOT NULL DROP TABLE dbo.t_alert;"] },
+            { "text": "マスタの表を作る", "columns": ["テーブル", "内容"], "rows": [["m_setting", "設定値"], ["m_severity", "重大度"], ["m_oui_vendor", "MAC 先頭とベンダ名"], ["m_known_host", "既知の端末"], ["m_target_server", "監視対象サーバー"], ["m_log_source", "ログソース"], ["m_alert_rule", "異常判定ルール"]] },
+            { "text": "機能ごとの記録の表を作る", "columns": ["機能", "テーブル"], "rows": [["①", "t_network_scan / t_network_host"], ["②", "t_speed_test / t_trace_route / t_trace_hop"], ["③", "t_sql_health ほか明細 3 表"], ["④", "t_agent_session / t_log_entry"], ["⑤", "t_alert / t_notification"], ["共通", "t_operation_log"]] },
+            { "text": "収集ログの表に索引を付ける", "lines": ["CREATE INDEX IX_t_log_entry_occurred", "  ON dbo.t_log_entry(occurred_at DESC)", "  INCLUDE (severity_rank, server_id);"], "mark": "重大度は順位でも持ち範囲検索を速く" },
+            { "text": "一覧用のビューを 4 つ作る", "boxes": [{ "title": "v_log_entry", "tone": "gray" }, { "title": "v_alert_summary", "tone": "gray" }, { "title": "v_server_status", "tone": "gray" }, { "title": "v_latest_network_host", "tone": "gray" }], "stamp": "21 表・4 ビュー" }
+          ],
+          "ok": ["表 21 個とビュー 4 個ができる"],
+          "pit": ["サーバーやルールを消してもログとアラートは残し、関連だけ NULL にする"],
+          "ref": ["log-monitor-system\\db\\01_schema.sql", "log-monitor-system\\docs\\設計書.md（3. データベース設計）"]
+        },
+        {
+          "title": "マスタと動作確認用のデータを入れる",
+          "aim": "重大度・設定値のマスタと、すぐ試せる監視対象サーバー・判定ルールを投入する。",
+          "screen": { "type": "editor", "title": "db\\02_seed_master.sql" },
+          "ops": [
+            { "text": "重大度を 8 段階で入れる", "columns": ["コード", "名称", "順位"], "rows": [["TRACE", "トレース", "10"], ["DEBUG", "デバッグ", "20"], ["INFO", "情報", "30"], ["NOTICE", "注意", "40"], ["WARN", "警告", "50"], ["ERROR", "エラー", "60"], ["CRITICAL", "重大", "70"], ["FATAL", "致命的", "80"]] },
+            { "text": "設定値を MERGE で入れる（ローカル検証向け）", "columns": ["キー", "既定値"], "rows": [["collector.port", "9701"], ["collector.batch_size", "200"], ["mail.smtp_host", "127.0.0.1"], ["mail.smtp_port", "2525"], ["teams.card_format", "adaptive"], ["app.log_retention_days", "30"]] },
+            { "text": "監視対象サーバーを 4 台入れる", "screen": { "type": "editor", "title": "db\\03_seed_demo.sql" }, "columns": ["コード", "サーバー名", "収集"], "rows": [["SRV-APP01", "業務アプリサーバー", "+対象"], ["SRV-DB01", "データベースサーバー", "+対象"], ["SRV-WEB01", "Webサーバー", "+対象"], ["SRV-BAT01", "バッチサーバー", "?対象外"]] },
+            { "text": "異常判定ルールを 6 件入れる", "columns": ["ルール", "方式"], "rows": [["ERROR 以上のログを検知", "severity"], ["WARN が 5 分間に 10 件", "count"], ["ディスク空き容量の枯渇", "keyword"], ["サービス停止・異常終了", "regex"], ["データベース接続失敗", "keyword"], ["致命エラー（即時エスカレーション）", "severity"]], "stamp": "初期データ" }
+          ],
+          "ok": ["重大度 8 件・サーバー 4 台・ルール 6 件が入る"],
+          "pit": ["DELETE 後の RESEED は次の番号が 1 ずれることがあるので使わない"],
+          "ref": ["log-monitor-system\\db\\02_seed_master.sql", "log-monitor-system\\db\\03_seed_demo.sql"]
+        },
+        {
+          "title": "構築スクリプトで DB を作る",
+          "aim": "文字コードをそろえてから 3 本の SQL を順に流し、本番用と試験用の DB を 1 コマンドで作れるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（log-monitor-system）" },
+          "ops": [
+            { "text": ".sql を UTF-8 BOM 付き + CRLF にそろえる", "lines": ["> powershell -File build\\normalize-sql-encoding.ps1", "normalized: 01_schema.sql", "normalized: 02_seed_master.sql", "normalized: 03_seed_demo.sql"] },
+            { "text": "setup-database.ps1 で 3 本を順に流す", "lines": ["> powershell -File build\\setup-database.ps1", "[1/4] SQL ファイルの文字コードを正規化します", "[2/4] 01_schema.sql を実行します", "[3/4] 02_seed_master.sql を実行します", "[4/4] 03_seed_demo.sql を実行します", "+データベースの準備が完了しました。"] },
+            { "text": "DB 名は :setvar 行を書き換えた一時コピーで切り替える", "note": { "title": "なぜ書き換えるか", "text": "スクリプト内の :setvar が -v より優先されるため", "tone": "orange" } },
+            { "text": "試験用 DB はデモデータなしで作る", "lines": ["> powershell -File build\\setup-test-database.ps1", "+試験用データベース LogMonitorDb_Test を準備しました。"], "stamp": "DB 準備完了" }
+          ],
+          "ok": ["LogMonitorDb と LogMonitorDb_Test ができる"],
+          "pit": ["BOM なしだと sqlcmd が全角入りのコメント行を読み違えて壊れる"],
+          "ref": ["log-monitor-system\\build\\setup-database.ps1", "log-monitor-system\\build\\normalize-sql-encoding.ps1", "log-monitor-system\\build\\setup-test-database.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "共通の土台を作る（Core）",
+      "steps": [
+        {
+          "title": "接続とデータアクセスを作る",
+          "aim": "接続文字列の探し方・パラメータ化クエリ・リポジトリをそろえ、各サービスを AppServices にまとめる。",
+          "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\Data\\AppConfig.cs" },
+          "ops": [
+            { "text": "接続文字列を探す順番を決める", "boxes": [{ "title": "環境変数", "text": "LOGMONITOR_CONNECTION", "tone": "blue" }, { "title": "appsettings.json", "text": "実行フォルダー", "tone": "green" }, { "title": "既定値", "text": ".\\SQLEXPRESS", "tone": "gray" }], "flow": true },
+            { "text": "SqlDatabase に実行とトランザクションをまとめる", "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\Data\\SqlDatabase.cs" }, "lines": ["public List<T> Query<T>(string sql,", "    Func<SqlDataReader, T> map,", "    object? parameters = null)", "public int Execute(string sql,", "    object? parameters = null)", "public T RunInTransaction<T>(", "    Func<SqlConnection, SqlTransaction, T> action)"], "mark": "必ず名前付きパラメータ" },
+            { "text": "SQL とモデルを変換するリポジトリを 5 つ作る", "files": ["NetworkRepository.cs", "ServerRepository.cs", "LogRepository.cs", "AlertRepository.cs", "DiagnosticsRepository.cs"] },
+            { "text": "AppServices で各サービスをまとめる（簡易 DI）", "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\Services\\AppServices.cs" }, "lines": ["public SqlDatabase Database { get; }", "public SettingsStore Settings { get; }", "public NetworkScanService Scanner { get; }", "public SqlHealthService SqlHealth { get; }", "public AlertEngine AlertEngine { get; }", "public LogCollectorService Collector { get; }"], "stamp": "土台" }
+          ],
+          "ok": ["Probe・UiSmoke・試験からも AppServices 1 つで全機能を呼べる"],
+          "pit": ["DB が無いと App は起動しない。先に setup-database.ps1 を流す"],
+          "ref": ["log-monitor-system\\src\\LogMonitor.Core\\Data\\AppConfig.cs", "log-monitor-system\\src\\LogMonitor.Core\\Data\\SqlDatabase.cs", "log-monitor-system\\src\\LogMonitor.Core\\Services\\AppServices.cs"]
+        },
+        {
+          "title": "重大度とログ行の解析を作る",
+          "aim": "書式のそろわない現場のログから、発生日時と重大度を推定し、取りこぼしなく本文を取り出す。",
+          "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\Models\\Severity.cs" },
+          "ops": [
+            { "text": "重大度と順位を DB と同じ値で持つ", "lines": ["new(Info,  \"情報\",   30, \"#2E7D32\"),", "new(Warn,  \"警告\",   50, \"#F9A825\"),", "new(Error, \"エラー\", 60, \"#E65100\"),", "new(Fatal, \"致命的\", 80, \"#B71C1C\"),"] },
+            { "text": "表記ゆれを正規のコードにそろえる", "columns": ["表記", "正規のコード"], "rows": [["WARNING / WRN", "WARN"], ["ERR / SEVERE", "ERROR"], ["CRIT / ALERT", "CRITICAL"], ["EMERG / 致命的", "FATAL"]] },
+            { "text": "日時の書式を順に当てる", "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\Services\\LogLineParser.cs" }, "lines": ["\"yyyy-MM-dd HH:mm:ss.fff\",", "\"yyyy-MM-ddTHH:mm:ss\",", "\"yyyy/MM/dd HH:mm:ss\",", "// Sep 22 10:20:30 （syslog 形式）"] },
+            { "text": "重大度の囲み記号に対応する", "lines": ["// [ERROR] / ERROR: / |ERROR| / <ERROR>"] },
+            { "text": "表記が無くても例外らしい行は ERROR にする", "lines": ["Unhandled\\s+exception", "System\\.[A-Za-z]+Exception", "例外が発生"], "mark": "取りこぼさない", "stamp": "解析" }
+          ],
+          "ok": ["日時が無い行は受信時刻、重大度が無い行は INFO になる"],
+          "pit": ["本文は日時と重大度を除いて残す。空になったら元の行を使う"],
+          "ref": ["log-monitor-system\\src\\LogMonitor.Core\\Models\\Severity.cs", "log-monitor-system\\src\\LogMonitor.Core\\Services\\LogLineParser.cs"]
+        }
+      ]
+    },
+    {
+      "title": "5 つの機能を作る（Core）",
+      "steps": [
+        {
+          "title": "① 端末スキャンを作る",
+          "aim": "自分のサブネットを ICMP と ARP で走査し、既知の端末と突き合わせて未登録の端末を見つける。",
+          "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\Services\\NetworkScanService.cs" },
+          "ops": [
+            { "text": "NIC からサブネットを求め、走査先を並べる", "lines": ["NetworkUtil.GetLocalSubnets()", "NetworkUtil.ExpandHosts(cidr)", "public const int MaxScanAddresses = 8192;"], "mark": "上限を超えたら入力誤り" },
+            { "text": "同時実行数を絞って ICMP を一斉に送る", "lines": ["var semaphore = new SemaphoreSlim(", "    Math.Max(1, options.Parallelism));", "var reply = await ping.SendPingAsync(", "    address, timeoutMs);"], "note": { "title": "既定値", "text": "64 並列・タイムアウト 500ms", "tone": "blue" } },
+            { "text": "arp -a を解析して MAC を補う", "lines": ["// arp -a を実行して IP→MAC を得る"], "note": { "title": "ARP も使う理由", "text": "ICMP を返さない端末も拾える", "tone": "orange" } },
+            { "text": "名前・ポート・ベンダ名を補う", "columns": ["補う情報", "取得元"], "rows": [["ホスト名", "逆引き DNS"], ["開いているポート", "TCP 接続の確認"], ["ベンダ名", "m_oui_vendor"]] },
+            { "text": "既知の端末と突き合わせる", "boxes": [{ "title": "MAC で一致", "tone": "green" }, { "title": "IP で一致", "tone": "blue" }, { "title": "未登録", "text": "赤字で強調", "tone": "red" }], "flow": true, "stamp": "スキャン" }
+          ],
+          "ok": ["/24 を約 3 秒で走査し、未登録の端末が赤字で出る"],
+          "pit": ["224.0.0.0 以上とブロードキャストは端末ではないので除く"],
+          "ref": ["log-monitor-system\\src\\LogMonitor.Core\\Services\\NetworkScanService.cs", "log-monitor-system\\src\\LogMonitor.Core\\Services\\NetworkUtil.cs"]
+        },
+        {
+          "title": "② 回線速度と経路を作る",
+          "aim": "外部へ出られない環境でも測れるよう 4 方式で速度を測り、外部への経路と出口を示す。",
+          "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\Services\\SpeedTestService.cs" },
+          "ops": [
+            { "text": "速度の測り方を 4 つ用意する", "columns": ["方式", "内容", "外部通信"], "rows": [["nic", "NIC のバイト数の差分", "+不要"], ["loopback", "自端末内で TCP 転送", "+不要"], ["http", "URL への下り・上り", "!必要"], ["latency", "遅延・ジッタ・損失", "?対象次第"]] },
+            { "text": "ジッタは連続する値の差の平均にする", "note": { "title": "ジッタ", "text": "RFC 3550 の考え方を簡略化", "tone": "blue" } },
+            { "text": "TTL を 1 ずつ増やして応答元を集める", "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\Services\\TraceRouteService.cs" }, "lines": ["case IPStatus.TtlExpired:"] },
+            { "text": "各ホップを区間に分け、最初の public を出口にする", "boxes": [{ "title": "local", "tone": "gray" }, { "title": "private", "tone": "blue" }, { "title": "cgnat", "tone": "orange" }, { "title": "public", "text": "インターネットへの出口", "tone": "green" }], "flow": true, "stamp": "経路" }
+          ],
+          "ok": ["外部が遮断されていても既定ゲートウェイまでの経路が取れる"],
+          "pit": ["ICMP が遮断された経路では途中で応答が途切れる"],
+          "ref": ["log-monitor-system\\src\\LogMonitor.Core\\Services\\SpeedTestService.cs", "log-monitor-system\\src\\LogMonitor.Core\\Services\\TraceRouteService.cs"]
+        },
+        {
+          "title": "③ SQL Server 診断を作る",
+          "aim": "DMV とカウンターから負荷と状態を集め、100 点からの減点で健全性スコアを出す。",
+          "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\Services\\SqlHealthService.cs" },
+          "ops": [
+            { "text": "取る項目と取得元を決める", "columns": ["項目", "取得元"], "rows": [["CPU 使用率", "sys.dm_os_ring_buffers"], ["PLE・接続数", "dm_os_performance_counters"], ["ブロッキング", "sys.dm_exec_requests"], ["ログ使用率", "DBCC SQLPERF(LOGSPACE)"], ["待ち事象", "sys.dm_os_wait_stats"], ["高負荷クエリ", "sys.dm_exec_query_stats"]] },
+            { "text": "累計値は 1 秒あけて 2 回読み、差分を取る", "heading": "■ 差分で求めるもの", "lines": ["バッチ要求／秒", "デッドロック"], "style": "bullets" },
+            { "text": "100 点から減点してスコアを出す", "columns": ["判定", "減点", "しきい値"], "rows": [["CPU 使用率", "!-25", "80% 以上"], ["Page Life Expectancy", "!-20", "300 秒未満"], ["ブロッキング", "!-20", "1 件以上"], ["ONLINE 以外の DB", "!-20", "－"], ["メモリ許可待ち", "!-15", "1 件以上"], ["キャッシュヒット率", "?-10", "90% 未満"], ["ログ使用率", "?-10", "80% 以上"], ["自動圧縮が有効", "?-5", "－"]] },
+            { "text": "スコアから 4 段階の判定を決める", "boxes": [{ "title": "good", "text": "90 以上", "tone": "green" }, { "title": "notice", "text": "70 以上", "tone": "blue" }, { "title": "warn", "text": "40 以上", "tone": "orange" }, { "title": "critical", "text": "40 未満", "tone": "red" }], "stamp": "健全性スコア" }
+          ],
+          "ok": ["接続できないときは 0 点・down になる"],
+          "pit": ["DMV には VIEW SERVER STATE が要る。読めない項目は空欄で続ける"],
+          "ref": ["log-monitor-system\\src\\LogMonitor.Core\\Services\\SqlHealthService.cs", "log-monitor-system\\docs\\設計書.md（4.3 SQL Server の正常性と負荷）"]
+        },
+        {
+          "title": "④ ログ収集（コレクタ）を作る",
+          "aim": "エージェントと改行区切り JSON で話し、受けたログをまとめて DB に入れてから異常判定へ渡す。",
+          "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\Services\\AgentProtocol.cs" },
+          "ops": [
+            { "text": "メッセージの種類を決める", "columns": ["種類", "向き", "内容"], "rows": [["hello", "Agent→", "名前・シークレット・ソース"], ["welcome", "→Agent", "セッション ID"], ["batch", "Agent→", "ログの配列"], ["ack", "→Agent", "受け取った件数"], ["ping / pong", "双方向", "死活確認"], ["error", "→Agent", "認証失敗など"], ["bye", "Agent→", "切断の通知"]] },
+            { "text": "壊れた行は null を返し、接続は切らない", "lines": ["try", "{", "    return JsonSerializer", "        .Deserialize<AgentMessage>(line, JsonOptions);", "}", "catch (JsonException) { return null; }"] },
+            { "text": "hello でシークレットと収集対象かを確かめる", "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\Services\\LogCollectorService.cs" }, "boxes": [{ "title": "hello", "tone": "gray" }, { "title": "シークレット照合", "tone": "blue" }, { "title": "server_code で特定", "tone": "blue" }, { "title": "welcome", "text": "収集対象外は拒否", "tone": "green" }], "flow": true },
+            { "text": "Channel に積み、200 件か 1 秒ごとに登録する", "lines": ["var batchSize = _settings.GetInt(", "    SettingKeys.CollectorBatchSize, 200);", "var flushMs = _settings.GetInt(", "    SettingKeys.CollectorFlushMs, 1000);", "await StoreAsync(buffer, cancellationToken);"], "mark": "1 トランザクションでまとめて登録" },
+            { "text": "登録後に異常判定へ渡し、画面にも知らせる", "boxes": [{ "title": "StoreAsync", "tone": "blue" }, { "title": "AlertEngine", "text": "EvaluateAsync", "tone": "orange" }, { "title": "LogsStored", "text": "画面へイベント", "tone": "green" }], "flow": true, "stamp": "収集" }
+          ],
+          "ok": ["TCP 9701 で待ち受け、送られたログが t_log_entry に入る"],
+          "pit": ["判定期間は発生日時でなく受信日時（received_at）で数える"],
+          "ref": ["log-monitor-system\\src\\LogMonitor.Core\\Services\\AgentProtocol.cs", "log-monitor-system\\src\\LogMonitor.Core\\Services\\LogCollectorService.cs"]
+        },
+        {
+          "title": "⑤ 異常判定と通知を作る",
+          "aim": "ルールごとに期間内の件数を数えてアラートを起こし、メールと Teams へ送って結果を必ず残す。",
+          "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\Services\\AlertEngine.cs" },
+          "ops": [
+            { "text": "判定の方式を 4 つ用意する", "columns": ["方式", "判定内容"], "rows": [["severity", "重大度が下限以上"], ["keyword", "; 区切りのどれかを含む"], ["regex", "正規表現（500ms で打ち切り）"], ["count", "期間内の件数がしきい値以上"]] },
+            { "text": "直近 N 秒の窓で件数を数える", "lines": ["var limit = now.AddSeconds(-rule.WindowSeconds);", "window.RemoveAll(x => x.ReceivedAt < limit);", "if (window.Count < rule.ThresholdCount)", "    continue;"] },
+            { "text": "鳴らしたあとは抑止の秒数だけ鳴らさない", "lines": ["if (_lastRaised.TryGetValue(rule.RuleId, out var last)", "    && (now - last).TotalSeconds", "       < rule.CooldownSeconds)", "    continue;"], "mark": "再通知の抑止" },
+            { "text": "メールは SMTP を自前で実装する", "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\Services\\SmtpMailSender.cs" }, "lines": ["EHLO → STARTTLS → EHLO → AUTH LOGIN", "件名: =?UTF-8?B?...?=", "本文: Base64（76 文字で折り返す）"], "style": "plain" },
+            { "text": "Teams はカードの形式を切り替える", "boxes": [{ "title": "adaptive", "text": "Workflows 向け", "tone": "blue" }, { "title": "messagecard", "text": "従来の Incoming Webhook", "tone": "gray" }] },
+            { "text": "失敗は 2 回まで再試行し、結果を残す", "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\Services\\NotificationService.cs" }, "lines": ["var retryCount = Math.Max(0,", "    _settings.GetInt(SettingKeys.NotifyRetryCount, 2));"], "note": { "title": "t_notification", "text": "成功・失敗・skipped を 1 件ずつ記録", "tone": "green" }, "stamp": "通知" }
+          ],
+          "ok": ["通知に失敗しても監視は止まらず、失敗の記録が残る"],
+          "pit": ["抑止の状態は起動時に t_alert から戻す。再起動で連続通知しない"],
+          "ref": ["log-monitor-system\\src\\LogMonitor.Core\\Services\\AlertEngine.cs", "log-monitor-system\\src\\LogMonitor.Core\\Services\\NotificationService.cs", "log-monitor-system\\src\\LogMonitor.Core\\Services\\SmtpMailSender.cs", "log-monitor-system\\src\\LogMonitor.Core\\Services\\TeamsNotifier.cs"]
+        }
+      ]
+    },
+    {
+      "title": "エージェントと画面を作る",
+      "steps": [
+        {
+          "title": "エージェントを作る",
+          "aim": "監視対象サーバーでログファイルとイベントログを追いかけ、切れても溜めて送り直す軽いエージェントを作る。",
+          "screen": { "type": "editor", "title": "src\\LogMonitor.Agent\\agent.json" },
+          "ops": [
+            { "text": "接続先・名前・ソースを agent.json に書く", "lines": ["\"collector\": { \"host\": \"127.0.0.1\",", "  \"port\": 9701, \"reconnectSeconds\": 5 },", "\"agent\": { \"name\": \"SRV-APP01\" },", "\"sources\": [ { \"name\": \"application\",", "  \"type\": \"file\",", "  \"path\": \"sample-logs\\\\app.log\" } ]"] },
+            { "text": "書き込み中のファイルも共有モードで読む", "screen": { "type": "editor", "title": "src\\LogMonitor.Agent\\FileTailer.cs" }, "lines": ["new FileStream(_path, FileMode.Open,", "    FileAccess.Read,", "    FileShare.ReadWrite | FileShare.Delete);", "if (stream.Length < _position)", "    // ローテーションとみなして先頭から"] },
+            { "text": "読み始めと途中の行の扱いを決める", "boxes": [{ "title": "起動時", "text": "末尾から読む", "tone": "blue" }, { "title": "サイズが縮んだ", "text": "先頭から読み直す", "tone": "orange" }, { "title": "改行の無い最終行", "text": "次回へ繰り越す", "tone": "gray" }] },
+            { "text": "切断中は 20,000 行まで溜めて送り直す", "screen": { "type": "editor", "title": "src\\LogMonitor.Agent\\AgentRunner.cs" }, "lines": ["private const int MaxPendingLines = 20000;", "if (_pending.Count >= MaxPendingLines)"], "mark": "超えた分は古い順に捨てる" },
+            { "text": "--check で設定と接続だけ確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（監視対象サーバー）" }, "lines": ["> LogMonitor.Agent.exe --check", "[OK] ファイル application: sample-logs\\app.log", "+[OK] コレクタへの接続を確認しました。"], "stamp": "エージェント" }
+          ],
+          "ok": ["--check で [OK] が並び、コレクタへ接続できる"],
+          "pit": ["agent.name は m_target_server.server_code と同じにする"],
+          "ref": ["log-monitor-system\\src\\LogMonitor.Agent\\agent.json", "log-monitor-system\\src\\LogMonitor.Agent\\FileTailer.cs", "log-monitor-system\\src\\LogMonitor.Agent\\AgentRunner.cs", "log-monitor-system\\src\\LogMonitor.Agent\\Program.cs"]
+        },
+        {
+          "title": "主画面とダッシュボードを作る",
+          "aim": "左メニューで 7 画面を切り替え、ダッシュボードで全体の状態をひと目で見られるようにする。",
+          "screen": { "type": "dialog", "title": "ログ監視システム" },
+          "ops": [
+            { "text": "起動時に DB へつなぎ、だめなら作り方を案内する", "lines": ["データベースに接続できません。", "build\\setup-database.ps1 を実行して", "データベースを作成してください。"], "button": "OK" },
+            { "text": "左メニューに 7 画面を並べる", "screen": { "type": "viewer", "title": "ログ監視システム － 情報システム部 運用監視チーム" }, "lines": ["ダッシュボード", "① 端末スキャン", "② 回線速度・経路", "③ SQL Server 診断", "④ ログ収集", "⑤ 異常検知・通知", "設定・マスタ"] },
+            { "text": "ダッシュボードに指標カードを 6 枚並べる", "clear": true, "boxes": [{ "title": "④ ログ収集", "tone": "gray" }, { "title": "⑤ 未対応アラート", "tone": "red" }, { "title": "③ SQL Server 健全性", "tone": "green" }, { "title": "直近 24 時間のログ", "tone": "orange" }, { "title": "① 最新の端末スキャン", "tone": "orange" }, { "title": "② 最新の回線測定", "tone": "blue" }], "click": "カードで各画面へ" },
+            { "text": "サーバー別の収集状況を表で出す", "columns": ["コード", "サーバー名", "接続"], "rows": [["SRV-APP01", "業務アプリサーバー", "未接続"], ["SRV-BAT01", "バッチサーバー", "?対象外"], ["SRV-DB01", "データベースサーバー", "未接続"], ["SRV-WEB01", "Webサーバー", "未接続"]] },
+            { "text": "下のステータスバーに収集の状態を出す", "lines": ["ログ収集: 待ち受け中 0.0.0.0:9701"], "style": "plain", "stamp": "主画面" }
+          ],
+          "ok": ["起動するとステータスバーに「待ち受け中 0.0.0.0:9701」と出る"],
+          "pit": ["重大度は色で分ける（INFO 緑・WARN 橙・ERROR 濃橙・FATAL 赤）"],
+          "ref": ["log-monitor-system\\src\\LogMonitor.App\\Program.cs", "log-monitor-system\\src\\LogMonitor.App\\Forms\\MainForm.cs", "log-monitor-system\\src\\LogMonitor.App\\Views\\DashboardView.cs", "log-monitor-system\\build\\screenshots\\01_dashboard.png"]
+        },
+        {
+          "title": "機能ごとの画面を作る",
+          "aim": "④ ⑤ を中心に、登録・表示・試し打ちを画面から行え、エージェントの設定も書き出せるようにする。",
+          "screen": { "type": "viewer", "title": "ログ監視システム - ④ リアルタイムログ収集" },
+          "ops": [
+            { "text": "④ に収集の開始とサーバー・ソースの操作を置く", "boxes": [{ "title": "サーバー", "text": "追加・編集・削除", "tone": "gray" }, { "title": "ソース", "text": "追加・編集・削除", "tone": "gray" }, { "title": "エージェント設定を書き出す", "tone": "blue" }], "button": "収集を開始" },
+            { "text": "受信ログを流し、2,000 行を超えたら古い行を捨てる", "columns": ["発生日時", "重大度", "本文"], "rows": [["07:20:48", "INFO", "受注登録を開始しました"], ["07:20:48", "?WARN", "リトライします attempt=2"], ["07:20:52", "!FATAL", "アプリケーションを継続でき…"], ["07:20:58", "!ERROR", "Unhandled exception: …"]], "checks": ["自動スクロール"] },
+            { "text": "選んだサーバーの agent.json を書き出す", "screen": { "type": "dialog", "title": "名前を付けて保存" }, "fields": [{ "label": "ファイル名", "value": "agent.json" }], "button": "保存" },
+            { "text": "⑤ にルール編集と試し打ちを置く", "screen": { "type": "viewer", "title": "ログ監視システム - ⑤ 異常検知・通知" }, "boxes": [{ "title": "ルール追加・編集", "tone": "gray" }, { "title": "直近ログで判定テスト", "text": "直近 1,000 件・通知なし", "tone": "blue" }, { "title": "通知のテスト送信", "tone": "orange" }, { "title": "アラート履歴", "text": "確認済・対応済にする", "tone": "green" }] },
+            { "text": "①②③ と設定・マスタの画面も作る", "files": ["NetworkScanView.cs", "SpeedTestView.cs", "SqlHealthView.cs", "SettingsView.cs", "ThroughputChart.cs", "MetricCard.cs"], "stamp": "7 画面" }
+          ],
+          "ok": ["受信ログが自動スクロールで流れ、重大度で絞り込める"],
+          "pit": ["グラフは外部ライブラリを使わず OnPaint で描く"],
+          "ref": ["log-monitor-system\\src\\LogMonitor.App\\Views\\LogCollectView.cs", "log-monitor-system\\src\\LogMonitor.App\\Views\\AlertView.cs", "log-monitor-system\\src\\LogMonitor.App\\Controls\\ThroughputChart.cs", "log-monitor-system\\build\\screenshots\\05_log_collect.png"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて文書にする",
+      "steps": [
+        {
+          "title": "単体・結合試験を書く",
+          "aim": "判定・解析・計算は DB なしで、リポジトリとコレクタは試験用 DB と実際の通信で確かめる。",
+          "screen": { "type": "editor", "title": "tests\\LogMonitor.Tests\\DatabaseFixture.cs" },
+          "ops": [
+            { "text": "DB を使う試験は試験用 DB に向ける", "lines": ["public const string EnvironmentVariableName", "    = \"LOGMONITOR_TEST_CONNECTION\";", "CleanTransactionTables();"], "mark": "毎回トランザクション系の表を空にする" },
+            { "text": "DB を使わない試験を書く", "columns": ["分類", "目安"], "rows": [["重大度", "20"], ["ログ行の解析", "15"], ["ネットワーク補助", "35"], ["異常判定", "30"], ["ルール検証", "15"]] },
+            { "text": "計算・プロトコル・DB・通信の試験を書く", "columns": ["分類", "目安"], "rows": [["速度・経路・SQL 診断", "35"], ["プロトコル", "20"], ["リポジトリ（DB）", "45"], ["通知の実送信", "8"], ["コレクタ結合（DB）", "11"]] },
+            { "text": "試験用 DB を作って試験を流す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（log-monitor-system）" }, "lines": ["> powershell -File build\\setup-test-database.ps1", "> dotnet test tests\\LogMonitor.Tests"], "stamp": "247 件" }
+          ],
+          "ok": ["DB を使う試験も含め、全件が合格する"],
+          "pit": ["先に setup-test-database.ps1 で LogMonitorDb_Test を作っておく"],
+          "ref": ["log-monitor-system\\tests\\LogMonitor.Tests\\DatabaseFixture.cs", "log-monitor-system\\tests\\LogMonitor.Tests\\LogMonitor.Tests.csproj", "log-monitor-system\\docs\\設計書.md（7. 試験）"]
+        },
+        {
+          "title": "検証ツールで ①〜⑤ を通しで確かめる",
+          "aim": "外部サービスにつながずに、受信スタブ・Probe・UiSmoke で 26 項目を 1 本のスクリプトで確かめる。",
+          "screen": { "type": "terminal", "title": "LogMonitor.NotifySink" },
+          "ops": [
+            { "text": "受信スタブで SMTP と Teams Webhook を受ける", "lines": ["> LogMonitor.NotifySink.exe --out build\\received", "ログ監視システム 受信スタブ", "  SMTP      : 0.0.0.0:2525", "  HTTP      : http://127.0.0.1:8088/", "  Ctrl+C で終了します。"] },
+            { "text": "検証用のログを書き出すスクリプトを作る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（log-monitor-system）" }, "lines": ["> powershell -File build\\generate-sample-logs.ps1 -Count 20 -WithErrors"], "boxes": [{ "title": "normal", "tone": "green" }, { "title": "disk", "tone": "orange" }, { "title": "service", "tone": "orange" }, { "title": "db", "tone": "orange" }, { "title": "fatal", "tone": "red" }] },
+            { "text": "通しの検証を流す", "clear": true, "lines": ["> powershell -File build\\run-local-verification.ps1", "OK   T1   単体試験", "OK   C1   コレクタ待ち受け（起動時のみ）", "OK   C2   エージェント接続", "OK   A1   アラート発生", "OK   A2   メール送信", "OK   A3   Teams 通知", "OK   A9   再通知抑止（クールダウン）", "OK   S4   ③ SQL Server 診断", "OK   U1   全画面の描画"], "mark": "NG が 0 なら合格" },
+            { "text": "Probe と UiSmoke の流れを確かめる", "boxes": [{ "title": "LogMonitor.Probe", "text": "画面なしで ①②③", "tone": "blue" }, { "title": "LogMonitor.UiSmoke", "text": "全画面を PNG に保存", "tone": "purple" }] },
+            { "text": "受け取ったメール・カードと画面を確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\log-monitor-system\\build" }, "files": ["received/", "screenshots/", "mail_20260922_072054_241.eml", "teams_20260922_072054_354.json", "01_dashboard.png", "smoke-result.txt"], "stamp": "検証完了" }
+          ],
+          "ok": ["build\\received にメールとカード、build\\screenshots に PNG 11 枚が出る"],
+          "pit": ["監視アプリの窓が開く。検証が終わるまで閉じない"],
+          "ref": ["log-monitor-system\\build\\run-local-verification.ps1", "log-monitor-system\\build\\generate-sample-logs.ps1", "log-monitor-system\\tools\\LogMonitor.NotifySink\\Program.cs", "log-monitor-system\\tools\\LogMonitor.Probe\\Program.cs", "log-monitor-system\\tools\\LogMonitor.UiSmoke\\Program.cs", "log-monitor-system\\build\\screenshots\\smoke-result.txt"]
+        },
+        {
+          "title": "文書を書き、依存の脆弱性を直す",
+          "aim": "設計書・運用手順書・README を書き、推移的な依存の既知の脆弱性を修正版で上書きして仕上げる。",
+          "screen": { "type": "doc", "title": "docs\\設計書.md" },
+          "ops": [
+            { "text": "設計書を 8 章で書く", "lines": ["1. システムの目的と範囲", "2. システム構成", "3. データベース設計", "4. 機能設計", "5. 画面設計", "6. 非機能", "7. 試験", "8. 既知の制約"] },
+            { "text": "運用手順書を 7 章で書く", "screen": { "type": "doc", "title": "docs\\運用手順書.md" }, "lines": ["1. 日常の使い方", "2. 監視対象サーバーを追加する", "3. 異常判定ルールを作る", "4. 通知先の設定", "5. 困ったときは", "6. バックアップと保持", "7. 参考: 動作確認の手順"] },
+            { "text": "README に通知先の設定をまとめる", "screen": { "type": "doc", "title": "README.md" }, "columns": ["キー", "既定値（ローカル検証用）"], "rows": [["mail.smtp_host / smtp_port", "127.0.0.1 / 2525"], ["teams.card_format", "adaptive"], ["collector.port", "9701"]] },
+            { "text": "Pkcs の修正版を直接指定して上書きする", "screen": { "type": "editor", "title": "src\\LogMonitor.Core\\LogMonitor.Core.csproj" }, "lines": ["<PackageReference", "  Include=\"Microsoft.Data.SqlClient\"", "  Version=\"7.1.0\" />", "<PackageReference", "  Include=\"System.Security.Cryptography.Pkcs\"", "  Version=\"10.0.13\" />"], "mark": "9.0.x の既知の脆弱性を避ける", "stamp": "完成" }
+          ],
+          "ok": ["設計書・運用手順書・README の 3 つがそろう"],
+          "pit": ["本番では mail.smtp_host と teams.webhook_url を実際の値に変える"],
+          "ref": ["log-monitor-system\\docs\\設計書.md", "log-monitor-system\\docs\\運用手順書.md", "log-monitor-system\\README.md", "log-monitor-system\\src\\LogMonitor.Core\\LogMonitor.Core.csproj"]
+        }
+      ]
+    }
+  ]
+}

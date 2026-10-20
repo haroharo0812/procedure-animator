@@ -1,0 +1,231 @@
+{
+  "id": "android16-task-app",
+  "title": "タスク管理（Android 16 タブレット向け・確認用）",
+  "category": "Web・モバイル アプリ（JavaScript / TypeScript）",
+  "kind": "dev",
+  "summary": "ストアに出さずに家庭内 Wi-Fi のタブレットへ直接入れて確かめる簡易タスク管理アプリを、Kotlin と Jetpack Compose で作り、ユニットテストと Wi-Fi インストール用の PowerShell スクリプトまでそろえた流れ",
+  "tech": ["Kotlin", "Jetpack Compose", "Material 3", "Gradle", "adb", "PowerShell"],
+  "chapters": [
+    {
+      "title": "要件を決める",
+      "steps": [
+        {
+          "title": "できることと条件を決める",
+          "aim": "タブレットで使う簡易タスク管理として、機能・対象の Android 版・保存先・配り方を最初に決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "できることを表にする", "columns": ["機能", "内容"], "rows": [["追加・編集", "件名(必須)・メモ・優先度・期日"], ["完了", "チェックで切替、完了は取り消し線"], ["削除", "ごみ箱、直後に「元に戻す」"], ["絞り込み・検索", "すべて/未完了/完了、件名とメモ"], ["並び順", "未完了→優先度→期日→作成順"], ["期日表示", "期限切れは赤、今日までは強調"]] },
+            { "text": "画面の形を決める", "boxes": [ { "title": "幅 720dp 以上", "text": "左に一覧・右に編集の 2 画面", "tone": "blue" }, { "title": "狭いとき", "text": "編集はダイアログで出す", "tone": "gray" } ] },
+            { "text": "対象の版と保存先を決める", "heading": "■ 条件", "lines": ["targetSdk 36（Android 16）、minSdk 26（8.0 以降）", "端末のアプリ専用領域に JSON で保存", "ネットワーク権限なし・外部送信なし"], "mark": "外へ出さない" },
+            { "text": "ストアを使わず Wi-Fi で直接入れると決める", "lines": ["ワイヤレス デバッグ + adb でインストール"], "stamp": "方針決定" }
+          ],
+          "ok": ["機能 8 つ・対象の版・保存先・配り方がメモにある"],
+          "pit": ["ネット権限を付けないと決めておけば、外部送信の心配を最初から断てる"],
+          "ref": ["android16-task-app\\README.md（できること）"]
+        }
+      ]
+    },
+    {
+      "title": "プロジェクトを用意する",
+      "steps": [
+        {
+          "title": "Gradle の土台を作る",
+          "aim": "プロジェクト名・リポジトリ・プラグインの版・Gradle Wrapper を決め、コマンドだけでビルドできるようにする。",
+          "screen": { "type": "editor", "title": "settings.gradle.kts" },
+          "ops": [
+            { "text": "プロジェクト名と取得先を書く", "lines": ["rootProject.name = \"TaskTablet\"", "repositories {", "    google()", "    mavenCentral()", "}", "include(\":app\")"] },
+            { "text": "ルートの build.gradle.kts にプラグインの版を書く", "screen": { "type": "editor", "title": "build.gradle.kts" }, "lines": ["id(\"com.android.application\")", "    version \"9.3.2\" apply false", "id(\"org.jetbrains.kotlin.plugin.compose\")", "    version \"2.4.20\" apply false"] },
+            { "text": "Gradle Wrapper の版とメモリーを決める", "columns": ["ファイル", "設定"], "rows": [["gradle-wrapper.properties", "gradle-9.5.1-bin.zip"], ["gradle.properties", "-Xmx3072M -Dfile.encoding=UTF-8"], ["gradle.properties", "android.useAndroidX=true"]] },
+            { "text": "できたファイルを確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\android16-task-app" }, "files": ["app/", "gradle/", "build.gradle.kts", "settings.gradle.kts", "gradle.properties", "gradlew", "gradlew.bat", ".gitignore"], "stamp": "土台" }
+          ],
+          "ok": ["gradlew.bat があり、Android Studio なしでもビルドできる"],
+          "pit": [".gitignore で build/・.gradle/・local.properties を除く（SDK の場所は人ごとに違う）"],
+          "ref": ["android16-task-app\\settings.gradle.kts", "android16-task-app\\build.gradle.kts", "android16-task-app\\gradle\\wrapper\\gradle-wrapper.properties"]
+        },
+        {
+          "title": "app の設定とマニフェストを書く",
+          "aim": "SDK の版・Java 17・Compose・依存ライブラリを決め、ネット権限なしのマニフェストを書く。",
+          "screen": { "type": "editor", "title": "app\\build.gradle.kts" },
+          "ops": [
+            { "text": "SDK の版を決める", "lines": ["namespace = \"com.example.tasktablet\"", "compileSdk = 37", "minSdk = 26", "// Android 16 = API 36", "targetSdk = 36"] },
+            { "text": "Compose を有効にし、依存を足す", "lines": ["buildFeatures { compose = true }", "implementation(\"...:activity-compose:1.13.0\")", "implementation(\"...material3:1.3.1\")", "implementation(\"...viewmodel-compose:2.11.0\")"] },
+            { "text": "テスト用に junit と org.json を足す", "lines": ["testImplementation(\"junit:junit:4.13.2\")", "testImplementation(\"org.json:json:20250517\")"], "mark": "テストでは本体の org.json が空" },
+            { "text": "マニフェストに起動画面だけを書き、権限は書かない", "screen": { "type": "editor", "title": "app\\src\\main\\AndroidManifest.xml" }, "lines": ["<!-- ネット権限なし -->", "<activity android:name=\".MainActivity\"", "  android:exported=\"true\"", "  android:windowSoftInputMode=\"adjustResize\">"], "stamp": "設定完了" }
+          ],
+          "ok": ["uses-permission が 1 つもない"],
+          "pit": ["org.json はユニットテストでは空の実装になる。テスト用に実体を足す"],
+          "ref": ["android16-task-app\\app\\build.gradle.kts", "android16-task-app\\app\\src\\main\\AndroidManifest.xml"]
+        }
+      ]
+    },
+    {
+      "title": "データと計算を作る",
+      "steps": [
+        {
+          "title": "タスクの型と並び替えの計算を書く",
+          "aim": "画面に依存しない Task 型と TaskLogic にまとめ、並び順・絞り込み・期限判定をテストできるようにする。",
+          "screen": { "type": "editor", "title": "app\\src\\main\\java\\…\\Task.kt" },
+          "ops": [
+            { "text": "優先度と絞り込みの種類を enum にする", "columns": ["enum", "値"], "rows": [["Priority", "HIGH 高 / MEDIUM 中 / LOW 低"], ["TaskFilter", "ALL すべて / ACTIVE 未完了 / DONE 完了"]] },
+            { "text": "Task の data class を書く", "lines": ["data class Task(", "    val id: Long, val title: String,", "    val note: String = \"\",", "    val priority: Priority = Priority.MEDIUM,", "    val due: LocalDate? = null,", "    val done: Boolean = false,"] },
+            { "text": "未完了 → 優先度 → 期日 → 作成順で並べる", "lines": ["compareBy<Task> { it.done }", "    .thenBy { it.priority.rank }", "    .thenBy { it.due ?: LocalDate.MAX }", "    .thenBy { it.createdAt }"], "mark": "期日なしは最後" },
+            { "text": "期限切れ・今日まで・集計・次の ID を足す", "files": ["isOverdue()", "isDueToday()", "summary()", "nextId()"], "stamp": "TaskLogic" }
+          ],
+          "ok": ["TaskLogic に Android の部品が出てこない"],
+          "pit": ["完了済みは期限切れに数えない（!task.done を条件に入れる）"],
+          "ref": ["android16-task-app\\app\\src\\main\\java\\com\\example\\tasktablet\\Task.kt"]
+        },
+        {
+          "title": "JSON への保存を書く",
+          "aim": "TaskCodec で JSON に変換し、TaskStore でアプリ専用領域の tasks.json に安全に書き込む。",
+          "screen": { "type": "editor", "title": "app\\src\\main\\java\\…\\TaskStore.kt" },
+          "ops": [
+            { "text": "version 付きの JSON に変換する", "lines": ["private const val VERSION = 1", "JSONObject().put(\"version\", VERSION)", "    .put(\"tasks\", arr).toString(2)"] },
+            { "text": "壊れた要素は読み飛ばす", "lines": ["arr.mapNotNull { i ->", "    runCatching { ... }.getOrNull()", "}"], "mark": "読めたものだけ返す" },
+            { "text": "一時ファイルに書いてから置き換える", "lines": ["val tmp = File(file.parentFile, \"tasks.json.tmp\")", "tmp.writeText(TaskCodec.encode(tasks))", "if (!tmp.renameTo(file)) {", "    file.delete(); tmp.renameTo(file)", "}"], "stamp": "保存" }
+          ],
+          "ok": ["保存先が filesDir の tasks.json になっている"],
+          "pit": ["直接上書きすると、書き込み中に落ちたとき中身が空になる"],
+          "ref": ["android16-task-app\\app\\src\\main\\java\\com\\example\\tasktablet\\TaskStore.kt"]
+        },
+        {
+          "title": "ViewModel で操作と保存をつなぐ",
+          "aim": "追加・更新・完了・削除・復元・一括削除を StateFlow で持ち、変えるたびに 1 本ずつ順番に保存する。",
+          "screen": { "type": "editor", "title": "app\\src\\main\\java\\…\\TaskViewModel.kt" },
+          "ops": [
+            { "text": "起動時に IO スレッドで読み込む", "lines": ["init { viewModelScope.launch {", "  _tasks.value = withContext(Dispatchers.IO)", "      { store.load() }", "} }"] },
+            { "text": "画面から呼ぶ操作を並べる", "boxes": [ { "title": "add / update", "tone": "blue" }, { "title": "toggle", "tone": "green" }, { "title": "delete / restore", "text": "元に戻す用", "tone": "orange" }, { "title": "clearDone", "text": "完了を一括削除", "tone": "red" } ] },
+            { "text": "保存は 1 本ずつ順番に行う", "lines": ["private val saveDispatcher =", "    Dispatchers.IO.limitedParallelism(1)", "_tasks.update(change)", "launch(saveDispatcher) { store.save(snapshot) }"], "mark": "古い内容で上書きしない", "stamp": "ViewModel" }
+          ],
+          "ok": ["どの操作も mutate を通って保存される"],
+          "pit": ["保存を並行で走らせると、遅れた古い内容が新しい内容を上書きすることがある"],
+          "ref": ["android16-task-app\\app\\src\\main\\java\\com\\example\\tasktablet\\TaskViewModel.kt"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る",
+      "steps": [
+        {
+          "title": "起動画面とテーマ・アイコンを作る",
+          "aim": "Android 12 以降は壁紙の色に合わせるテーマで画面を始め、アプリ名とアイコンを用意する。",
+          "screen": { "type": "editor", "title": "app\\src\\main\\java\\…\\MainActivity.kt" },
+          "ops": [
+            { "text": "端まで描いてから TaskApp を出す", "lines": ["enableEdgeToEdge()", "setContent { AppTheme { TaskApp() } }"] },
+            { "text": "Android 12 以降は Material You の色を使う", "lines": ["Build.VERSION.SDK_INT >= VERSION_CODES.S ->", "  if (dark) dynamicDarkColorScheme(context)", "  else dynamicLightColorScheme(context)"] },
+            { "text": "アプリ名とアイコンを用意する", "columns": ["ファイル", "中身"], "rows": [["values/strings.xml", "app_name = タスク管理"], ["values/colors.xml", "ic_bg = #1E5BB8"], ["drawable/ic_launcher_foreground.xml", "チェック付きのメモ帳"], ["mipmap-anydpi/ic_launcher.xml", "adaptive-icon"]], "stamp": "テーマ" }
+          ],
+          "ok": ["ダーク表示でも文字が読める"],
+          "pit": ["dynamic 系の色は API 31 未満にはない。版で分ける"],
+          "ref": ["android16-task-app\\app\\src\\main\\java\\com\\example\\tasktablet\\MainActivity.kt", "android16-task-app\\app\\src\\main\\res\\mipmap-anydpi\\ic_launcher.xml"]
+        },
+        {
+          "title": "幅で切り替わる 2 画面を組む",
+          "aim": "上部に件数、右下に追加ボタンを置き、幅 720dp 以上なら一覧と編集を横に並べる。",
+          "screen": { "type": "editor", "title": "app\\src\\main\\java\\…\\TaskScreen.kt" },
+          "ops": [
+            { "text": "上部に未完了数・期限切れ数・一括削除を置く", "lines": ["SummaryChip(\"未完了 ${summary.active}\")", "if (summary.overdue > 0)", "  SummaryChip(\"期限切れ ${summary.overdue}\")", "TextButton { Text(\"完了を一括削除\") }"] },
+            { "text": "幅で 2 画面かどうかを決める", "lines": ["private val TWO_PANE_MIN_WIDTH = 720.dp", "val twoPane = maxWidth >= TWO_PANE_MIN_WIDTH"], "mark": "タブレット横向き" },
+            { "text": "2 画面と 1 画面の並びを分ける", "boxes": [ { "title": "2 画面", "text": "左 一覧 / 右 420dp の編集", "tone": "blue" }, { "title": "1 画面", "text": "一覧 + 編集ダイアログ", "tone": "gray" } ] },
+            { "text": "一括削除の前に確かめる", "screen": { "type": "dialog", "title": "完了済みを削除" }, "lines": ["完了済みのタスク 3 件を削除します。", "元に戻せません。"], "button": "削除する", "stamp": "画面の骨組み" }
+          ],
+          "ok": ["回転させると 1 画面と 2 画面が切り替わる"],
+          "pit": ["選んでいる ID は rememberSaveable で持つ。回転で編集中の対象が消えない"],
+          "ref": ["android16-task-app\\app\\src\\main\\java\\com\\example\\tasktablet\\TaskScreen.kt（TaskApp）"]
+        },
+        {
+          "title": "一覧の行と編集欄を作る",
+          "aim": "検索・絞り込み・1 行の表示・編集欄・期日の選択・削除の取り消しをそろえる。",
+          "screen": { "type": "viewer", "title": "タスク管理" },
+          "ops": [
+            { "text": "検索欄と 3 つの絞り込みボタンを置く", "fields": [ { "label": "検索(件名・メモ)", "value": "見積" } ], "menu": { "items": ["すべて", "未完了", "完了"], "selected": 1 } },
+            { "text": "1 行にチェック・優先度・件名・期日・ごみ箱を並べる", "columns": ["", "優先", "件名", "期日"], "rows": [["☐", "高", "見積書を送る", "!期限切れ"], ["☐", "中", "請求書の確認", "?今日まで"], ["☑", "低", "備品の発注", "完了"]] },
+            { "text": "編集欄に件名・メモ・優先度・期日を置く", "fields": [ { "label": "件名(必須)", "value": "見積書を送る" }, { "label": "メモ", "value": "先方の様式で" } ], "button": "保存" },
+            { "text": "期日はカレンダーで選ぶ", "lines": ["// DatePicker は UTC 0 時のミリ秒で日付を扱う", "DatePickerDialog { DatePicker(state = state) }"], "style": "code" },
+            { "text": "削除したら「元に戻す」を出す", "lines": ["「見積書を送る」を削除しました  元に戻す"], "style": "plain", "mark": "Snackbar", "stamp": "画面完成" }
+          ],
+          "ok": ["件名が空のときは［保存］が押せない"],
+          "pit": ["DatePicker の値は UTC 0 時のミリ秒。端末の時差で 1 日ずれないよう変換する"],
+          "ref": ["android16-task-app\\app\\src\\main\\java\\com\\example\\tasktablet\\TaskScreen.kt（TaskListPane / TaskRow / TaskEditor）"]
+        }
+      ]
+    },
+    {
+      "title": "確かめてビルドする",
+      "steps": [
+        {
+          "title": "ユニットテストを書いて流す",
+          "aim": "並び順・絞り込み・検索・期限判定・集計・JSON の往復と保存を、端末なしのユニットテストで確かめる。",
+          "screen": { "type": "editor", "title": "app\\src\\test\\java\\…\\TaskLogicTest.kt" },
+          "ops": [
+            { "text": "計算のテストを書く", "lines": ["@Test fun 未完了が先_優先度_期日_作成順で並ぶ()", "@Test fun 絞り込み()", "@Test fun 検索は件名とメモの両方を見る()", "@Test fun 期限切れと今日()", "@Test fun 集計()", "@Test fun 次のID()"] },
+            { "text": "保存のテストを書く", "screen": { "type": "editor", "title": "app\\src\\test\\java\\…\\TaskCodecTest.kt" }, "lines": ["@Test fun 往復しても同じ()", "@Test fun 空や壊れた要素は読み飛ばす()", "@Test fun ファイルへ保存して読み戻す()"] },
+            { "text": "JAVA_HOME を Android Studio の JBR にして流す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（android16-task-app）" }, "lines": ["> $env:JAVA_HOME = 'C:\\Program Files\\Android\\Android Studio\\jbr'", "> .\\gradlew.bat testDebugUnitTest"], "progress": "テスト", "stamp": "テスト合格" }
+          ],
+          "ok": ["9 件のテストがすべて通る"],
+          "pit": ["JAVA_HOME が古い JDK だと Java 17 の指定でビルドが止まる"],
+          "ref": ["android16-task-app\\app\\src\\test\\java\\com\\example\\tasktablet\\TaskLogicTest.kt", "android16-task-app\\app\\src\\test\\java\\com\\example\\tasktablet\\TaskCodecTest.kt"]
+        },
+        {
+          "title": "デバッグ用の APK を作る",
+          "aim": "assembleDebug でデバッグ署名の APK を作り、出力先を確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（android16-task-app）" },
+          "ops": [
+            { "text": "APK を作る", "lines": ["> .\\gradlew.bat assembleDebug"], "progress": "ビルド" },
+            { "text": "出力された APK を確かめる", "screen": { "type": "explorer", "title": "android16-task-app\\app\\build\\outputs\\apk\\debug" }, "files": ["app-debug.apk"], "stamp": "APK" }
+          ],
+          "ok": ["app\\build\\outputs\\apk\\debug\\app-debug.apk ができる"],
+          "pit": ["デバッグ署名なので、アンインストールするとタスクのデータも消える"],
+          "ref": ["android16-task-app\\README.md（開発者向け）"]
+        }
+      ]
+    },
+    {
+      "title": "タブレットへ入れる",
+      "steps": [
+        {
+          "title": "Wi-Fi インストール用のスクリプトを書く",
+          "aim": "ペア設定・接続・インストール・起動を 1 本の PowerShell にまとめ、2 回目以降は接続先だけで入れられるようにする。",
+          "screen": { "type": "editor", "title": "install-wifi.ps1" },
+          "ops": [
+            { "text": "引数を 4 つ決める", "columns": ["引数", "中身"], "rows": [["-Pair", "ペア設定用の IP:ポート（初回）"], ["-Code", "6 桁のペア設定コード（初回）"], ["-Connect", "接続用の IP:ポート（必須）"], ["-Build", "ビルドし直してから入れる"]] },
+            { "text": "APK が無いか -Build のときはビルドする", "lines": ["if ($Build -or -not (Test-Path $apk)) {", "  & gradlew.bat -p $root assembleDebug", "}"] },
+            { "text": "adb でペア設定・接続・インストールする", "lines": ["& $adb pair $Pair $Code", "& $adb connect $Connect", "& $adb -s $Connect install -r $apk"] },
+            { "text": "入れ終わったらアプリを起動する", "lines": ["& $adb -s $Connect shell am start \\", "  -n com.example.tasktablet/.MainActivity"], "stamp": "スクリプト" }
+          ],
+          "ok": ["失敗したところで止まり、次に確かめることを表示する"],
+          "pit": ["adb は ANDROID_HOME か %LOCALAPPDATA%\\Android\\Sdk の platform-tools から探す"],
+          "ref": ["android16-task-app\\install-wifi.ps1"]
+        },
+        {
+          "title": "タブレットを準備して Wi-Fi で入れる",
+          "aim": "タブレットでワイヤレス デバッグを有効にし、PC から 1 行のコマンドで入れて起動を確かめる。",
+          "screen": { "type": "viewer", "title": "設定 - 開発者向けオプション" },
+          "ops": [
+            { "text": "「ビルド番号」を 7 回タップして開発者向けオプションを出す", "checks": ["開発者向けオプション"] },
+            { "text": "ワイヤレス デバッグを ON にし、コードを出す", "checks": ["ワイヤレス デバッグ"], "lines": ["ペア設定コード: 6 桁", "ペア設定用の IP:ポート", "IP アドレスとポート（接続用・別のポート）"] },
+            { "text": "PC で初回のコマンドを打つ", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（android16-task-app）" }, "lines": ["> .\\install-wifi.ps1 -Pair 192.168.1.23:37019 -Code 123456 -Connect 192.168.1.23:41234"] },
+            { "text": "2 回目以降は接続先だけで入れる", "lines": ["> .\\install-wifi.ps1 -Connect 192.168.1.23:41234", "完了: タブレットで「タスク管理」が起動します。"], "stamp": "インストール" }
+          ],
+          "ok": ["タブレットで「タスク管理」が自動で起動し、アプリ一覧にも出る"],
+          "pit": ["接続用ポートはワイヤレス デバッグを入れ直すたびに変わる", "ゲスト用 SSID や AP 分離の Wi-Fi では繋がらない"],
+          "ref": ["android16-task-app\\README.md（タブレットへ入れる手順）", "android16-task-app\\install-wifi.ps1"]
+        },
+        {
+          "title": "README にまとめて git に取り込む",
+          "aim": "できること・入れ方・うまくいかないとき・別の入れ方・開発者向けを README にまとめる。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "うまくいかないときの表を書く", "columns": ["症状", "確認すること"], "rows": [["ペア設定に失敗", "コードは画面を閉じると無効"], ["接続できない", "同じ Wi-Fi か・ポートが最新か"], ["ファイアウォール確認", "プライベートで adb を許可"]] },
+            { "text": "APK を直接コピーして入れる方法も書く", "lines": ["app-debug.apk をファイルアプリから開く", "「不明なアプリのインストール」を一時的に許可"] },
+            { "text": "ファイルごとの役割を書く", "files": ["Task.kt", "TaskStore.kt", "TaskViewModel.kt", "TaskScreen.kt", "install-wifi.ps1"] },
+            { "text": "コミットする", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（android16-task-app）" }, "lines": ["> git add .", "> git commit -m \"Android 16 タブレット向け簡易タスク管理…\"", "+23 files changed, 1319 insertions(+)"], "stamp": "完成" }
+          ],
+          "ok": ["build/ と local.properties がコミットに入っていない"],
+          "pit": ["メニュー名は機種で少し違う。README にその旨を書いておく"],
+          "ref": ["android16-task-app\\README.md", "android16-task-app\\.gitignore"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,217 @@
+{
+  "id": "powerplatform-build-navi",
+  "title": "Power Platform 構築手順ナビ",
+  "category": "ビューアー・開発支援ツール",
+  "kind": "mixed",
+  "summary": "Microsoft Learn の目次・手順ページ・リリース計画を SQL Server に取り込み、seed の手順テンプレートと希望の条件から Power Platform の構築手順書を作る WinForms アプリを作り、シナリオ候補の収集と手順本文の更新まで足した流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "SQL Server 2022 Express", "xUnit", "PowerShell"],
+  "chapters": [
+    {
+      "title": "作るものとデータの形を決める",
+      "steps": [
+        {
+          "title": "2 通りの作り方と希望を決める",
+          "aim": "機能群から選ぶ・シナリオから選ぶの 2 通りで、希望に応じて手順が変わる構築手順書を作る、と決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "手順書の作り方を 2 通りにする", "heading": "■ 作り方", "boxes": [ { "title": "機能群から選ぶ", "text": "15 の機能群", "tone": "blue" }, { "title": "シナリオから選ぶ", "text": "16 シナリオ", "tone": "green" } ] },
+            { "text": "手順を変える希望を 9 つ決める", "heading": "■ 希望（@question）", "lines": ["storage 保存先・users 利用者・device 端末", "env 環境・license ライセンス・notify 通知", "scale 規模・ai AI・onprem オンプレミス接続"] },
+            { "text": "最新仕様の取得はボタンを押したときだけにする", "heading": "■ 方針", "lines": ["取得は 1〜2 分かかるので自動では行わない", "手順書のすべてに出典 URL を残す"], "mark": "自動取得しない", "stamp": "方針決定" }
+          ],
+          "ok": ["2 通りの作り方と 9 つの希望が決まっている"],
+          "pit": ["ライセンスの記載は判断材料。購入前に最新情報で確かめる旨を書く"],
+          "ref": ["powerplatform-build-navi\\README.md", "powerplatform-build-navi\\seed\\20_questions.txt"]
+        },
+        {
+          "title": "手順テンプレートを seed のテキストで書く",
+          "aim": "機能群・希望・手順・シナリオを seed/*.txt に書き、これをマスタの正として起動時に DB へ同期する。",
+          "screen": { "type": "editor", "title": "seed\\33_steps_automate.txt" },
+          "ops": [
+            { "text": "手順を @step で書く", "lines": ["@step CLOUD_FLOW.notify_teams", "phase: 3", "sort: 21", "title: Teams に通知する", "when: notify=teams,both", "doc: power-automate/teams/send-a-message-in-teams", "minutes: 20"] },
+            { "text": "条件は ; で AND、, で OR、!= で否定にする", "lines": ["when: storage=excel;scale=medium,large", "when: users=external;feature=CANVAS_APP"], "mark": "条件式" },
+            { "text": "seed のファイルを分けてそろえる", "screen": { "type": "explorer", "title": "powerplatform-build-navi\\seed" }, "files": ["10_features.txt", "20_questions.txt", "30_steps_common.txt", "31_steps_data.txt", "32_steps_apps.txt", "33_steps_automate.txt", "34_steps_ai_bi.txt", "35_steps_d365.txt", "40_scenarios.txt"] },
+            { "text": "件数を確かめる", "columns": ["種類", "件数"], "rows": [["@feature", "16（共通基盤を含む）"], ["@question", "9"], ["@step", "136"], ["@scenario / @sstep", "16 / 29"]], "stamp": "seed 完成" }
+          ],
+          "ok": ["存在しない機能群・選択肢を書くと同期せずにエラーになる"],
+          "pit": ["doc: には Learn のページキー（ja-jp/ 以降）だけを書く"],
+          "ref": ["powerplatform-build-navi\\seed\\10_features.txt", "powerplatform-build-navi\\seed\\33_steps_automate.txt", "powerplatform-build-navi\\seed\\40_scenarios.txt"]
+        },
+        {
+          "title": "データベースを作る",
+          "aim": "マスタ・最新仕様・シナリオ候補・手順書の表を「無い物だけ作る」SQL で用意し、何度流しても安全にする。",
+          "screen": { "type": "editor", "title": "db\\01_schema.sql" },
+          "ops": [
+            { "text": "seed を写すマスタの表を作る", "lines": ["CREATE TABLE dbo.m_feature", "CREATE TABLE dbo.m_question", "CREATE TABLE dbo.m_choice", "CREATE TABLE dbo.m_rule", "CREATE TABLE dbo.m_step", "CREATE TABLE dbo.m_scenario"] },
+            { "text": "最新仕様を入れる表を作る", "lines": ["CREATE TABLE dbo.t_spec_run", "CREATE TABLE dbo.t_doc_page", "CREATE TABLE dbo.t_doc_step", "CREATE TABLE dbo.t_release_feature", "CREATE TABLE dbo.t_learn_module"] },
+            { "text": "スクリプトで流す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（powerplatform-build-navi）" }, "lines": ["> powershell -ExecutionPolicy Bypass -File build\\setup-database.ps1", "接続先: .\\SQLEXPRESS", "+作成された表:"], "stamp": "PpBuildNaviDb" }
+          ],
+          "ok": ["2 回流してもエラーにならない"],
+          "pit": ["SQL は BOM なし UTF-8。sqlcmd に -f 65001 を付けないと構文エラーになる"],
+          "ref": ["powerplatform-build-navi\\db\\01_schema.sql", "powerplatform-build-navi\\build\\setup-database.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "Core を作る",
+      "steps": [
+        {
+          "title": "seed を読み、整合性を検査して同期する",
+          "aim": "seed/*.txt を解析して DB に同期し、書式違い・重複・存在しない参照があれば同期せずに知らせる。",
+          "screen": { "type": "editor", "title": "src\\PpNavi.Core\\Seed\\SeedParser.cs" },
+          "ops": [
+            { "text": "@ で始まる行ごとに項目を区切って読む", "files": ["SeedParser.cs", "SeedLoader.cs"] },
+            { "text": "条件式を解釈する", "screen": { "type": "editor", "title": "src\\PpNavi.Core\\Generation\\Condition.cs" }, "lines": ["public static Condition Parse(string? expression)", "public bool Evaluate(", "    IReadOnlyDictionary<string, string> choices,", "    IReadOnlySet<string> features)"] },
+            { "text": "内容が変わっていれば起動時に同期する", "lines": ["m_seed_info に読み込んだ seed の情報を残す", "［ツール］→［手順テンプレートを seed から読み直す］"], "style": "bullets", "stamp": "同期" }
+          ],
+          "ok": ["SeedTests で全ファイルが誤りなく読める"],
+          "pit": ["誤りがあるまま同期すると、手順書に穴があく。必ず全体を検査してから入れる"],
+          "ref": ["powerplatform-build-navi\\src\\PpNavi.Core\\Seed\\SeedLoader.cs", "powerplatform-build-navi\\src\\PpNavi.Core\\Generation\\Condition.cs", "powerplatform-build-navi\\tests\\PpNavi.Tests\\SeedTests.cs"]
+        },
+        {
+          "title": "Microsoft Learn から最新仕様を取り込む",
+          "aim": "認証不要の公開情報 4 種を取得し、1 か所で失敗しても止めずに続けて、取込の結果と差分を記録する。",
+          "screen": { "type": "editor", "title": "src\\PpNavi.Core\\Spec\\SpecFetcher.cs" },
+          "ops": [
+            { "text": "取得元を 4 つにする", "columns": ["内容", "件数（09-23）"], "rows": [["目次 toc.json（19 か所）", "9,875 ページ"], ["手順ページの本文", "137 ページ"], ["リリース計画", "1,253 件"], ["Learn モジュール", "1,241 件"]] },
+            { "text": "取得元ごとに解析する", "files": ["TocParser.cs", "PageParser.cs", "ReleasePlanParser.cs", "CatalogParser.cs"] },
+            { "text": "結果を 4 通りで記録する", "screen": { "type": "editor", "title": "src\\PpNavi.Core\\Services\\SpecUpdateService.cs" }, "boxes": [ { "title": "成功", "tone": "green" }, { "title": "一部失敗", "tone": "orange" }, { "title": "失敗", "tone": "red" }, { "title": "中止", "tone": "gray" } ] },
+            { "text": "リリース計画は全ページそろったときだけ反映する", "lines": ["途中までの取得で既存データを消さない"], "style": "plain", "mark": "部分取得で消さない", "stamp": "取込" }
+          ],
+          "ok": ["前回からの差分（新規・削除・更新）が出る"],
+          "pit": ["手順ページは ms.date・見出し・番号付き手順だけを取り出す"],
+          "ref": ["powerplatform-build-navi\\src\\PpNavi.Core\\Spec\\SpecFetcher.cs", "powerplatform-build-navi\\src\\PpNavi.Core\\Spec\\TocParser.cs", "powerplatform-build-navi\\src\\PpNavi.Core\\Services\\SpecUpdateService.cs"]
+        },
+        {
+          "title": "希望から手順書を組み立てる",
+          "aim": "選んだ機能群と希望で手順を絞り、必要な機能群を自動で足し、最新仕様と照合した注意を冒頭に出す。",
+          "screen": { "type": "editor", "title": "src\\PpNavi.Core\\Generation\\GuideBuilder.cs" },
+          "ops": [
+            { "text": "章立てを決める", "boxes": [ { "title": "事前準備", "tone": "gray" }, { "title": "機能群ごとの構築・設定", "tone": "blue" }, { "title": "テストと展開", "tone": "green" }, { "title": "運用と保守", "tone": "orange" }, { "title": "付録", "text": "リリース計画・学習・参照文書", "tone": "purple" } ], "flow": true },
+            { "text": "希望や前提から機能群を自動で足す", "columns": ["きっかけ", "足す機能群"], "rows": [["保存先 Dataverse", "Dataverse"], ["モデル駆動型", "Dataverse"], ["社外利用", "Power Pages"], ["3 環境", "ALM"]] },
+            { "text": "参照ページを最新の目次と照合する", "lines": ["!目次から消えた → 「仕様変更」", "?前回取込以降に更新 → 「更新」"], "style": "plain" },
+            { "text": "注意ルールを冒頭で指摘する", "lines": ["M365 の範囲なのに Premium の要素", "Excel で中規模以上", "社外利用なのにキャンバス アプリ"], "style": "bullets", "stamp": "手順書" }
+          ],
+          "ok": ["経費精算のシナリオで 6 章 40 手順・約 23 時間になる"],
+          "pit": ["自動で足した機能群は、作る前に画面で見せる（気づかず手順が増えないように）"],
+          "ref": ["powerplatform-build-navi\\src\\PpNavi.Core\\Generation\\GuideBuilder.cs", "powerplatform-build-navi\\src\\PpNavi.Core\\Generation\\FeatureGuesser.cs", "powerplatform-build-navi\\samples\\02_シナリオ_経費精算の申請承認.md"]
+        },
+        {
+          "title": "手順書を 3 形式で書き出す",
+          "aim": "同じ手順書を HTML・Markdown・テキストで保存し、各手順に公式ドキュメントのリンクと最終更新日を付ける。",
+          "screen": { "type": "editor", "title": "src\\PpNavi.Core\\Export\\HtmlExporter.cs" },
+          "ops": [
+            { "text": "書き出しを 3 つ用意する", "files": ["HtmlExporter.cs", "MarkdownExporter.cs", "TextExporter.cs", "BodyLines.cs"] },
+            { "text": "各手順に入れるものをそろえる", "lines": ["操作・確認ポイント・作業時間の目安", "公式ドキュメントへのリンク（最終更新日付き）", "公式手順の抜粋"], "style": "bullets" },
+            { "text": "実物を samples に残す", "screen": { "type": "explorer", "title": "powerplatform-build-navi\\samples" }, "files": ["01_機能群から_キャンバスアプリとクラウドフロー.html", "02_シナリオ_経費精算の申請承認.md", "03_シナリオ_請求書の読み取り.txt", "04_シナリオ_Dynamics365問い合わせ管理.html", "05_公開事例から追加したシナリオ_U0001.md"], "stamp": "3 形式" }
+          ],
+          "ok": ["3 形式とも同じ章数・手順数になる"],
+          "pit": ["抜粋は社内の参照用の要約。全文を写さない"],
+          "ref": ["powerplatform-build-navi\\src\\PpNavi.Core\\Export\\MarkdownExporter.cs", "powerplatform-build-navi\\tests\\PpNavi.Tests\\ExporterTests.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（① 〜 ⑤）",
+      "steps": [
+        {
+          "title": "Designer を使わずにタブを組み立てる",
+          "aim": "取込・作成・閲覧・検索のタブをコードで組み、① のボタンで最新仕様を取り込めるようにする。",
+          "screen": { "type": "viewer", "title": "Power Platform 構築手順ナビ" },
+          "ops": [
+            { "text": "タブを並べる", "boxes": [ { "title": "① 最新仕様の取込", "tone": "blue" }, { "title": "② 機能群から選ぶ", "tone": "green" }, { "title": "③ シナリオから選ぶ", "tone": "green" }, { "title": "④ 構築手順書", "tone": "purple" }, { "title": "⑤ 最新仕様を調べる", "tone": "gray" } ] },
+            { "text": "① で最新仕様を取り込む", "screen": { "type": "viewer", "title": "① 最新仕様の取込" }, "button": "最新仕様をダウンロードして構築", "click": "クリック" },
+            { "text": "取得元ごとの進み具合と履歴を出す", "progress": "取込（1〜2 分）" },
+            { "text": "接続先は appsettings.json か環境変数で変える", "lines": ["PPNAVI_CONNECTION"], "style": "plain", "stamp": "取込完了" }
+          ],
+          "ok": ["取込の履歴とログが ① に残る"],
+          "pit": ["画面の名称は製品の更新で変わる。手順書の公式リンクを併せて見る"],
+          "ref": ["powerplatform-build-navi\\src\\PpNavi.App\\MainForm.cs", "powerplatform-build-navi\\src\\PpNavi.App\\Views\\SpecUpdateView.cs", "powerplatform-build-navi\\src\\PpNavi.App\\appsettings.json"]
+        },
+        {
+          "title": "希望を選んで手順書を作る",
+          "aim": "② で機能群にチェックして希望を選び、③ ではシナリオを選ぶと初期値が入るようにして、作る前に規模を見せる。",
+          "screen": { "type": "viewer", "title": "③ シナリオから選ぶ" },
+          "ops": [
+            { "text": "シナリオを選ぶと希望の初期値が橙色で入る", "fields": [ { "label": "シナリオ", "value": "経費精算の申請・承認" }, { "label": "保存先", "value": "SharePoint リスト" }, { "label": "通知", "value": "Microsoft Teams" } ] },
+            { "text": "希望を変える（規模を中規模に）", "fields": [ { "label": "利用規模", "value": "中規模（50〜300 名）" } ] },
+            { "text": "作る前に章数・手順数・時間を確かめる", "lines": ["6 章 40 手順 / 約 23 時間"], "style": "plain" },
+            { "text": "［構築手順を作成］を押し、④ で開く", "button": "構築手順を作成", "screen": { "type": "viewer", "title": "④ 構築手順書" }, "lines": ["HTML / Markdown / テキストで保存", "既定のブラウザーで開く"], "style": "bullets", "stamp": "作成" }
+          ],
+          "ok": ["シナリオ固有の手順（リストの列設計・承認経路など）が入る"],
+          "pit": ["シナリオの初期値のまま作ると、自社の規模や通知先と合わないことがある"],
+          "ref": ["powerplatform-build-navi\\src\\PpNavi.App\\Views\\ScenarioSelectView.cs", "powerplatform-build-navi\\src\\PpNavi.App\\Views\\FeatureSelectView.cs", "powerplatform-build-navi\\src\\PpNavi.App\\Controls\\WishPanel.cs"]
+        }
+      ]
+    },
+    {
+      "title": "公開情報からシナリオを足す（⑥）",
+      "steps": [
+        {
+          "title": "シナリオ候補を集めて任意で追加する",
+          "aim": "公開シナリオ集・Learn 検索・任意の URL から候補を集め、出典つきで必要なものだけをシナリオに加える。",
+          "screen": { "type": "viewer", "title": "⑥ シナリオ候補（公開情報）" },
+          "ops": [
+            { "text": "3 つの探し方を用意する", "columns": ["探し方", "取得先"], "rows": [["公開シナリオ集", "architecture・guidance の目次"], ["Learn を検索", "api/search（上位 50 件）"], ["URL を候補に加える", "利用者が見つけたページ"]] },
+            { "text": "公開シナリオ集から集める", "button": "公開シナリオ集から集める", "lines": ["74 件（約 5 秒）"], "style": "plain" },
+            { "text": "候補ごとに出典を記録する", "lines": ["出典 URL・取得元名・最終更新日", "見つけた日時・検索キーワード"], "style": "bullets" },
+            { "text": "選んだ候補を直して追加する", "button": "シナリオとして追加", "lines": ["u_scenario に U0001 として入る"], "style": "plain", "stamp": "追加" }
+          ],
+          "ok": ["③ に「（追加）」付きで並び、出典リンクが出る", "集め直しても追加済み・除外の状態が保たれる"],
+          "pit": ["追加分は seed と別の表に入れる。seed を更新しても消えないように"],
+          "ref": ["powerplatform-build-navi\\src\\PpNavi.Core\\Services\\ScenarioCandidateService.cs", "powerplatform-build-navi\\src\\PpNavi.App\\Views\\ScenarioCandidateView.cs", "powerplatform-build-navi\\samples\\05_公開事例から追加したシナリオ_U0001.md"]
+        }
+      ]
+    },
+    {
+      "title": "手順の本文を更新する（⑦）",
+      "steps": [
+        {
+          "title": "公式手順の変化を見つけて本文を更新する",
+          "aim": "手順が参照する約 140 ページを取り直して番号付き手順のハッシュで比べ、変わった手順の本文を公式の最新手順で更新する。",
+          "screen": { "type": "viewer", "title": "⑦ 手順の内容更新" },
+          "ops": [
+            { "text": "最新を取得して差分を確かめる", "button": "MS Learn から最新を取得して差分を確認", "progress": "約 10〜70 秒" },
+            { "text": "状態を 4 つで出す", "columns": ["状態", "扱い"], "rows": [["?公式が更新された", "要確認"], ["!目次から削除", "要確認"], ["+最新と一致", "そのまま"], ["公式本文が未取得", "取り直す"]] },
+            { "text": "下書きを選び、手で直して保存する", "checks": ["公式手順を追記（seed＋公式）", "-公式手順で置き換え"], "button": "この内容で更新" },
+            { "text": "履歴と確認の基準を DB に残す", "screen": { "type": "editor", "title": "db\\01_schema.sql" }, "lines": ["CREATE TABLE dbo.t_step_review", "CREATE TABLE dbo.t_step_update"], "stamp": "本文を更新" }
+          ],
+          "ok": ["手順書に「公式の最新手順を反映」の印と反映日が付く", "［seed の内容に戻す］で元に戻せる"],
+          "pit": ["最終更新日だけの変化は変更扱いにしない（番号付き手順と見出しで比べる）", "二重に実行しないよう、取得中はボタンを止める"],
+          "ref": ["powerplatform-build-navi\\src\\PpNavi.Core\\Services\\StepContentService.cs", "powerplatform-build-navi\\src\\PpNavi.App\\Views\\StepContentView.cs", "powerplatform-build-navi\\src\\PpNavi.Core\\Repositories\\StepUpdateRepository.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "テストと画面の通し検証を流す",
+          "aim": "通常はネットワークに出ない 223 件のテストと、実通信のテスト、画面操作だけで ① 〜 ⑦ を通す検証を流す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（powerplatform-build-navi）" },
+          "ops": [
+            { "text": "テストを流す（DB は PpBuildNaviDb_Test を自動作成）", "lines": ["> dotnet test tests\\PpNavi.Tests"], "progress": "テスト 223 件" },
+            { "text": "本物の Microsoft から取得して参照ページの実在を確かめる", "lines": ["> $env:PPNAVI_LIVE=1", "> dotnet test tests\\PpNavi.Tests --filter LiveSpecTests"] },
+            { "text": "画面操作だけで ① 〜 ⑦ を通して撮影する", "lines": ["> powershell -ExecutionPolicy Bypass -File build\\ui-e2e.ps1"] },
+            { "text": "撮った画面を確かめる", "screen": { "type": "explorer", "title": "build\\screenshots" }, "files": ["01d_最新仕様の取込_取込後.png", "02b_機能群から選ぶ_選択後.png", "03b_シナリオから選ぶ_経費精算_規模変更.png", "04d_構築手順書_更新した手順を含む.png", "06e_シナリオ候補_追加完了.png", "07c_手順の内容更新_更新後.png"], "stamp": "通し検証" }
+          ],
+          "ok": ["223 件すべて合格", "ui-e2e で ① 〜 ⑦ の画面がそろう"],
+          "pit": ["取込を省くときは ui-e2e.ps1 -SkipDownload を付ける"],
+          "ref": ["powerplatform-build-navi\\tests\\PpNavi.Tests\\GuideBuilderTests.cs", "powerplatform-build-navi\\tests\\PpNavi.Tests\\LiveSpecTests.cs", "powerplatform-build-navi\\build\\ui-e2e.ps1"]
+        },
+        {
+          "title": "発行してショートカットを作る",
+          "aim": "Release で build\\publish に発行し、デスクトップにショートカットを置いて起動できるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（powerplatform-build-navi）" },
+          "ops": [
+            { "text": "発行とショートカット作成をまとめて行う", "lines": ["> powershell -ExecutionPolicy Bypass -File build\\create-shortcut.ps1"] },
+            { "text": "スクリプトの中で発行する", "screen": { "type": "editor", "title": "build\\create-shortcut.ps1" }, "lines": ["& dotnet publish $project -c Release -o $publish --nologo -v q", "$linkPath = Join-Path $desktop \"$Name.lnk\""] },
+            { "text": "発行先に seed も入っていることを確かめる", "screen": { "type": "explorer", "title": "build\\publish" }, "files": ["PpNavi.App.exe", "appsettings.json", "Designer.ico", "seed/"], "stamp": "配布" }
+          ],
+          "ok": ["ショートカットから起動し、① で取込できる"],
+          "pit": ["seed は発行先にも置く。起動時にここから DB へ同期する"],
+          "ref": ["powerplatform-build-navi\\build\\create-shortcut.ps1", "powerplatform-build-navi\\build\\publish\\appsettings.json"]
+        }
+      ]
+    }
+  ]
+}

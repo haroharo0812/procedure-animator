@@ -1,0 +1,283 @@
+{
+  "id": "code-security-auditor",
+  "title": "コードセキュリティ検証（CodeSecAudit）",
+  "category": "ビューアー・開発支援ツール",
+  "kind": "mixed",
+  "summary": "AI が作ったものを含む C# WinForms + SQL Server のプログラムを、信頼できる発行者の最新データで見直すルールで 5 段階に検証し、確認結果レポート・担保報告書・AI 修正指示を出すアプリを、事前調査からインストーラーと機能仕様書まで作った流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "SQL Server 2022 Express", "xUnit", "PowerShell", "Python"],
+  "chapters": [
+    {
+      "title": "事前調査と決まりを作る",
+      "steps": [
+        {
+          "title": "取得元と AI 生成コードのリスクを調べる",
+          "aim": "実行時に取りに行く取得元が HTTPS・認証不要で取れるかを確かめ、AI 生成コードに多い危険と公式の指針を集める。",
+          "screen": { "type": "doc", "title": "docs\\事前調査メモ.md" },
+          "ops": [
+            { "text": "章立てを決める", "lines": ["0. 実行時取得エンドポイント一覧(検証結果)", "A. 実行時に取得するエンドポイントの詳細", "B. AI 生成コードのセキュリティリスク", "C. .NET / WinForms / SQL Server 固有の指針", "D. 実装メモ(パーサー作成用の要点)", "E. 未確認事項の一覧"] },
+            { "text": "取得元を発行者ごとに並べる", "columns": ["取得元", "発行者"], "rows": [["KEV", "米国 CISA"], ["CWE Top 25（2025）", "MITRE"], ["OWASP Top 10:2025", "OWASP Foundation"], ["NuGet 脆弱性フィード", "nuget.org / GitHub"], ["endoflife.date", "各ベンダーの公式を集約"], ["NVD CVE API 2.0", "米国 NIST"]] },
+            { "text": "全部で 11 の取得元にする", "lines": ["＋ .NET のセキュリティ規則・リリース・SYSLIB", "＋ OpenSSF のガイド・C# の版の歴史"], "style": "plain", "mark": "2026-10-17 に取得を確認", "stamp": "11 取得元" }
+          ],
+          "ok": ["どの取得元も HTTPS・認証不要で取れることを確かめている"],
+          "pit": ["取れなかったことや食い違いは「未確認事項の一覧」に残す"],
+          "ref": ["code-security-auditor\\docs\\事前調査メモ.md"]
+        },
+        {
+          "title": "判定の決まりを決める",
+          "aim": "未対応の重さと実施できた段階から、合格・条件付き合格・判定保留・不合格を決め、黙って合格にしない。",
+          "screen": { "type": "editor", "title": "src\\CodeSecAudit.Core\\Services\\VerdictEvaluator.cs" },
+          "ops": [
+            { "text": "判定の順番を決める", "columns": ["判定", "条件"], "rows": [["!不合格", "高以上の未対応が 1 件でも"], ["?判定保留", "必須の段階を実施できていない"], ["条件付き合格", "中以上の未対応・リスク受容"], ["+合格", "上のどれにも当たらない"]] },
+            { "text": "必須の段階を決める", "boxes": [{ "title": "ビルド解析", "tone": "blue" }, { "title": "成果物の検査", "tone": "blue" }, { "title": "依存パッケージ", "tone": "blue" }], "mark": "できなければ担保できない" },
+            { "text": "例外にした指摘の扱いを決める", "note": { "title": "誤検知・リスク受容", "text": "件数に数えないが、理由と承認者と期限をレポートに必ず載せる", "tone": "orange" }, "stamp": "判定の決まり" }
+          ],
+          "ok": ["4 つの判定の条件が設計書と README で一致している"],
+          "pit": ["静的検証の限界（分からないこと）をどのレポートにも必ず書く"],
+          "ref": ["code-security-auditor\\src\\CodeSecAudit.Core\\Services\\VerdictEvaluator.cs", "code-security-auditor\\docs\\設計書.md"]
+        }
+      ]
+    },
+    {
+      "title": "土台を作る",
+      "steps": [
+        {
+          "title": "ソリューションと DB を作る",
+          "aim": "Core・App・Tests の 3 プロジェクトを作り、ルール・トレンド・検証結果を入れる CodeSecAuditDb を sqlcmd で作る。",
+          "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\code-security-auditor" },
+          "ops": [
+            { "text": "3 プロジェクトをソリューションにまとめる", "lines": ["CodeSecAudit.sln", "  src/CodeSecAudit.Core/", "  src/CodeSecAudit.App/", "  tests/CodeSecAudit.Tests/", "db/01_schema.sql", "build/setup-database.ps1"] },
+            { "text": "表を作る", "screen": { "type": "editor", "title": "db\\01_schema.sql" }, "lines": ["CREATE TABLE dbo.m_rule", "CREATE TABLE dbo.t_rule_history", "CREATE TABLE dbo.m_trend_source", "CREATE TABLE dbo.t_rule_proposal", "CREATE TABLE dbo.t_scan", "CREATE TABLE dbo.t_finding", "CREATE TABLE dbo.t_suppression", "CREATE TABLE dbo.t_cve"], "style": "code", "mark": "全部で 23 表" },
+            { "text": "sqlcmd で流す（何度流しても安全）", "screen": { "type": "terminal", "title": "Windows PowerShell（code-security-auditor）" }, "lines": ["> powershell -ExecutionPolicy Bypass -File build\\setup-database.ps1", "  sqlcmd -S $Server -E -f 65001 -b -i $target"], "stamp": "CodeSecAuditDb" }
+          ],
+          "ok": ["sys.tables に 23 表が並ぶ"],
+          "pit": ["sqlcmd が無いと止まる。SQL Server Command Line Utilities を入れる"],
+          "ref": ["code-security-auditor\\CodeSecAudit.sln", "code-security-auditor\\db\\01_schema.sql", "code-security-auditor\\build\\setup-database.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "検証エンジンを作る",
+      "steps": [
+        {
+          "title": "コメントと文字列を見分ける",
+          "aim": "C# のコメント・文字列・補間・生文字列を見分けて伏せ、ルールが「コードの部分」だけに当たるようにする。",
+          "screen": { "type": "editor", "title": "src\\CodeSecAudit.Core\\Analysis\\CSharpMasker.cs" },
+          "ops": [
+            { "text": "文字列リテラルの位置と補間の穴を記録する", "lines": ["/// 文字列リテラル 1 つ分の位置と中身。", "/// HoleCount: 補間の穴 {式} の数。", "///   0 なら中身はすべて固定の文字。"], "style": "code" },
+            { "text": "伏せても行・列がずれないようにする", "lines": ["/// マスク済みのソース。元の文字数と改行位置を", "/// 保っているので、元のソースの行・列に", "/// そのまま戻せる。"], "style": "code", "mark": "指摘の行番号が正しい" },
+            { "text": "SQL スクリプトにも同じ仕組みを作る", "files": ["CSharpMasker.cs", "ScriptMasker.cs", "SourceScanner.cs"], "stamp": "マスカー" }
+          ],
+          "ok": ["コメントの中の危険な語では指摘が出ない（テストで確かめる）"],
+          "pit": ["生文字列（\"\"\"…\"\"\"）を見落とすと、その後ろ全部がずれる"],
+          "ref": ["code-security-auditor\\src\\CodeSecAudit.Core\\Analysis\\CSharpMasker.cs", "code-security-auditor\\tests\\CodeSecAudit.Tests\\MaskerTests.cs"]
+        },
+        {
+          "title": "ルールと組み込み解析器を作る",
+          "aim": "各ルールに CWE・OWASP・CA 番号・直し方・AI への指示を持たせ、正規表現で拾えないものは解析器で調べる。",
+          "screen": { "type": "editor", "title": "src\\CodeSecAudit.Core\\Rules\\BuiltInCatalog.cs" },
+          "ops": [
+            { "text": "ルールに分類と出典の番号を持たせる", "columns": ["ID", "CWE", "CA"], "rows": [["CSA-SQL-001", "CWE-89", "CA2100;CA3001"], ["CSA-CMD-001", "CWE-78", "CA3006"], ["CSA-PTH-001", "CWE-22", "CA3003"], ["CSA-DES-001", "CWE-502", "CA2300 ほか"]] },
+            { "text": "SQL インジェクションは実行する側から調べる", "screen": { "type": "editor", "title": "src\\CodeSecAudit.Core\\Rules\\Analyzers\\SqlInjectionAnalyzer.cs" }, "lines": ["/// AI が書いた ADO.NET のコードで最も多い危険。", "/// SqlCommand・CommandText・FromSqlRaw・", "/// Dapper などを起点に、渡している式を調べる"], "style": "code" },
+            { "text": "解析器を用意する", "boxes": [{ "title": "SQL インジェクション", "tone": "red" }, { "title": "秘密情報", "tone": "orange" }, { "title": "パスワード欄", "tone": "orange" }, { "title": "PBKDF2", "tone": "blue" }, { "title": "空の catch・TODO", "tone": "gray" }] },
+            { "text": "同梱のルールを 125 本にする", "lines": ["インジェクション・デシリアライズ・弱い暗号", "通信・秘密情報・SQL Server・サプライチェーン"], "style": "plain", "stamp": "125 本" }
+          ],
+          "ok": ["どのルールにも CWE・直し方・AI への修正指示がある"],
+          "pit": ["利用者が書く正規表現は 2 秒で打ち切る（ReDoS で固まらない）"],
+          "ref": ["code-security-auditor\\src\\CodeSecAudit.Core\\Rules\\BuiltInCatalog.cs", "code-security-auditor\\src\\CodeSecAudit.Core\\Rules\\Analyzers\\SqlInjectionAnalyzer.cs"]
+        },
+        {
+          "title": "セキュリティ解析つきでビルドする",
+          "aim": "対象を dotnet build で Microsoft のセキュリティ規則を全部有効にしてビルドし、CA・NU・SYSLIB の診断を拾う。",
+          "screen": { "type": "editor", "title": "src\\CodeSecAudit.Core\\Build\\BuildVerifier.cs" },
+          "ops": [
+            { "text": "ビルドに付ける設定を決める", "lines": ["-p:EnableNETAnalyzers=true", "-p:AnalysisModeSecurity=All", "-p:RunAnalyzersDuringBuild=true", "-p:NuGetAudit=true", "-p:NuGetAuditMode=all", "-p:NuGetAuditLevel=low"], "style": "code" },
+            { "text": "引数はシェルを通さずに渡す", "lines": ["// 引数は ArgumentList で 1 つずつ渡す", "start.ArgumentList.Add(argument);"], "style": "code", "mark": "パスの記号で注入されない" },
+            { "text": "成果物と obj は一時フォルダーに出す", "note": { "title": "対象を汚さない", "text": "ビルドは対象の MSBuild 処理を実行する。出どころの分からないソースではビルドを切る", "tone": "orange" }, "stamp": "ビルド解析" }
+          ],
+          "ok": ["対象のフォルダーに bin・obj が増えない"],
+          "pit": ["一時フォルダー名は Directory.CreateTempSubdirectory で作る（CWE-377）"],
+          "ref": ["code-security-auditor\\src\\CodeSecAudit.Core\\Build\\BuildVerifier.cs"]
+        },
+        {
+          "title": "成果物と依存パッケージを調べる",
+          "aim": "ビルド後の EXE・DLL をメタデータから読み、依存パッケージを NuGet の脆弱性フィードと実在で照合する。",
+          "screen": { "type": "editor", "title": "src\\CodeSecAudit.Core\\Binary\\AssemblyInspector.cs" },
+          "ops": [
+            { "text": "成果物を実行せずに読む", "lines": ["/// ビルド後のプログラムそのものを調べる。", "/// 「本当に配布物に入っているか」を確かめる段階。"], "style": "code", "boxes": [{ "title": "SHA-256", "tone": "gray" }, { "title": "参照 API", "text": "BinaryFormatter・MD5", "tone": "red" }, { "title": "埋め込み文字列", "text": "パスワード入り接続文字列", "tone": "orange" }, { "title": "Debug・署名", "tone": "blue" }] },
+            { "text": "脆弱性フィードを取り込んで保存する", "screen": { "type": "editor", "title": "src\\CodeSecAudit.Core\\Dependencies\\DependencyChecker.cs" }, "lines": ["/// https://api.nuget.org/v3/vulnerabilities/index.json", "/// 索引 → base / update の 2 ページ。", "/// 検証時は保存済みのデータで照合する。"], "style": "code" },
+            { "text": "存在しないパッケージ名も調べる", "note": { "title": "AI が作り出した名前", "text": "nuget.org に無い名前・綴り違いを指摘する", "tone": "red" }, "stamp": "成果物・依存" }
+          ],
+          "ok": ["推移的な依存（deps.json）も照合される"],
+          "pit": ["update ページは仕様では配列だが、実物は {} のこともある"],
+          "ref": ["code-security-auditor\\src\\CodeSecAudit.Core\\Binary\\AssemblyInspector.cs", "code-security-auditor\\src\\CodeSecAudit.Core\\Dependencies\\DependencyChecker.cs"]
+        }
+      ]
+    },
+    {
+      "title": "トレンドでルールを見直す",
+      "steps": [
+        {
+          "title": "取得元から最新情報を取り込む",
+          "aim": "11 の取得元から HTTPS だけで取り込み、取り込んだ時点・件数を記録する。",
+          "screen": { "type": "editor", "title": "src\\CodeSecAudit.Core\\Trends\\WebFetcher.cs" },
+          "ops": [
+            { "text": "HTTPS 以外は取らない", "lines": ["EnsureHttps(url);", "EnsureHttps(response.RequestMessage?", "    .RequestUri?.ToString() ?? url);"], "style": "code", "mark": "リダイレクト後も確かめる" },
+            { "text": "① の STEP 1 で取り込む", "screen": { "type": "viewer", "title": "コードセキュリティ検証 - ① トレンドの取り込み" }, "button": "STEP 1　最新の情報を取得して見直し案を作る", "progress": "取り込み" },
+            { "text": "NVD の API キーは環境変数からだけ読む", "lines": ["NVD_API_KEY（任意・保存しない）"], "style": "plain", "stamp": "STEP 1" }
+          ],
+          "ok": ["取得元ごとに取り込んだ件数と日時が残る"],
+          "pit": ["API キーを DB・設定ファイル・URL・ログに書かない"],
+          "ref": ["code-security-auditor\\src\\CodeSecAudit.Core\\Trends\\WebFetcher.cs", "code-security-auditor\\src\\CodeSecAudit.Core\\Services\\TrendService.cs"]
+        },
+        {
+          "title": "見直し案を作って人が選ぶ",
+          "aim": "取り込んだ傾向と今のルールを突き合わせて見直し案を作り、反映するかどうかは人が STEP 2 で選ぶ。",
+          "screen": { "type": "editor", "title": "src\\CodeSecAudit.Core\\Trends\\TrendAnalyzer.cs" },
+          "ops": [
+            { "text": "案の作り方を決める", "columns": ["根拠", "見直し案"], "rows": [["KEV の上位 CWE", "重大度を 1 段上げる"], ["CWE Top 25 の上位", "重大度を 1 段上げる"], ["OWASP Top 10:2025", "分類を最新に合わせる"], ["CA ルール 94 件", "無い規則を追加"], ["SYSLIB の一覧", "廃止 API を検出に足す"]] },
+            { "text": "STEP 2 で反映する案を選ぶ", "screen": { "type": "viewer", "title": "コードセキュリティ検証 - ① STEP 2" }, "columns": ["選ぶ", "見直し案"], "rows": [["✓", "重大度の見直し"], ["", "ルールの追加"]], "button": "STEP 2　選んだ案をルールに反映" },
+            { "text": "変更をすべて履歴に残す", "lines": ["dbo.t_rule_history"], "style": "plain", "stamp": "人が決める" }
+          ],
+          "ok": ["案ごとに根拠の取得元と数字が説明に書いてある"],
+          "pit": ["勝手にルールを変えない。変えるのは人が選んだ案だけ"],
+          "ref": ["code-security-auditor\\src\\CodeSecAudit.Core\\Trends\\TrendAnalyzer.cs", "code-security-auditor\\src\\CodeSecAudit.App\\Views\\TrendView.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面とレポートを作る",
+      "steps": [
+        {
+          "title": "① → ⑦ のタブで進む画面を作る",
+          "aim": "トレンドの取り込みから稼働環境まで、7 つのタブを順に進めば検証が終わるようにする。",
+          "screen": { "type": "editor", "title": "src\\CodeSecAudit.App\\Forms\\MainForm.cs" },
+          "ops": [
+            { "text": "タブを順に足す", "lines": ["AddTab(\"① トレンドの取り込み\", new TrendView(…));", "AddTab(\"② 検証ルールの定義\", new RuleView(…));", "AddTab(\"③ 検証の実行\", new RunView(…));", "AddTab(\"④ 検証結果\", new ResultView(…));", "AddTab(\"⑤ レポート・AI 修正指示\", …);", "AddTab(\"⑥ 履歴と例外\", new HistoryView(…));", "AddTab(\"⑦ 稼働環境（OS・DB）\", …);"], "style": "code" },
+            { "text": "③ で 5 段階の検証を走らせる", "screen": { "type": "stage", "title": "検証の 5 段階" }, "boxes": [{ "title": "ソースコード", "tone": "blue" }, { "title": "ビルド解析", "tone": "blue" }, { "title": "ビルド成果物", "tone": "blue" }, { "title": "依存パッケージ", "tone": "blue" }, { "title": "稼働環境", "tone": "gray" }], "flow": true },
+            { "text": "④ で誤検知を例外にする", "screen": { "type": "dialog", "title": "誤検知として登録" }, "fields": [{ "label": "理由（10 文字以上）", "value": "テスト用の固定値で本番では使わない" }, { "label": "承認者", "value": "" }], "checks": ["期限を付ける:"], "button": "登録", "stamp": "判定がその場で変わる" }
+          ],
+          "ok": ["例外を登録すると ④ の判定がすぐ変わる"],
+          "pit": ["対象フォルダーの外は開かない。.cs はメモ帳で開く（関連付けで実行しない）"],
+          "ref": ["code-security-auditor\\src\\CodeSecAudit.App\\Forms\\MainForm.cs", "code-security-auditor\\src\\CodeSecAudit.App\\Views\\ResultView.cs"]
+        },
+        {
+          "title": "3 種類のレポートを書き出す",
+          "aim": "確認結果レポート・担保報告書・AI 修正指示を書き出し、秘密の写り込みと XSS を防ぐ。",
+          "screen": { "type": "explorer", "title": "samples\\reports\\1_VulnerableWinFormsApp" },
+          "ops": [
+            { "text": "書き出すファイルを決める", "files": ["…_セキュリティ確認結果レポート_….html", "…_セキュリティ確認結果レポート_….md", "…_セキュリティ担保報告書_….html", "…_AI修正指示_….md"] },
+            { "text": "担保報告書に成果物の SHA-256 と承認欄を入れる", "note": { "title": "担保の宣言", "text": "合格・条件付き合格のときだけ。それ以外は担保できない理由を書く", "tone": "green" } },
+            { "text": "HTML はスクリプトを禁止する", "screen": { "type": "editor", "title": "src\\CodeSecAudit.Core\\Reporting\\HtmlReportWriter.cs" }, "lines": ["<meta http-equiv=\"Content-Security-Policy\"", "  content=\"default-src 'none';", "  style-src 'unsafe-inline'; img-src data:\">"], "style": "code" },
+            { "text": "抜粋の秘密らしい値は伏せる", "lines": ["1 行の抜粋と前後のコードの秘密を伏せる", "指紋は行をハッシュにして保存"], "style": "bullets", "stamp": "レポート" }
+          ],
+          "ok": ["レポートに「この検証で分からないこと」が載っている"],
+          "pit": ["指摘の抜粋にパスワードがそのまま写ると、レポート自体が漏えい元になる"],
+          "ref": ["code-security-auditor\\src\\CodeSecAudit.Core\\Reporting\\HtmlReportWriter.cs", "code-security-auditor\\src\\CodeSecAudit.Core\\Reporting\\MarkdownReportWriter.cs"]
+        },
+        {
+          "title": "コマンドで CI から使えるようにする",
+          "aim": "画面を開かずにトレンドの取り込みと検証を行い、判定を終了コードで返す。",
+          "screen": { "type": "terminal", "title": "Windows PowerShell" },
+          "ops": [
+            { "text": "トレンドを取り込んで案を全部反映する", "lines": ["> & .\\CodeSecAudit.App.exe --update-trends --apply-all | Out-Default"] },
+            { "text": "検証してレポートを出す", "lines": ["> & .\\CodeSecAudit.App.exe --scan C:\\src\\MyApp", "    --out C:\\reports --exclude samples | Out-Default"] },
+            { "text": "終了コードで判定を受け取る", "columns": ["コード", "判定"], "rows": [["+0", "合格"], ["1", "条件付き合格"], ["?2", "判定保留"], ["!3", "不合格"], ["9", "実行できなかった"]], "stamp": "CI 対応" }
+          ],
+          "ok": ["終了コードでビルドの後工程を止められる"],
+          "pit": ["WinExe なので AttachConsole で出力する。| Out-Default を付けて終わりを待つ"],
+          "ref": ["code-security-auditor\\src\\CodeSecAudit.App\\Program.cs", "code-security-auditor\\README.md"]
+        }
+      ]
+    },
+    {
+      "title": "言語・DB・稼働環境に広げる",
+      "steps": [
+        {
+          "title": "主要な RDBMS と言語仕様の変化に対応する",
+          "aim": "SQL Server 以外の 5 つの RDBMS の危険な書き方を検出し、新しい C# や SYSLIB を検知して見直し案を出す。",
+          "screen": { "type": "doc", "title": "docs\\事前調査メモ_RDBMS・OS.md" },
+          "ops": [
+            { "text": "DB ごとの危険な書き方を集める", "columns": ["DB", "例"], "rows": [["Oracle", "EXECUTE IMMEDIATE の連結"], ["PostgreSQL", "COPY PROGRAM・pg_hba.conf"], ["MySQL / MariaDB", "LOAD DATA LOCAL"], ["SQLite", "拡張機能の読み込み"], ["IBM Db2", "動的 SQL の連結"]] },
+            { "text": "フォルダーから使っている DB を見つける", "screen": { "type": "editor", "title": "src\\CodeSecAudit.Core\\Analysis\\DatabaseDetector.cs" }, "files": ["DatabaseDetector.cs", "BuiltInCatalog.Platform.cs", "LanguageCatalog.cs"] },
+            { "text": "新しい C# の版を検知する", "note": { "title": "dotnet/csharplang", "text": "版の一覧から新しい C# を見つけ「言語仕様の確認」の見直し案を出す", "tone": "blue" }, "stamp": "方言に対応" }
+          ],
+          "ok": ["サンプルの SQL から DB の種類が候補に出る"],
+          "pit": ["根拠と出典は事前調査メモに残してからルールにする"],
+          "ref": ["code-security-auditor\\docs\\事前調査メモ_RDBMS・OS.md", "code-security-auditor\\docs\\事前調査メモ_CVE・ライフサイクル・言語仕様.md", "code-security-auditor\\src\\CodeSecAudit.Core\\Analysis\\DatabaseDetector.cs"]
+        },
+        {
+          "title": "稼働環境のサポート期限と CVE を照合する",
+          "aim": "⑦ に動かす OS・DB・.NET を登録し、サポート期限と CVE を通信せずに照合して、確認ポイントの結果を記録する。",
+          "screen": { "type": "viewer", "title": "コードセキュリティ検証 - ⑦ 稼働環境（OS・DB）" },
+          "ops": [
+            { "text": "動かす製品と版を登録する", "fields": [{ "label": "製品:サイクル:版", "value": "windows-server:2022:10.0.20348.4052" }] },
+            { "text": "期限と CVE を照合する", "screen": { "type": "editor", "title": "src\\CodeSecAudit.Core\\Platform\\EnvironmentChecker.cs" }, "lines": ["/// サポート期限（endoflife.date）", "///   終了済み → ルールの重さ、終了間近 → 中", "/// NVD の CVE（CPE で照合・KEV なら緊急）"], "style": "code" },
+            { "text": "確認ポイントを 31 件用意する", "columns": ["対象", "件数"], "rows": [["Windows", "9"], ["Linux", "6"], ["SQL Server", "3"], ["PostgreSQL", "4"], ["Oracle / MySQL", "3 / 3"], ["SQLite / Db2 / .NET", "1 / 1 / 1"]], "stamp": "稼働環境" }
+          ],
+          "ok": ["確認ポイントごとに確認コマンド・期待値・出典がある"],
+          "pit": ["NVD が未分析の CVE やバックポート修正は区別できない"],
+          "ref": ["code-security-auditor\\src\\CodeSecAudit.Core\\Platform\\EnvironmentChecker.cs", "code-security-auditor\\src\\CodeSecAudit.App\\Views\\EnvironmentView.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて配布する",
+      "steps": [
+        {
+          "title": "テストを流す",
+          "aim": "マスカー・解析器・ルール・依存・トレンド・判定とレポート・稼働環境を、本物の SQL Server と dotnet build を使って確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（code-security-auditor）" },
+          "ops": [
+            { "text": "テストを分野ごとに分ける", "files": ["MaskerTests.cs", "AnalyzerTests.cs", "EngineTests.cs", "RuleCatalogTests.cs", "DependencyTests.cs", "TrendTests.cs", "VerdictAndReportTests.cs", "PlatformTests.cs", "IntegrationTests.cs"] },
+            { "text": "テストを流す", "lines": ["> dotnet test", "+合格 546 / 失敗 0"], "mark": "通しのテストを含む", "stamp": "テスト合格" }
+          ],
+          "ok": ["546 件すべて合格"],
+          "pit": ["取得元の応答は TrendFixtures の固定データで確かめ、通信に頼らない"],
+          "ref": ["code-security-auditor\\tests\\CodeSecAudit.Tests\\IntegrationTests.cs", "code-security-auditor\\tests\\CodeSecAudit.Tests\\TrendFixtures.cs"]
+        },
+        {
+          "title": "サンプルと自分自身を検証する",
+          "aim": "危険な形を集めたサンプルと、AI 修正指示どおりに直したサンプル、このアプリ自身を検証して判定を確かめる。",
+          "screen": { "type": "viewer", "title": "コードセキュリティ検証 - ④ 検証結果" },
+          "ops": [
+            { "text": "3 つの対象の判定を比べる", "columns": ["対象", "判定"], "rows": [["VulnerableWinFormsApp", "!不合格"], ["SecureWinFormsApp", "?条件付き合格"], ["このアプリ自身", "?条件付き合格（例外 1）"]] },
+            { "text": "危険なサンプルの件数を確かめる", "lines": ["緊急 14 / 高 16 / 中 17 / 低 9"], "style": "plain" },
+            { "text": "AI で直す流れを回す", "screen": { "type": "stage", "title": "AI で直す流れ" }, "boxes": [{ "title": "③ 検証", "tone": "blue" }, { "title": "⑤ AI 修正指示", "tone": "purple" }, { "title": "AI が直す", "tone": "gray" }, { "title": "③ 再検証", "tone": "blue" }, { "title": "⑤ 担保報告書", "tone": "green" }], "flow": true },
+            { "text": "自己検証で見つけた依存の脆弱性を直す", "lines": ["System.Security.Cryptography.Pkcs 9.0.18", "→ 10.0.13 を直接指定（GHSA-846f-f764-76mx）"], "style": "plain", "stamp": "自己検証" }
+          ],
+          "ok": ["直したサンプルでコードの指摘が情報 1 件（署名なし）だけになる"],
+          "pit": ["稼働環境の指摘（TLS 1.0 / 1.1 既定のまま）はコードを直しても消えない"],
+          "ref": ["code-security-auditor\\samples\\VulnerableWinFormsApp\\Data\\Db.cs", "code-security-auditor\\samples\\SecureWinFormsApp\\Data\\Db.cs", "code-security-auditor\\docs\\設計書.md"]
+        },
+        {
+          "title": "インストーラーを作る",
+          "aim": "アプリを .NET ランタイム同梱で発行し、前提の SQL Server Express と .NET SDK を署名を確かめて入れるセットアップを作る。",
+          "screen": { "type": "terminal", "title": "Windows PowerShell（code-security-auditor）" },
+          "ops": [
+            { "text": "インストーラーを作る", "lines": ["> powershell -ExecutionPolicy Bypass -File installer\\build-setup.ps1", "[1/4] アプリを発行しています（.NET ランタイム同梱）…", "[2/4] 配布物を詰めています…", "[3/4] 秘密情報・開発機の設定が混ざっていないか…", "[4/4] セットアップをビルドしています…"] },
+            { "text": "前提は署名とハッシュを確かめてから入れる", "screen": { "type": "editor", "title": "installer\\setup\\Prerequisites.cs" }, "boxes": [{ "title": "HTTPS のみ", "tone": "blue" }, { "title": "Authenticode 署名", "text": "失効確認つき", "tone": "green" }, { "title": "SDK は SHA-512", "tone": "green" }, { "title": "1 回の昇格", "text": "%SystemRoot%\\Temp で再確認", "tone": "orange" }] },
+            { "text": "できた setup を確かめる", "screen": { "type": "explorer", "title": "code-security-auditor\\package" }, "files": ["CodeSecAudit_Setup_v1.0.0.exe", "CodeSecAudit_Setup_v1.0.0.exe.sha256"] },
+            { "text": "無人インストールで起動確認まで流す", "screen": { "type": "terminal", "title": "Windows PowerShell" }, "lines": ["> CodeSecAudit_Setup_v1.0.0.exe --quiet --log setup.log", "  --selftest … SELFTEST=OK"], "stamp": "インストーラー" }
+          ],
+          "ok": ["--selftest で DB 接続・初期データ・.NET SDK が OK になる"],
+          "pit": ["payload に秘密らしい文字列や鍵ファイルが見つかったら作るのを止める"],
+          "ref": ["code-security-auditor\\installer\\build-setup.ps1", "code-security-auditor\\installer\\setup\\Prerequisites.cs", "code-security-auditor\\docs\\仕様書\\data\\selftest.txt"]
+        },
+        {
+          "title": "機能仕様書の PDF を作る",
+          "aim": "アプリとセットアップを実際に操作して撮った画面と実データから、64 ページの機能仕様書を作る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（code-security-auditor）" },
+          "ops": [
+            { "text": "画面を実際に操作して撮る", "lines": ["> CodeSecAudit.App.exe --shots docs\\仕様書\\img"], "files": ["ScreenTour.cs"] },
+            { "text": "仕様書を組み立てる", "screen": { "type": "editor", "title": "docs\\仕様書\\build_spec.py" }, "lines": ["1. img/ と data/ の実データから spec.html を作る", "2. Microsoft Edge（headless）で PDF に印刷する", "3. PyMuPDF でページ番号としおりを付ける"], "style": "plain" },
+            { "text": "PDF を作る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（code-security-auditor）" }, "lines": ["> python docs/仕様書/build_spec.py"], "progress": "PDF" },
+            { "text": "docs に置く", "screen": { "type": "explorer", "title": "code-security-auditor\\docs" }, "files": ["仕様書/", "コードセキュリティ検証_機能仕様書.pdf", "設計書.md", "利用手順書.md", "事前調査メモ.md"], "stamp": "51 枚・64 頁" }
+          ],
+          "ok": ["しおり（目次）から各機能のページに飛べる"],
+          "pit": ["画面を直したら --shots で撮り直してから PDF を作り直す"],
+          "ref": ["code-security-auditor\\docs\\仕様書\\build_spec.py", "code-security-auditor\\src\\CodeSecAudit.App\\Forms\\ScreenTour.cs", "code-security-auditor\\docs\\コードセキュリティ検証_機能仕様書.pdf"]
+        }
+      ]
+    }
+  ]
+}

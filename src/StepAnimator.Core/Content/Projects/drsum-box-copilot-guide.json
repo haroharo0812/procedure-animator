@@ -1,0 +1,158 @@
+{
+  "id": "drsum-box-copilot-guide",
+  "title": "Dr.Sum 連携 × Copilot 活用 / Box × Copilot 方式判別 調査報告書",
+  "category": "調査報告書・解説書",
+  "kind": "research",
+  "summary": "Dr.Sum 由来のデータを Copilot に参照させる「クッション設計」を内部統制（RCM）の前提から 5 案で比べ、Box と Copilot の連携 4 方式を管理画面で見分けるガイドと統制比較を 1 本の HTML 報告書にまとめた流れ",
+  "tech": ["HTML", "CSS", "Dr.Sum", "Box", "Microsoft 365 Copilot", "Dataverse"],
+  "chapters": [
+    {
+      "title": "前提と調べ方を決める",
+      "steps": [
+        {
+          "title": "2 つのテーマと調査方式を決める",
+          "aim": "Dr.Sum×Copilot と Box×Copilot の 2 テーマに分け、一次情報源と確度バッジを決めて表紙に書く。",
+          "screen": { "type": "doc", "title": "index.html - 表紙" },
+          "ops": [
+            { "text": "2 つのテーマを書く", "boxes": [ { "title": "テーマ①", "text": "Dr.Sum 連携基盤×Copilot（クッション設計）", "tone": "blue" }, { "title": "テーマ②", "text": "Box×Copilot 連携方式の判別", "tone": "purple" } ] },
+            { "text": "調査方式と一次情報源を書く", "lines": ["作成日: 2026-08-31", "8 方面の Web 調査（301 回）", "敵対的検証 24 クレーム全件 confirmed"] },
+            { "text": "確度バッジを決める", "columns": ["バッジ", "使う場面"], "rows": [["+公式確認済", "ベンダー公式"], ["+マニュアル確認済", "製品マニュアル"], ["二次情報・推定", "裏取り途中"], ["?未確認", "9 章へ"], ["推奨たたき台", "当方の提案"]], "stamp": "方式決定" }
+          ],
+          "ok": ["一次情報源（ウイングアーク・Box・Learn・金融庁/経産省/JICPA）が表紙にある"],
+          "pit": ["提案（たたき台）と確認済みの事実を同じ書き方にしない"],
+          "ref": ["drsum-box-copilot-guide\\index.html（表紙）"]
+        },
+        {
+          "title": "RCM 合意との緊張関係を先に書く",
+          "aim": "技術論の前に、現在の「Copilot は基幹と一切連携していない」という合意に触れることを共有する。",
+          "screen": { "type": "doc", "title": "1. 前提整理: RCM合意とテーマ①の緊張関係" },
+          "ops": [
+            { "text": "現在の合意の文言を書く", "lines": ["RCM 対象外の根拠:", "*「M365 Copilot は基幹システムと一切連携していない」"], "style": "plain" },
+            { "text": "正しい進め方の順番を置く", "boxes": [ { "title": "① 監査法人と前提文言を再整理", "tone": "orange" }, { "title": "② 合意の枠内でクッションを設計", "tone": "green" } ], "flow": true },
+            { "text": "「できない」ではないことを添える", "note": { "title": "監査説明が成立しやすい型", "text": "基幹に触れる ID を抽出ジョブに限定し、利用者は読取専用コピーに本人権限で", "tone": "blue" }, "stamp": "協議が先" }
+          ],
+          "ok": ["技術構築が先行してはならない理由が 1 章で読める"],
+          "pit": ["クッションを挟んでも「基幹由来データを参照する」点は変わらない"],
+          "ref": ["drsum-box-copilot-guide\\index.html（1章）"]
+        }
+      ]
+    },
+    {
+      "title": "テーマ①：Dr.Sum×Copilot を調べる",
+      "steps": [
+        {
+          "title": "Dr.Sum の製品とデータの出入口を調べる",
+          "aim": "現行版・提供形態・構成要素と、外部へデータを出す経路を、クッション設計の材料として整理する。",
+          "screen": { "type": "browser", "title": "https://www.wingarc.com/product/dr_sum/alignment/index.html" },
+          "ops": [
+            { "text": "製品の現在地を控える", "columns": ["項目", "値"], "rows": [["現行 GA", "Ver.5.7（2023-12-19）"], ["オンプレミス版", "月額 120,900 円〜"], ["Dr.Sum Cloud", "月額 15 万円〜"], ["導入実績", "8,000 社以上"]] },
+            { "text": "構成要素を並べる", "lines": ["本体 DB / Datalizer / Dr.Sum Connect", "DataLoader / File Upload Agent"] },
+            { "text": "データの出入口を表にする", "columns": ["方向", "経路"], "rows": [["出口", "ODBC/JDBC/.NET/Java API"], ["外部 BI", "Power BI Desktop/Service"]], "stamp": "公式確認済" }
+          ],
+          "ok": ["Ver.6.0 は GA 発表なし（2026 年 8 月末）と書いてある"],
+          "pit": ["統制側の機能（ログ・権限）はマニュアルで確かめる"],
+          "ref": ["drsum-box-copilot-guide\\index.html（2章）"]
+        },
+        {
+          "title": "ウイングアークの AI 対応と統制の論拠を調べる",
+          "aim": "M365 Copilot 向けの公式連携がないことを確かめ、名称の紛らわしさと J-SOX・IPE の論点を整理する。",
+          "screen": { "type": "doc", "title": "3. AI対応の現在地 / 4. 内部統制の論拠" },
+          "ops": [
+            { "text": "AI 機能と Copilot 構想との関係を表にする", "columns": ["機能", "関係"], "rows": [["Dr.Sum Copilot", "!M365 Copilot とは無関係"], ["Local MCP Server", "?直接接続型・クッションなし"]] },
+            { "text": "好都合な事実を書く", "note": { "title": "公式コネクタは不存在", "text": "うっかり繋がる経路はない＝統制の主導権はこちら側", "tone": "green" } },
+            { "text": "内部統制の論拠を 2 つに分ける", "lines": ["4-1 DWH/BI はいつ J-SOX スコープに入るか", "*4-2 IPE と EUC の統制（クッション設計の核心）"], "stamp": "論拠整理" }
+          ],
+          "ok": ["「Dr.Sum Copilot」の名前が社内資料に出ても混同しない説明がある"],
+          "pit": ["Local MCP Server の設定例は管理者資格情報の埋め込み。本人権限にならない"],
+          "ref": ["drsum-box-copilot-guide\\index.html（3章・4章）"]
+        },
+        {
+          "title": "クッション設計の 5 案を比べて段階案にする",
+          "aim": "技術上の実現性・統制上の性格・費用で 5 案を比べ、フェーズ 0〜2 の推奨たたき台にする。",
+          "screen": { "type": "doc", "title": "5. クッション設計パターン比較と推奨たたき台" },
+          "ops": [
+            { "text": "5 案を費用と並べて比べる", "columns": ["案", "費用"], "rows": [["+(a) 定型レポート配置", "追加ゼロ"], ["+(b) Dataverse 一方向コピー", "追加ゼロ（容量内）"], ["(c) Power BI 経路", "!Fabric 容量費"], ["(d) Copilot コネクタ", "開発工数大"], ["(e) 直接接続", "非推奨"]] },
+            { "text": "最大の落とし穴を書く", "lines": ["*Excel/CSV を SharePoint に置く案は不可", "セマンティックインデックスの対象外"], "style": "plain", "mark": "公式仕様で確認" },
+            { "text": "段階案を置く", "boxes": [ { "title": "フェーズ0", "text": "監査法人と協議", "tone": "orange" }, { "title": "フェーズ1（案a）", "text": "PDF/PPTX を SharePoint へ", "tone": "blue" }, { "title": "フェーズ2（案b）", "text": "Dataverse→Studio ナレッジ", "tone": "green" } ], "flow": true },
+            { "text": "どの案にも共通の統制設計を書く", "lines": ["ID 分離 / 一方向性 / 証跡", "IPE 対応 / AI 出力は財務確定に使わない"], "stamp": "たたき台" }
+          ],
+          "ok": ["監査法人との協議論点リスト（5-4）がフェーズ 0 に付いている"],
+          "pit": ["(c) は追加コスト不可の制約に触れる。拡張判断に回す"],
+          "ref": ["drsum-box-copilot-guide\\index.html（5章）"]
+        }
+      ]
+    },
+    {
+      "title": "テーマ②：Box×Copilot を判別する",
+      "steps": [
+        {
+          "title": "Box×Copilot の 4 方式を地図にする",
+          "aim": "実在する 4 系統を正式名称・提供状況・仕組み・読み書きで並べ、文書だけでは特定できないことを示す。",
+          "screen": { "type": "stage", "title": "6. Box×M365 Copilot 4方式の全体マップ" },
+          "ops": [
+            { "text": "4 方式を並べる", "boxes": [ { "title": "① エージェント方式", "text": "Box AI Agent for M365 Copilot", "tone": "blue" }, { "title": "② MCP 方式", "text": "Box MCP Server×Copilot Studio", "tone": "purple" }, { "title": "③ Synced 型コネクタ", "text": "Box 社製・申請制", "tone": "orange" }, { "title": "④ PP/API カスタム", "text": "標準 Box コネクタ等", "tone": "gray" } ] },
+            { "text": "提供状況と読み書きを表にする", "columns": ["方式", "状況", "読み書き"], "rows": [["①", "2025-05-15 発表", "初期は読取専用"], ["②", "Box MCP: 2025-08 GA", "ツール次第"], ["③", "提供中（申請制）", "複製のみ"]] }
+          ],
+          "ok": ["4 方式すべてに正式名称と提供状況がある"],
+          "pit": ["①は 2026 年 4 月に書き込み系の追加が予告されている"],
+          "ref": ["drsum-box-copilot-guide\\index.html（6章）"]
+        },
+        {
+          "title": "管理画面での判別ガイドを作る",
+          "aim": "どの画面のどこを見れば、どの方式が入っているか数分で判定できるチェックリストにする。",
+          "screen": { "type": "browser", "title": "https://admin.microsoft.com/ - Copilot > コネクタ" },
+          "ops": [
+            { "text": "M365 管理センター側の確認場所を並べる", "columns": ["#", "確認場所", "判定"], "rows": [["1", "Copilot > コネクタ", "Box 行→③"], ["2", "エージェント管理", "Box→①"], ["3", "Agents > Tools", "Box 系→②"]] },
+            { "text": "Copilot Studio と Box 側の確認場所を足す", "rows": [["4", "Studio のツール一覧", "②か④"], ["5", "Box Integrations", "②の受け口"], ["6", "Box アプリ承認一覧", "④"], ["7", "Box サポートの記録", "③は申請制"]] },
+            { "text": "自動追加の注意を添える", "note": { "title": "注意", "text": "Box for Teams 統合が有効だと①が自動で追加される場合がある", "tone": "orange" }, "stamp": "7 項目" }
+          ],
+          "ok": ["7 つの確認場所それぞれに「あった場合の判定」がある"],
+          "pit": ["Your connections タブは AI administrator ロールが要る"],
+          "ref": ["drsum-box-copilot-guide\\index.html（7章）"]
+        },
+        {
+          "title": "方式別の統制・監査を比べる",
+          "aim": "データの所在・権限の通り方・監査の取り方を方式別に比べ、DLP が Box に効かない非対称を示す。",
+          "screen": { "type": "doc", "title": "8. Box方式別の統制・監査比較" },
+          "ops": [
+            { "text": "統制の分担を表にする", "columns": ["観点", "①", "③ Synced"], "rows": [["データの所在", "+Box に留まる", "!M365 側に複製"], ["権限", "本人の Box 権限", "ACL 同期（メール一致）"]] },
+            { "text": "方式共通の非対称を書く", "lines": ["*Purview の DLP for M365 Copilot は Box に効かない", "→ 機微制御は Box 側（Shield 分類など）で担保"], "style": "plain", "stamp": "統制比較" }
+          ],
+          "ok": ["Microsoft 側と Box 側の両方の監査ログが書いてある"],
+          "pit": ["③は最大 20 万件/人を複製する。情報資産管理の見直しが要る"],
+          "ref": ["drsum-box-copilot-guide\\index.html（8章）"]
+        }
+      ]
+    },
+    {
+      "title": "結論をまとめて取り込む",
+      "steps": [
+        {
+          "title": "結論サマリーと未確認事項をまとめる",
+          "aim": "2 テーマの結論の骨子を冒頭に置き、断定を避けた箇所と主要出典を巻末に集める。",
+          "screen": { "type": "doc", "title": "0. 結論サマリー" },
+          "ops": [
+            { "text": "テーマ①の骨子を書く", "lines": ["好都合な事実 / 名称の罠", "クッションの本命は一方向バッチコピー 2 案", "着手前に監査法人との前提整理が必須"] },
+            { "text": "テーマ②の骨子を書く", "lines": ["実在する方式は 4 系統", "判別は管理画面で数分", "DLP は Box に効かない"] },
+            { "text": "未確認事項と主要出典を巻末に置く", "lines": ["9. 未確認事項（断定を避けた箇所）", "10. 主要出典"], "style": "plain", "stamp": "結論" }
+          ],
+          "ok": ["サマリーの各点が本文の章（2〜8 章）につながる"],
+          "pit": ["①の GA 日付は明記がない。未確認として残す"],
+          "ref": ["drsum-box-copilot-guide\\index.html（0章・9章・10章）"]
+        },
+        {
+          "title": "README を付けて取り込む",
+          "aim": "1 本の HTML に README を添えてリポジトリに取り込む。",
+          "screen": { "type": "terminal", "title": "ターミナル - drsum-box-copilot-guide" },
+          "ops": [
+            { "text": "フォルダーの中身を確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\drsum-box-copilot-guide" }, "files": ["index.html", "README.md", ".gitignore", ".gitattributes"] },
+            { "text": "初期取り込みと README の 2 回でコミットする", "screen": { "type": "terminal", "title": "ターミナル - drsum-box-copilot-guide" }, "lines": ["> git log --oneline", "404c71b README を追加（概要・収録ファイル・補足）", "a8d56f4 初期取り込み"], "stamp": "取り込み" }
+          ],
+          "ok": ["README に 2 テーマの名前が書いてある"],
+          "pit": ["価格や提供状況は変わる。調査時点（2026 年 8 月末）を残す"],
+          "ref": ["drsum-box-copilot-guide\\README.md"]
+        }
+      ]
+    }
+  ]
+}

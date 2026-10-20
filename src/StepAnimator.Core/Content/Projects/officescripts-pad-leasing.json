@@ -1,0 +1,220 @@
+{
+  "id": "officescripts-pad-leasing",
+  "title": "Office Scripts × Power Automate for desktop 連携（リース会社 管理部門向け想定）",
+  "category": "構築手順書（サーバー・基盤・自動化）",
+  "kind": "mixed",
+  "summary": "Office Scripts と PAD をつなぐ経路を全部洗い出して可否を判定し、スクリプト 13 本・PAD フロー 7 本を型検査・モック実行・PAD 本体のパーサで検証、効率化例集と構築手順書にまとめ、WinForms のビューアーで読めるようにした流れ",
+  "tech": ["TypeScript", "Office Scripts", "Power Automate for desktop", "Python", "Node.js", "C#", ".NET 10", "Windows フォーム", "HTML"],
+  "chapters": [
+    {
+      "title": "連携の方式を見極める",
+      "steps": [
+        {
+          "title": "つなぐ経路を全部挙げて可否を決める",
+          "aim": "Office Scripts と PAD をつなぐ考え得る経路を全部並べ、公式情報と実機で可否を判定する。",
+          "screen": { "type": "browser", "title": "index.html - 第3章 連携方式の全列挙と実行可否" },
+          "ops": [
+            { "text": "まず直接実行のアクションが無いことを確かめる", "lines": ["PAD の Excel アクション（全41）に Office Scripts 実行なし", "あるのは VBA 用の「Excel マクロの実行」だけ"], "style": "bullets", "mark": "結論①" },
+            { "text": "経路を記号で並べて評価する", "columns": ["#", "経路", "評価"], "rows": [["A1", "クラウドフロー起点（標準形）", "+◎"], ["A2", "A1＋作業キュー", "+◎"], ["A3", "SharePoint のスクリプト", "+◎"], ["B1", "PAD 起点・ファイル経由", "○"], ["…", "E2 まで計 13 経路", ""]] },
+            { "text": "評価の記号を決める", "lines": ["◎ 公式手順あり ／ ○ 条件付きで成立", "△ 成立するが非推奨 ／ × 成立しない"], "style": "plain", "stamp": "13 経路" }
+          ],
+          "ok": ["13 経路すべてに評価と根拠の出典がある"],
+          "pit": ["Excel の「自動化」タブを UI 操作する方式は成立するが公式手順が無い。△ にとどめる"],
+          "ref": ["officescripts-pad-leasing\\index.html（第1章・第3章）"]
+        },
+        {
+          "title": "役割分担を決めて業務例を 20 件挙げる",
+          "aim": "公式の制限をもとに Office Scripts と PAD の分担を決め、リース会社の管理部門の事務に当てはめる。",
+          "screen": { "type": "doc", "title": "index.html - 第4章・第5章" },
+          "ops": [
+            { "text": "分担の原則を書く", "boxes": [{ "title": "Office Scripts", "text": "判断・計算・整形", "tone": "blue" }, { "title": "PAD", "text": "画面・ファイル・文字コード・外部通信", "tone": "green" }] },
+            { "text": "Power Automate から動かすときの制限を書く", "lines": ["fetch 不可・UTC 固定・120 秒・5MB"], "style": "bullets", "mark": "公式の制限" },
+            { "text": "業務例を表にする", "columns": ["#", "業務", "成果物"], "rows": [["1", "リース申込の一括登録", "01/02/PAD01"], ["2", "償却資産税の申告明細", "03/PAD06"], ["4", "口座振替データ（全銀 91）", "05/PAD03"], ["5", "口座振替結果の消込", "06/PAD04"]], "stamp": "20 件" }
+          ],
+          "ok": ["成果物ありの 12 件に、スクリプトとフローの番号が付いている"],
+          "pit": ["効果の時間数は書かない。会社ごとの件数で見積もる前提にする"],
+          "ref": ["officescripts-pad-leasing\\index.html（第4章・第5章）"]
+        }
+      ]
+    },
+    {
+      "title": "スクリプトとフローを書く",
+      "steps": [
+        {
+          "title": "検証用のサンプル台帳を作る",
+          "aim": "実在しないダミーの契約・申込・口座で台帳を作り、スクリプトを同じ入力で何度でも試せるようにする。",
+          "screen": { "type": "editor", "title": "tools\\make_samples.py" },
+          "ops": [
+            { "text": "乱数の種を固定してダミーを作る", "lines": ["random.seed(20260909)", "CUSTOMERS = [(\"C0001\",\"山田製作所\",\"ヤマダセイサクショ\"), …]", "BANKS = [(\"0001\",\"001\"), (\"0005\",\"010\"), …]"] },
+            { "text": "生成する", "screen": { "type": "terminal", "title": "ターミナル - officescripts-pad-leasing" }, "lines": ["> python tools/make_samples.py"] },
+            { "text": "できたサンプルを確かめる", "screen": { "type": "explorer", "title": "officescripts-pad-leasing\\samples" }, "files": ["リース契約台帳_sample.xlsx", "口座振替結果_sample_91.txt", "dummy-kikan.html"], "mark": "dummy-kikan は模擬基幹画面", "stamp": "契約 48 件" }
+          ],
+          "ok": ["契約 48・申込 8・借手 3・索引 7・基幹 30 件の台帳ができる"],
+          "pit": ["列名は各スクリプトが参照する。実際の台帳に当てるときは列名をそろえる"],
+          "ref": ["officescripts-pad-leasing\\tools\\make_samples.py", "officescripts-pad-leasing\\samples\\リース契約台帳_sample.xlsx"]
+        },
+        {
+          "title": "Office Scripts を 13 本書く",
+          "aim": "業務例ごとに TypeScript のスクリプトを書き、戻り値を JSON で返して次の処理へ渡せるようにする。",
+          "screen": { "type": "editor", "title": "scripts\\05_zenginTransferFile.ts" },
+          "ops": [
+            { "text": "全銀 120 バイト固定長を作る関数を書く", "lines": ["function main(workbook: ExcelScript.Workbook,", "              optionsJson: string): ZenginResult {", "  const opt = JSON.parse(optionsJson) as ZenginOptions;", "  const src = workbook.getWorksheet(\"契約台帳\");", "  if (!src) throw new Error(\"シート『契約台帳』…\");"] },
+            { "text": "列は見出しの名前で探す", "lines": ["const cNo  = col(\"契約番号\");", "const cFee = col(\"月額リース料\");", "const cKana = col(\"預金者名カナ\");"] },
+            { "text": "13 本をそろえる", "screen": { "type": "explorer", "title": "officescripts-pad-leasing\\scripts" }, "files": ["01_validateVendorApplications.ts", "02_writeBackRegistrationResults.ts", "03_splitAssetsByMunicipality.ts", "05_zenginTransferFile.ts", "06_reconcileDebitResults.ts", "07_invoiceRegistryCheck.ts", "08_leaseLiabilitySchedule.ts", "12_balanceConfirmation.ts", "13_loadCsvToSheet.ts"], "stamp": "13 本" }
+          ],
+          "ok": ["どのスクリプトも先頭のコメントに入力・出力・後続処理がある"],
+          "pit": ["不正な文字は「?」にせず、warnings に記録してスペースに置き換える"],
+          "ref": ["officescripts-pad-leasing\\scripts\\05_zenginTransferFile.ts", "officescripts-pad-leasing\\scripts\\01_validateVendorApplications.ts"]
+        },
+        {
+          "title": "PAD フローを 7 本書く",
+          "aim": "PAD デザイナーに貼り付けられる Robin のテキストで、文字コード変換や基幹画面の入力を書く。",
+          "screen": { "type": "editor", "title": "pad\\PAD03_全銀ファイル変換と銀行ポータル起動.robin.txt" },
+          "ops": [
+            { "text": "先頭のコメントに役割と変数を書く", "lines": ["/# PAD03 全銀ファイルの文字コード変換と…", "   入力変数: SourceFile / OutputFolder / PortalUrl", "   出力変数: ConvertedFile / RecordCount / Status #/"] },
+            { "text": "120 桁でない行があれば止める", "lines": ["LOOP FOREACH Line IN Lines", "    IF Length(Line) <> 120 THEN", "        SET BadLines TO BadLines + 1", "    END", "END"] },
+            { "text": "ログインと承認は人に任せる", "note": { "title": "設計方針", "text": "ID・パスワード・ワンタイムは PAD に持たせない", "tone": "red" } },
+            { "text": "7 本をそろえる", "screen": { "type": "explorer", "title": "officescripts-pad-leasing\\pad" }, "files": ["PAD01_基幹登録_契約入力", "PAD02_適格請求書番号照会", "PAD03_全銀ファイル変換と…", "PAD04_口座振替結果ファイル取込", "PAD05_電帳法_ファイル改名と…", "PAD06_償却資産税_PCdesk取込支援", "PAD07_基幹日次エクスポートと配置"], "stamp": "7 本" }
+          ],
+          "ok": ["7 本とも入力変数・出力変数が先頭に書かれている"],
+          "pit": ["OneDrive 同期フォルダーのファイルは「常にこのデバイス上に保持する」にしておく"],
+          "ref": ["officescripts-pad-leasing\\pad\\PAD03_全銀ファイル変換と銀行ポータル起動.robin.txt"]
+        }
+      ]
+    },
+    {
+      "title": "手元で検証する",
+      "steps": [
+        {
+          "title": "公式の型定義で型検査する",
+          "aim": "Microsoft 公式リポジトリの ExcelScript の型定義に対して、13 本を strict で型検査する。",
+          "screen": { "type": "terminal", "title": "ターミナル - officescripts-pad-leasing" },
+          "ops": [
+            { "text": "公式の型定義を取ってくる", "lines": ["OfficeDev/office-scripts-docs-reference", "→ verification\\excelscript.d.ts（482,887 バイト）"], "style": "plain" },
+            { "text": "strict で型検査する", "lines": ["> tsc --strict --target ES2020 --lib ES2020 …", "OK  01_validateVendorApplications.ts", "OK  05_zenginTransferFile.ts", "OK  13_loadCsvToSheet.ts"] },
+            { "text": "結果をファイルに残す", "files": ["verification/tsc_results.txt"], "stamp": "13/13 合格" }
+          ],
+          "ok": ["tsc_results.txt の 13 行がすべて OK"],
+          "pit": ["型が通っても Excel 実機で動く保証ではない。検証の範囲を書き分ける"],
+          "ref": ["officescripts-pad-leasing\\verification\\tsc_results.txt"]
+        },
+        {
+          "title": "モックの Excel でロジックを確かめる",
+          "aim": "Workbook・Worksheet・Range を 2 次元配列で真似たランナーで、サンプル台帳から期待値を検証する。",
+          "screen": { "type": "terminal", "title": "ターミナル - officescripts-pad-leasing" },
+          "ops": [
+            { "text": "台帳を JSON に書き出す（日付はシリアル値）", "lines": ["> python tools/export_fixture.py samples/リース契約台帳_sample.xlsx verification/fixture.json", "sheets: {'契約台帳': 49, …}"] },
+            { "text": "ランナーの仕組みを書く", "screen": { "type": "editor", "title": "tools\\mock_runner.js" }, "lines": ["class Range {", "  getValues() { … }", "  setValues(v) { // 大きさが違えば例外", "}"], "mark": "Excel 実機ではない" },
+            { "text": "13 本を流して期待値を見る", "screen": { "type": "terminal", "title": "ターミナル - officescripts-pad-leasing" }, "lines": ["> node tools/mock_runner.js out verification/fixture.json samples", "  01 申込検証: OK4件/NG4件・エラー理由", "  03 市区町村別分割: 稼働のみ・合計整合", "13/13 passed"], "stamp": "13/13 合格" }
+          ],
+          "ok": ["mock_results.json の 13 件がすべて ok: true"],
+          "pit": ["getValues() は日付をシリアル値、空セルを \"\" で返す。モックも同じ形にする"],
+          "ref": ["officescripts-pad-leasing\\tools\\mock_runner.js", "officescripts-pad-leasing\\tools\\export_fixture.py", "officescripts-pad-leasing\\verification\\mock_results.json"]
+        },
+        {
+          "title": "PAD 本体のパーサと実機定義で突合する",
+          "aim": "PAD の DLL を .NET から呼んで構文を確かめ、実機から抜いた 833 のアクション定義と突き合わせる。",
+          "screen": { "type": "editor", "title": "tools\\RobinCheck.cs" },
+          "ops": [
+            { "text": "PAD の文法パーサを呼ぶ小さな CLI を作る", "lines": ["using Microsoft.Flow.RPA.Desktop.Robin.Language.Parsing;", "if (args[0] == \"parse\") return Parse(args[1]);", "if (args[0] == \"catalog\") return Catalog(args[1]);", "if (args[0] == \"ids\") return Ids(args[1]);"] },
+            { "text": "構文と定義を突合する", "screen": { "type": "terminal", "title": "ターミナル - officescripts-pad-leasing" }, "lines": ["> python tools/validate_robin.py pad RobinCheck.exe verification/robin_catalog.txt …", "FILE=PAD01_基幹登録_契約入力.robin.txt statements=27 errors=0", "FILE=PAD03_全銀ファイル変換と….robin.txt statements=33 errors=0"] },
+            { "text": "見つかった誤りを直す", "columns": ["誤り", "正"], "rows": [["Clipboard.SetClipboardText", "Clipboard.SetText"], ["Text.ToNumber … TextAsNumber=>", "Number=>"], ["BLOCK 1件登録", "BLOCK RegisterOne"]], "stamp": "73/73 一致" }
+          ],
+          "ok": ["7/7 合格（171 ステートメント）、使用箇所 73/73 一致"],
+          "pit": ["RobinCheck.csproj の HintPath を PAD のインストール先の DLL に合わせる"],
+          "ref": ["officescripts-pad-leasing\\tools\\RobinCheck.cs", "officescripts-pad-leasing\\tools\\validate_robin.py", "officescripts-pad-leasing\\verification\\robin_validation.json"]
+        }
+      ]
+    },
+    {
+      "title": "2 つの文書にまとめる",
+      "steps": [
+        {
+          "title": "効率化例集を書く",
+          "aim": "結論・経路・業務例・検証済み 12 例の詳細・できないこと・費用・検証の訂正履歴を 10 章にまとめる。",
+          "screen": { "type": "browser", "title": "index.html - 効率化例集" },
+          "ops": [
+            { "text": "章を並べる", "lines": ["第1章 要旨 — 3つの結論", "第3章 連携方式の全列挙と実行可否", "第6章 検証済み12例の詳細カード", "第8章 ライセンスと費用の境界", "第9章 検証の方法と結果(訂正履歴つき)"], "style": "plain" },
+            { "text": "検証の方法と結果を表にする", "columns": ["対象", "結果"], "rows": [["API 適合（型検査）", "+13/13"], ["ロジック（モック）", "+13/13"], ["PAD の構文", "+7/7"], ["アクション定義", "+73/73"]] },
+            { "text": "検証していないことも書く", "lines": ["テナント上での実行（Excel・Power Automate・PAD）", "国税庁 Web-API・銀行ポータル・PCdesk への実接続"], "style": "bullets", "stamp": "全10章" }
+          ],
+          "ok": ["訂正した 6 種の誤りが 9-2 にある"],
+          "pit": ["サインインできず実行していないことは、結論の中にも明記する"],
+          "ref": ["officescripts-pad-leasing\\index.html"]
+        },
+        {
+          "title": "構築手順書を書く",
+          "aim": "環境準備から登録・配線・無人化・受入テストまで、そのまま構築できる順番で 9 章＋付録にする。",
+          "screen": { "type": "browser", "title": "build-guide.html - 構築手順書" },
+          "ops": [
+            { "text": "2 系統の構成を示す", "boxes": [{ "title": "系統A", "text": "クラウドフロー起点（例1・2・3・6・8・11）", "tone": "blue" }, { "title": "系統B", "text": "PAD 起点・ファイル経由（例4→5・10）", "tone": "green" }] },
+            { "text": "構築の順番を決める", "columns": ["順", "作業", "章"], "rows": [["1", "環境準備", "2"], ["2", "Office Scripts 13 本の登録", "3"], ["3", "PAD フロー 7 本の登録", "4"], ["4", "クラウドフローの配線", "5"], ["5", "実基幹への置換・無人化", "6"], ["6", "統制・受入テスト", "7・8"]] },
+            { "text": "受入テストに期待結果を書く", "lines": ["第8章 受入テスト（サンプル台帳での期待結果）"], "style": "plain", "stamp": "9 章＋付録" }
+          ],
+          "ok": ["未実施のテナント実行を第8章の受入テストで確かめる形になっている"],
+          "pit": ["記法（[ ] はボタン、「 」はシート名）を第0章で先に決めておく"],
+          "ref": ["officescripts-pad-leasing\\build-guide.html", "officescripts-pad-leasing\\README.md"]
+        }
+      ]
+    },
+    {
+      "title": "調査結果ビューアーを作る",
+      "steps": [
+        {
+          "title": "ソリューションを 3 つに分けて作る",
+          "aim": "解析の Core、WinForms の App、xUnit の Tests に分け、成果物をそのまま読む作りにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - viewer" },
+          "ops": [
+            { "text": "3 つのプロジェクトを作る", "lines": ["> dotnet new classlib -n OsPadViewer.Core -o src\\OsPadViewer.Core", "> dotnet new winforms -n OsPadViewer.App -o src\\OsPadViewer.App", "> dotnet new xunit -n OsPadViewer.Tests -o tests\\OsPadViewer.Tests"] },
+            { "text": "ソリューションにまとめる", "screen": { "type": "editor", "title": "viewer\\OsPadViewer.slnx" }, "lines": ["<Folder Name=\"/src/\">", "  <Project Path=\"src/OsPadViewer.App/…\" />", "  <Project Path=\"src/OsPadViewer.Core/…\" />", "</Folder>"] },
+            { "text": "App は外部パッケージなしで .NET 10 にする", "lines": ["<TargetFramework>net10.0-windows</TargetFramework>", "<ApplicationDefaultFont>Yu Gothic UI, 9pt</ApplicationDefaultFont>", "<ApplicationIcon>app.ico</ApplicationIcon>"], "stamp": "3 プロジェクト" }
+          ],
+          "ok": ["データベースを使わず、起動時に HTML・ts・txt・json を直接読む"],
+          "pit": ["成果物を直したら［再読み込み］（F5）で最新になる作りにする"],
+          "ref": ["officescripts-pad-leasing\\viewer\\OsPadViewer.slnx", "officescripts-pad-leasing\\viewer\\src\\OsPadViewer.App\\OsPadViewer.App.csproj"]
+        },
+        {
+          "title": "成果物を読む Core を作る",
+          "aim": "HTML を見出し・表・注記のブロックに分け、例・経路・カード・検証ログを型付きで取り出す。",
+          "screen": { "type": "editor", "title": "src\\OsPadViewer.Core\\Parsing\\ReportParser.cs" },
+          "ops": [
+            { "text": "部品を役割ごとに分ける", "boxes": [{ "title": "BlockParser", "text": "HTML → ブロック", "tone": "blue" }, { "title": "ReportParser", "text": "例・経路・カード", "tone": "green" }, { "title": "ArtifactLoader", "text": "スクリプト・フロー・ログ", "tone": "orange" }, { "title": "SearchIndex", "text": "横断検索", "tone": "purple" }] },
+            { "text": "例集から表を取り出す", "lines": ["public static IReadOnlyList<ExampleRow> ParseExamples(…)", "public static IReadOnlyList<RouteRow> ParseRoutes(…)", "public static IReadOnlyList<ExampleCard> ParseCards(…)"] },
+            { "text": "検証ログを読む", "lines": ["LoadTypeCheck(root)       // tsc_results.txt", "LoadMockResults(root)     // mock_results.json", "LoadFlowValidation(root)  // robin_validation.json"], "stamp": "Core 完成" }
+          ],
+          "ok": ["成果物のフォルダーを実行ファイルの場所から自動で見つける"],
+          "pit": ["横断検索は空白区切りを AND、大文字小文字を区別しない"],
+          "ref": ["officescripts-pad-leasing\\viewer\\src\\OsPadViewer.Core\\Parsing\\ReportParser.cs", "officescripts-pad-leasing\\viewer\\src\\OsPadViewer.Core\\Parsing\\ArtifactLoader.cs"]
+        },
+        {
+          "title": "8 つのタブの画面を作る",
+          "aim": "件数カードのホームから横断検索まで、調べたいものに 1 クリックで届く画面にする。",
+          "screen": { "type": "viewer", "title": "Office Scripts×PAD 調査結果ビューアー" },
+          "ops": [
+            { "text": "タブを並べる", "menu": { "items": ["① ホーム", "② 効率化例", "③ 連携方式", "④ 効率化例集(全文)", "⑤ Office Scripts", "⑥ PADフロー・定義", "⑦ 構築手順書", "⑧ 横断検索"], "selected": 0 } },
+            { "text": "ホームに件数カードを置く", "boxes": [{ "title": "効率化例", "text": "20", "tone": "blue" }, { "title": "連携方式", "text": "13", "tone": "green" }, { "title": "スクリプト", "text": "13", "tone": "orange" }, { "title": "フロー", "text": "7", "tone": "purple" }, { "title": "PAD 実機定義", "text": "833", "tone": "gray" }] },
+            { "text": "スクリプトのコードをコピーできるようにする", "button": "コードをコピー", "click": "クリック" },
+            { "text": "横断検索で串刺しに探す", "fields": [{ "label": "検索", "value": "全銀 120" }], "stamp": "8 タブ" }
+          ],
+          "ok": ["検索結果をダブルクリックすると該当タブへ移る"],
+          "pit": ["文字サイズと最後のフォルダーは %LOCALAPPDATA%\\OsPadViewer\\settings.json に残す"],
+          "ref": ["officescripts-pad-leasing\\viewer\\src\\OsPadViewer.App\\MainForm.cs", "officescripts-pad-leasing\\viewer\\README.md"]
+        },
+        {
+          "title": "テストを流して配布する",
+          "aim": "実データの件数をテストで確かめ、起動.cmd とショートカットで誰でも開けるようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - viewer" },
+          "ops": [
+            { "text": "テストを流す", "lines": ["> dotnet test tests\\OsPadViewer.Tests", "  Examples_are_twenty_with_ratings_and_artifacts", "  Catalog_has_833_entries_and_known_actions", "+合格 18 / 失敗 0"] },
+            { "text": "アイコンを作って発行する", "lines": ["> powershell -File build\\make-icon.ps1", "> dotnet publish src\\OsPadViewer.App\\OsPadViewer.App.csproj -c Release -o publish"], "progress": "発行" },
+            { "text": "全タブの画像を撮る", "lines": ["> publish\\OsPadViewer.App.exe --shots build\\screenshots"], "files": ["01_ホーム.png", "02_効率化例_例1.png", "07_PADフロー_PAD01.png", "10_横断検索_全銀120.png"] },
+            { "text": "ショートカットを作る", "lines": ["> powershell -ExecutionPolicy Bypass -File tools\\create-shortcut.ps1"], "stamp": "配布" }
+          ],
+          "ok": ["xUnit 18 件が合格し、起動.cmd で起動する"],
+          "pit": ["起動.cmd は publish が無いときだけ発行する。直したら /rebuild を付ける"],
+          "ref": ["officescripts-pad-leasing\\viewer\\tests\\OsPadViewer.Tests\\ParserTests.cs", "officescripts-pad-leasing\\viewer\\起動.cmd", "officescripts-pad-leasing\\viewer\\tools\\create-shortcut.ps1"]
+        }
+      ]
+    }
+  ]
+}

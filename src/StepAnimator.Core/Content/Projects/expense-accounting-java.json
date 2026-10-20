@@ -1,0 +1,224 @@
+{
+  "id": "expense-accounting-java",
+  "title": "ワークフロー型基幹システム (Java版)",
+  "category": "Java アプリ",
+  "kind": "dev",
+  "summary": "C# の WinForms で作った基幹システムを、同じ SQL Server を共有したまま Java 25 + Swing で同じものとして作り直し、班に分けた移植・全画面のテスト・不具合の修正・jpackage とインストーラーでの配布まで進めた流れ",
+  "tech": ["Java 25", "Swing", "Maven", "SQL Server", "JDBC", "JUnit 5", "jpackage", "PowerShell", "C#（インストーラー）"],
+  "chapters": [
+    {
+      "title": "移植の方針を決める",
+      "steps": [
+        {
+          "title": "何を作り直すかを決める",
+          "aim": "C# 版と画面・機能・計算・DB への書き込みを一致させ、データベースはそのまま共有すると決める。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "元と先を決める", "boxes": [{ "title": "元：C# 版", "text": "expense-accounting-system（WinForms / .NET 10）", "tone": "gray" }, { "title": "先：Java 版", "text": "Java 25 / Swing / Maven", "tone": "blue" }], "flow": true },
+            { "text": "業務の流れを確かめる", "lines": ["申請 → 承認 → 経費精算 / 稟議", "購買: 見積 → 発注 → 検収", "販売: 請求 → 発行 → 入金", "→ 仕訳 → 転記 → 債務・売掛金", "→ 月次締め → 財務諸表 → 決算確定"] },
+            { "text": "DB を共有すると決める", "note": { "title": "共有する DB", "text": "スキーマは変えない。どちらの版で入力しても、もう一方から見える", "tone": "orange" }, "stamp": "方針決定" }
+          ],
+          "ok": ["同じ利用者・同じパスワードで C# 版と同じ画面に入れる前提になっている"],
+          "pit": ["勝手に機能を省略・簡略化しない。移せないものは TODO(移植) で残す"],
+          "ref": ["expense-accounting-java\\README.md", "expense-accounting-java\\PORTING.md（冒頭）"]
+        },
+        {
+          "title": "全員共通の移植ルールを書く",
+          "aim": "大勢で並行して移しても同じ書き方になるよう、名前・型・計算・DB・画面の決まりを PORTING.md にまとめる。",
+          "screen": { "type": "doc", "title": "PORTING.md" },
+          "ops": [
+            { "text": "章立てを決める", "lines": ["1. パッケージと名前 / 2. 型 / 3. 計算", "4. 文字列・書式 / 5. データベース", "6. 例外 / 7. LINQ など / 8. テスト", "9. モデル移植で決まったこと", "10. 画面 (Swing) の移植"] },
+            { "text": "パッケージの対応を決める", "columns": ["C#", "Java"], "rows": [["ExpenseAccounting.Core.Data", "kikan.core.data"], ["ExpenseAccounting.Core.Services", "kikan.core.services"], ["ExpenseAccounting.App.Forms", "kikan.app.forms"]] },
+            { "text": "型と計算の置き換えを決める", "columns": ["C#", "Java"], "rows": [["decimal", "BigDecimal"], ["DateTime（DATE 列）", "LocalDate"], ["Dictionary<K,V>", "LinkedHashMap"], ["Math.Round(x)", "?Dec.round（偶数丸め）"]] },
+            { "text": "SQL 文はそのまま使うと決める", "lines": ["SQL 文は C# 版の文字列をそのまま使う", "@名前 パラメーターも同じ。書き換えない"], "mark": "DB への書き込みを一致させる", "stamp": "ルール決定" }
+          ],
+          "ok": ["名前の付け方（メソッドは camelCase、定数は同じ名前）が決まっている"],
+          "pit": ["BigDecimal の比較は compareTo。equals は桁数まで比べる"],
+          "ref": ["expense-accounting-java\\PORTING.md"]
+        }
+      ]
+    },
+    {
+      "title": "土台を作る",
+      "steps": [
+        {
+          "title": "pom.xml と依存を決める",
+          "aim": "SQL Server への接続・プール・JSON・Entra ID・メールの依存を入れ、統合認証の DLL を Maven に取り出させる。",
+          "screen": { "type": "editor", "title": "pom.xml" },
+          "ops": [
+            { "text": "依存を並べる", "columns": ["依存", "版"], "rows": [["mssql-jdbc", "13.6.0.jre11"], ["mssql-jdbc_auth（DLL）", "13.6.0.x64"], ["HikariCP", "7.1.0"], ["jackson-databind", "2.22.3"], ["msal4j", "1.26.0"], ["angus-mail", "2.0.4"], ["slf4j-nop", "2.0.17"], ["junit-jupiter", "5.13.4"]] },
+            { "text": "統合認証の DLL を native に置かせる", "lines": ["<artifactId>maven-dependency-plugin</artifactId>", "<destFileName>", "  mssql-jdbc_auth-${mssql.version}.x64.dll", "</destFileName>"], "stamp": "pom 完成" }
+          ],
+          "ok": ["native\\mssql-jdbc_auth-13.6.0.x64.dll ができる"],
+          "pit": ["JDBC は TCP でしか繋がらない。TCP/IP と SQL Server Browser を有効にする"],
+          "ref": ["expense-accounting-java\\pom.xml"]
+        },
+        {
+          "title": "DB 接続層を作る",
+          "aim": "C# の @名前 パラメーターの SQL をそのまま流せる JDBC の包み、トランザクション、行の読み出しを作る。",
+          "screen": { "type": "editor", "title": "src\\main\\java\\kikan\\core\\data\\Database.java" },
+          "ops": [
+            { "text": "data パッケージに 8 つの部品を作る", "files": ["Database.java", "DbTx.java", "Row.java", "Conv.java", "ConnectionStrings.java", "AppSettings.java", "AppPaths.java", "DbException.java"] },
+            { "text": "C# と同じ形で呼べるようにする", "lines": ["public static Param p(String name, Object value)", "public <T> List<T> query(String sql,", "  RowMapper<T> map, Param... parameters)", "public int execute(String sql, Param... parameters)", "public Object scalar(String sql, Param... parameters)"] },
+            { "text": "共有する DB のスクリプトを確かめる", "screen": { "type": "explorer", "title": "expense-accounting-java\\db" }, "files": ["00_control.sql", "01_schema.sql", "02_master_seed.sql", "03_group_schema.sql", "04_industry_schema.sql", "08_eb_schema.sql", "12_demo_schema.sql"], "stamp": "SQL 13 本" }
+          ],
+          "ok": ["C# の _db.Query(...) が db.query(...) に 1 対 1 で置き換わる"],
+          "pit": ["db/*.sql が正。日付の型は列が DATE か DATETIME2 かで決める"],
+          "ref": ["expense-accounting-java\\src\\main\\java\\kikan\\core\\data\\Database.java", "expense-accounting-java\\PORTING.md（5. データベース）"]
+        },
+        {
+          "title": "WinForms と同じ配置の土台を作る",
+          "aim": "Dock・Location や DataGridView などの WinForms の部品を Swing で再現し、画面を座標ごと移せるようにする。",
+          "screen": { "type": "explorer", "title": "src\\main\\java\\kikan\\app\\win" },
+          "ops": [
+            { "text": "WinForms 互換の部品を作る", "files": ["FormBase.java", "WPanel.java", "Dock.java", "WinLayout.java", "DataGridView.java", "DatePicker.java", "NumericUpDown.java", "ComboBox.java", "TextBox.java", "FlatButton.java", "DialogResult.java", "PageHeader.java"] },
+            { "text": "画面の器の対応を決める", "screen": { "type": "doc", "title": "PORTING.md（10.1 画面の器）" }, "columns": ["C#", "Java"], "rows": [["class XxxView : ViewBase", "extends ViewBase"], ["class XxxForm : Form", "extends FormBase"], ["ShowDialog(this)", "showDialog(this)"], ["ReloadData()", "reloadData()"]] },
+            { "text": "共通の部品と画面の土台を用意する", "files": ["Ui.java", "Session.java", "forms/ViewBase.java"], "stamp": "土台 20 部品" }
+          ],
+          "ok": ["各クラスの Javadoc に C# との対応表がある"],
+          "pit": ["setDialogResult を設定すると閉じる。close() は呼ばない"],
+          "ref": ["expense-accounting-java\\src\\main\\java\\kikan\\app\\win\\WinLayout.java", "expense-accounting-java\\src\\main\\java\\kikan\\app\\win\\DataGridView.java"]
+        }
+      ]
+    },
+    {
+      "title": "班に分けて移植する",
+      "steps": [
+        {
+          "title": "並行作業の道具を用意する",
+          "aim": "空のクラスを先に置き、他の人のエラーが残っていてもコンパイルとテストができる仕組みを作る。",
+          "screen": { "type": "editor", "title": "tools\\gen_stubs.py" },
+          "ops": [
+            { "text": "C# のクラスから空のクラスを作る", "lines": ["CS = r'C:/Users/HideoA/Desktop/Calude/", "  expense-accounting-system/src'", "/** STUB: 移植待ち。担当者が本物で上書きする。 */"] },
+            { "text": "エラーがあってもコンパイルを続ける", "screen": { "type": "editor", "title": "tools\\test.ps1" }, "lines": ["# Eclipse のコンパイラ (tools\\ecj.jar) は", "# エラーのあるファイルがあっても残りを", "# コンパイルできる (-proceedOnError)"], "mark": "mvn は使わない" },
+            { "text": "テストの流し方をそろえる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-accounting-java）" }, "lines": ["> pwsh -File tools\\test.ps1 -Classes <テスト>", "  -TestDb ExpenseAccountingDb_JavaTest_<班名>", "> pwsh -File tools\\check.ps1 -Filter Expense"], "stamp": "並行の準備" }
+          ],
+          "ok": ["出力先が毎回別の一時フォルダーで、同時に流しても壊れない"],
+          "pit": ["並行中に mvn clean や git の操作をすると、他の班の作業を壊す"],
+          "ref": ["expense-accounting-java\\tools\\gen_stubs.py", "expense-accounting-java\\tools\\test.ps1", "expense-accounting-java\\tools\\check.ps1"]
+        },
+        {
+          "title": "モデルを先に移し、班ごとにサービスと画面を移す",
+          "aim": "モデルを先に移してから、班ごとに担当のサービス・画面・テストを C# と同じ動き・見た目・文言で移す。",
+          "screen": { "type": "doc", "title": "tools\\AGENT_BRIEF.md" },
+          "ops": [
+            { "text": "パッケージごとの規模を確かめる", "columns": ["パッケージ", "ファイル"], "rows": [["kikan.core.models", "253"], ["kikan.core.services", "86"], ["kikan.app.forms", "164"], ["kikan.app.win", "20"], ["kikan.app.controls", "12"]] },
+            { "text": "班への共通の進め方を書く", "lines": ["1. PORTING.md を全部読む", "2. 担当の C# を省略せずに移す", "3. 他の班のファイルは書き換えない", "4. 自分のコンパイルエラーは 0 にする", "5. 担当の画面はすべて UiHarness で開く"] },
+            { "text": "テスト用 DB を班ごとに分ける", "note": { "title": "本番 DB に書かない", "text": "ExpenseAccountingDb の複製を班ごとに作り直して使う", "tone": "red" }, "stamp": "12 班" }
+          ],
+          "ok": ["C# のテストが JUnit 5 に日本語のテスト名のまま移っている"],
+          "pit": ["Process は java.lang.Process とぶつかる。import を明示する"],
+          "ref": ["expense-accounting-java\\tools\\AGENT_BRIEF.md", "expense-accounting-java\\PORTING.md（9. モデル移植で決まったこと）"]
+        }
+      ]
+    },
+    {
+      "title": "テストと画面で確かめる",
+      "steps": [
+        {
+          "title": "全画面を開いて撮るテストを書く",
+          "aim": "画面を実際に組み立てて開き、例外が出ないことを確かめて PNG に撮り、目で C# 版と比べる。",
+          "screen": { "type": "editor", "title": "src\\test\\java\\kikan\\app\\UiHarness.java" },
+          "ops": [
+            { "text": "画面を開いて撮る入口を作る", "lines": ["public static final Path SHOTS =", "  Path.of(\"target\", \"ui-shots\");", "public static List<String> openView(Session s,", "  Supplier<ViewBase> create, String shotName)", "// 既定は 1440×860"] },
+            { "text": "班ごとの画面テストを並べる", "files": ["AllScreensSmokeTest.java", "G1aUiTest.java", "G2UiTest.java", "G3UiTest.java", "G5aUiTest.java", "G9aUiTest.java", "G9bUiTest.java"] },
+            { "text": "撮れた画面を見比べる", "screen": { "type": "explorer", "title": "expense-accounting-java\\verification\\ui-shots" }, "files": ["01_ログイン画面.png", "03_メイン画面.png", "04_経費申請一覧.png", "05_承認待ち.png", "06_ダッシュボード.png", "G1a_最小_承認待ち.png"], "stamp": "698 枚" }
+          ],
+          "ok": ["一覧は reloadData まで、編集は新規と既存の両方を開いている"],
+          "pit": ["文字切れ・空白の画面・重なりは PNG を目で見ないと気づかない"],
+          "ref": ["expense-accounting-java\\src\\test\\java\\kikan\\app\\UiHarness.java", "expense-accounting-java\\src\\test\\java\\kikan\\app\\forms\\AllScreensSmokeTest.java"]
+        },
+        {
+          "title": "全件テストとショートカットからの起動を確かめる",
+          "aim": "全テストを流し、配置した EXE をデスクトップのショートカットから起動してログインからメイン画面まで操作する。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-accounting-java）" },
+          "ops": [
+            { "text": "全件を流す", "lines": ["> pwsh -File tools\\test.ps1 -Package kikan", "[      1150 tests successful      ]", "[         0 tests failed          ]"], "progress": "全件テスト", "mark": "約 300 秒" },
+            { "text": "ショートカットから起動して撮る", "lines": ["> powershell -NoProfile -File", "  tools\\shortcut-check.ps1 -OutDir <撮影先>"] },
+            { "text": "左メニューを押して画面が切り替わるか見る", "lines": ["> powershell -File tools\\click-check.ps1", "  -OutDir <撮影先>"], "stamp": "1150 件合格" }
+          ],
+          "ok": ["verification\\テスト結果_全件.log が失敗 0 件"],
+          "pit": ["書き込むテストは本番の複製 ExpenseAccountingDb_JavaTest を毎回作り直して使う"],
+          "ref": ["expense-accounting-java\\verification\\テスト結果_全件.log", "expense-accounting-java\\tools\\shortcut-check.ps1", "expense-accounting-java\\tools\\click-check.ps1"]
+        }
+      ]
+    },
+    {
+      "title": "不具合を直す",
+      "steps": [
+        {
+          "title": "C# 版から引き継いだ不具合と画面の重なりを直す",
+          "aim": "同じ動きにするために残していた不具合を正しい動きに直し、小さな窓でも画面が重ならないようにする。",
+          "screen": { "type": "doc", "title": "tools\\FIX_BRIEF.md" },
+          "ops": [
+            { "text": "直し方の原則を決める", "lines": ["DB のスキーマは変えない（C# 版と共有）", "直した所に // C# 版の不具合を修正: … と書く", "不具合を確かめるテストは正しい動きに直す"] },
+            { "text": "直した不具合を区分ごとにまとめる", "screen": { "type": "doc", "title": "README.md（5. C# 版との違い）" }, "columns": ["区分", "例"], "rows": [["経費・稟議", "2 回保存で更新競合になる"], ["仕訳", "振替伝票の税額が 0 で保存"], ["帳票・決算", "試算表の合計が二重"], ["人事・給与", "その他控除で確定できない"], ["画面", "小さな窓で重なる・切れる"]] },
+            { "text": "最小の窓でも撮って確かめる", "lines": ["メイン画面の最小 1180×720", "（中の画面の幅はおよそ 890）", "から 1440 幅まで重ならないこと"], "style": "plain", "stamp": "不具合修正" }
+          ],
+          "ok": ["「C# 版の不具合を修正」のコメントがソースに 57 か所ある"],
+          "pit": ["見た目は C# に近く保つ。少しずらす・幅を変える・折り返す程度にする"],
+          "ref": ["expense-accounting-java\\tools\\FIX_BRIEF.md", "expense-accounting-java\\README.md（5. C# 版との違い）"]
+        },
+        {
+          "title": "C# 版にも同じ修正を返し、表示をそろえる",
+          "aim": "Java 版で直した不具合を C# 版にも班ごとに直してもらい、その結果に合わせて Java 版の細かな表示もそろえる。",
+          "screen": { "type": "doc", "title": "tools\\CS_FIX_BRIEF.md" },
+          "ops": [
+            { "text": "C# 側は班ごとの作業フォルダーで直す", "lines": ["git worktree: …\\cs-<班名>", "ブランチ: fix/<班名>", "元の expense-accounting-system は触らない"] },
+            { "text": "修正前との差は最初のコミットと比べる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-accounting-java）" }, "lines": ["> git diff 2265ae6 -- src\\main\\java"] },
+            { "text": "Java 版の表示を C# 版にそろえる", "screen": { "type": "explorer", "title": "src\\main\\java\\kikan\\app\\forms" }, "files": ["ClusterMonitorView.java", "ExpenseDetailForm.java"], "stamp": "両版そろう" }
+          ],
+          "ok": ["撮り直した画面と全件テストのログが更新されている"],
+          "pit": ["ASP.NET 版にも同じ不具合があればそちらも直す"],
+          "ref": ["expense-accounting-java\\tools\\CS_FIX_BRIEF.md", "expense-accounting-java\\src\\main\\java\\kikan\\app\\forms\\ClusterMonitorView.java"]
+        },
+        {
+          "title": "ドリルダウンの仕訳を期間番号で絞る",
+          "aim": "明細ドリルダウンの仕訳を期間番号で絞り、第 13 期間の決算振替を試算表と同じに扱って集計との差をなくす。",
+          "screen": { "type": "editor", "title": "src\\main\\java\\kikan\\core\\services\\DetailSearchService.java" },
+          "ops": [
+            { "text": "ドリルダウンの条件に期間番号を足す", "lines": ["// 仕訳を期間番号で絞る", "// 第 13 期間の決算振替は試算表と同じに扱う"] },
+            { "text": "サービスのテストを足す", "screen": { "type": "editor", "title": "src\\test\\java\\kikan\\core\\services\\DetailSearchServiceTest.java" }, "lines": ["+29 行"] },
+            { "text": "画面のテストを足して流す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-accounting-java）" }, "lines": ["> pwsh -File tools\\test.ps1", "  -Classes kikan.app.forms.G9aUiTest,", "  kikan.core.services.DetailSearchServiceTest"], "stamp": "差が 0" }
+          ],
+          "ok": ["試算表の金額とドリルダウンの合計が一致する"],
+          "pit": ["未転記・損益振替・繰越の仕訳を混ぜると「集計との差」が出る"],
+          "ref": ["expense-accounting-java\\src\\main\\java\\kikan\\core\\services\\DetailSearchService.java", "expense-accounting-java\\src\\test\\java\\kikan\\app\\forms\\G9aUiTest.java"]
+        }
+      ]
+    },
+    {
+      "title": "配布する",
+      "steps": [
+        {
+          "title": "jpackage で EXE にして配置する",
+          "aim": "JAR・lib・DLL・db をまとめて実行環境同梱の EXE にし、EDI 常駐用のコンソール EXE も足して配置する。",
+          "screen": { "type": "editor", "title": "build.ps1" },
+          "ops": [
+            { "text": "jpackage に渡すフォルダーを作る", "lines": ["Copy-Item target\\workflow-kikan.jar $stage", "Copy-Item target\\lib $stage\\lib -Recurse", "Copy-Item native\\*.dll $stage", "Copy-Item db $stage\\db -Recurse"] },
+            { "text": "EDI の常駐実行用の起動係を足す", "lines": ["'main-class=kikan.app.EdiRunner',", "'win-console=true',", "--add-launcher EdiRunner=$ediProps"], "mark": "タスクスケジューラ用" },
+            { "text": "モジュールの一覧を明示する", "lines": ["--add-modules java.base,java.desktop,", "  java.sql,java.net.http,jdk.localedata,", "  jdk.charsets,jdk.crypto.mscapi,…"] },
+            { "text": "配置する", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-accounting-java）" }, "lines": ["> pwsh -File build.ps1", "配置先: %LOCALAPPDATA%\\Programs\\", "  WorkflowKikanJava"], "progress": "jpackage", "stamp": "配置完了" }
+          ],
+          "ok": ["初回起動で C# 版の設定（接続先・Entra ID・証憑フォルダ）を引き継ぐ"],
+          "pit": ["jpackage の EXE は読み取り専用で mvn clean が消せない。先に target\\dist を消す"],
+          "ref": ["expense-accounting-java\\build.ps1", "expense-accounting-java\\src\\main\\java\\kikan\\app\\EdiRunner.java"]
+        },
+        {
+          "title": "インストーラーを作って公開する",
+          "aim": "app-image を .NET Framework 4.8 のセットアップに埋め込んで 1 つの EXE にし、GitHub の Releases から配る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-accounting-java）" },
+          "ops": [
+            { "text": "セットアップ EXE を作る", "lines": ["> pwsh -File installer/build-setup.ps1", "1. build.ps1 -ImageOnly で app-image", "2. payload.zip に圧縮", "3. installer\\setup に埋め込む", "+package\\WorkflowKikanJava_Setup_v1.0.0.exe"], "progress": "セットアップ作成" },
+            { "text": "ウィザードの流れを確かめる", "screen": { "type": "installer", "title": "ワークフロー型基幹システム (Java版) セットアップ" }, "boxes": [{ "title": "ようこそ", "tone": "gray" }, { "title": "設定", "tone": "blue" }, { "title": "環境の確認", "text": "共有 DB の有無", "tone": "orange" }, { "title": "インストール", "tone": "green" }, { "title": "完了", "tone": "purple" }], "flow": true },
+            { "text": "画面を出さずに入れる方法も用意する", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> WorkflowKikanJava_Setup_v1.0.0.exe /S", "  [--dir パス] [--no-shortcut] [--launch]"] },
+            { "text": "README にダウンロード先を書く", "screen": { "type": "doc", "title": "README.md（ダウンロード）" }, "columns": ["入れるもの", "ファイル"], "rows": [["Java 版", "WorkflowKikanJava_Setup_v1.0.0.exe"], ["統合版（DB も作成）", "WorkflowKikan_Setup_v2.6.exe"]], "stamp": "v1.0.0 公開" }
+          ],
+          "ok": ["setup-check.ps1 でウィザードを最後まで操作して起動まで撮れる"],
+          "pit": ["Java 版のセットアップは DB を作らない。初めてなら統合版から入れる"],
+          "ref": ["expense-accounting-java\\installer\\build-setup.ps1", "expense-accounting-java\\installer\\setup\\SetupForm.cs", "expense-accounting-java\\installer\\setup-check.ps1"]
+        }
+      ]
+    }
+  ]
+}

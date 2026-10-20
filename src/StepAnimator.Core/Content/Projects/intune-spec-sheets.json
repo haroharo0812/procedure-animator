@@ -1,0 +1,204 @@
+{
+  "id": "intune-spec-sheets",
+  "title": "Microsoft Intune 技術仕様書・パラメータシート",
+  "category": "技術仕様書・パラメータシート",
+  "kind": "mixed",
+  "summary": "Microsoft Intune の仕様を Microsoft Learn 43 件だけを根拠に、技術仕様書 25 章・パラメータ 554 行（18 区分）・出典一覧表にまとめ、変換スクリプトで Word・Excel を作り、更新のあった出典 6 件の日付を反映した流れ",
+  "tech": ["HTML", "CSS", "JavaScript", "Node.js（docx）", "Python（openpyxl）", "Microsoft Learn"],
+  "chapters": [
+    {
+      "title": "調査の範囲と方針を決める",
+      "steps": [
+        {
+          "title": "対象と文書体系を決める",
+          "aim": "プランとプラットフォームの範囲を決め、3 文書の番号・版・参照日を先にそろえる。",
+          "screen": { "type": "doc", "title": "調査メモ.md - メモ帳" },
+          "ops": [
+            { "text": "対象のプランを書く", "heading": "■ 対象", "lines": ["Intune Plan 1 / Plan 2 / Intune Suite", "Windows・iOS/iPadOS・macOS・Android", "Linux・ChromeOS・tvOS・visionOS"] },
+            { "text": "3 文書の番号を決める", "columns": ["文書", "文書番号"], "rows": [["第I編 技術仕様書", "INT-SPEC-2026-01"], ["第II編 パラメータシート", "INT-PARAM-2026-01"], ["別冊 出典一覧表", "INT-SRC-2026-01"]] },
+            { "text": "版と参照日を決める", "boxes": [ { "title": "v1.0", "text": "作成日 2026-09-19", "tone": "blue" }, { "title": "参照日 2026-09-19", "text": "全出典の参照日", "tone": "orange" } ], "stamp": "方針決定" }
+          ],
+          "ok": ["対象のプラン・プラットフォームと 3 文書の番号が決まっている"],
+          "pit": ["Intune Suite の各機能は提供プランが変わることがある。対象に含める範囲を最初に書く"],
+          "ref": ["intune-spec-sheets\\01_technical_spec.html（文書情報）", "intune-spec-sheets\\index.html"]
+        },
+        {
+          "title": "出典の採用方針と扱わない領域を決める",
+          "aim": "Learn だけを根拠にし、金額を扱わない理由と、隣の製品との境界を先に書いておく。",
+          "screen": { "type": "doc", "title": "調査メモ.md - メモ帳" },
+          "ops": [
+            { "text": "根拠は Microsoft Learn だけにする", "columns": ["区分", "情報源"], "rows": [["+採用", "Microsoft Learn"], ["!不採用", "ブログ・コミュニティ・第三者"]] },
+            { "text": "金額は書かないと決める", "note": { "title": "価格は Learn に無い", "text": "公式の価格ページだけが情報源のため", "tone": "orange" } },
+            { "text": "URL は各ページの正規 URL（canonicalUrl）で書く", "lines": ["/intune/intune-service/… でも同じ内容に届く"], "style": "plain" },
+            { "text": "扱わない領域を書き出す", "heading": "■ 扱わない領域", "lines": ["Windows 365 / AVD の仕様", "Defender for Endpoint の検知・対応", "Windows Autopatch の内部仕様"], "stamp": "範囲決定" }
+          ],
+          "ok": ["採用方針と扱わない領域が出典一覧表の第 1・4 節に書ける形になっている"],
+          "pit": ["上限値をブログから拾わない。Learn に無い上限は「未確認」にする"],
+          "ref": ["intune-spec-sheets\\03_source_list.html（1. 出典の採用方針・4. 本書で扱わなかった領域）"]
+        }
+      ]
+    },
+    {
+      "title": "出典を集めて一覧表にする",
+      "steps": [
+        {
+          "title": "Learn から 43 件を集めて ID を振る",
+          "aim": "値の根拠になる記事を集めて S-01〜S-43 を振り、7 つの分野に分けて並べる。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/en-us/intune/…" },
+          "ops": [
+            { "text": "基礎・ライセンスの記事から集める", "columns": ["ID", "原題", "文書日付"], "rows": [["S-01", "Intune Licensing Plans …", "2026-05-13"], ["S-02", "Operating systems … supported", "2025-10-14"], ["S-03", "Overview of enrollment restrictions", "2025-12-04"]] },
+            { "text": "出典一覧表に 7 分野の小見出しを作る", "screen": { "type": "editor", "title": "03_source_list.html" }, "lines": ["2.1 基礎・ライセンス・プラットフォーム", "2.2 アプリ管理", "2.5 登録", "2.6 Intune Suite・高度な機能", "2.7 運用・リリース情報"], "style": "plain" },
+            { "text": "取得方法を記録する", "columns": ["取得方法", "件数"], "rows": [["本文取得", "+41"], ["検索スニペット", "?2（S-42・S-43）"]] },
+            { "text": "スニペット由来の 2 件は方針に明記する", "note": { "title": "設計に使う前に", "text": "本文を直接確かめることを勧める", "tone": "orange" }, "stamp": "43 件" }
+          ],
+          "ok": ["43 件すべてに ID・原題・文書日付・取得方法・URL がある"],
+          "pit": ["分野ごとに ID が飛ぶ（2.5 登録は S-20・S-29 …）。追加順に振り、並べ替えで番号を変えない"],
+          "ref": ["intune-spec-sheets\\03_source_list.html（2. 出典一覧）"]
+        },
+        {
+          "title": "更新時の確認手順を書く",
+          "aim": "月次で更新される Intune に合わせて、四半期ごとに何から確かめるかを別冊に書いておく。",
+          "screen": { "type": "editor", "title": "03_source_list.html" },
+          "ops": [
+            { "text": "最初に What's new（S-25）を読むと書く", "lines": ["「Plan for Change」「Take action」の項目は", "第I編 第24章の年表に追記する"], "style": "plain" },
+            { "text": "数値が集まる 6 ページを優先する", "columns": ["出典", "内容"], "rows": [["S-03", "登録制限"], ["S-04", "チェックイン間隔"], ["S-13", "更新リング"], ["S-15", "修復"], ["S-31", "デバイスアクション上限"], ["S-39", "非準拠アクション"]], "mark": "554 行の約 3 割の根拠" },
+            { "text": "記載不一致が解消されたかも確かめる", "stamp": "別冊 1〜4 節" }
+          ],
+          "ok": ["四半期ごとの手順と優先する 6 ページが書いてある"],
+          "pit": ["ライセンス境界は S-01 と S-22 を必ず対で見る。価格ページだけ先に変わることがある"],
+          "ref": ["intune-spec-sheets\\03_source_list.html（3. 更新時の確認手順）"]
+        }
+      ]
+    },
+    {
+      "title": "パラメータシートを作る",
+      "steps": [
+        {
+          "title": "18 区分と略号を決める",
+          "aim": "ライセンス → 登録 → 構成 → アプリ → セキュリティ → 運用の順に 18 区分を並べ、I で始まる略号を付ける。",
+          "screen": { "type": "doc", "title": "区分案.md - メモ帳" },
+          "ops": [
+            { "text": "ライセンスと登録の区分を決める", "columns": ["略号", "区分", "件数"], "rows": [["ILC", "ライセンス・プラン・アドオン", "28"], ["IEN", "登録（共通・制限）", "27"], ["IEA", "Apple 登録", "35"], ["IEW", "Windows 登録・Autopilot", "22"]] },
+            { "text": "構成とアプリの区分を決める", "rows": [["ICF", "構成プロファイル・設定カタログ", "27"], ["IAP", "アプリ管理（Win32・EAM）", "47"], ["IMA", "アプリ保護ポリシー（MAM）", "48"]] },
+            { "text": "Suite と運用の区分を決める", "rows": [["ISU", "Intune Suite・高度な機能", "52"], ["IRA", "RBAC・スコープタグ・MAA", "36"], ["IOP", "運用・デバイスアクション", "30"]] },
+            { "text": "ID は「略号-3 桁」にする（例 ILC-001）", "boxes": [ { "title": "ILC-001", "text": "Intune のプラン構成", "tone": "blue" } ], "stamp": "18 区分" }
+          ],
+          "ok": ["18 区分の略号と件数が決まっている"],
+          "pit": ["略号をすべて I で始めると似た形になる。2・3 文字目で分野が分かるようにする"],
+          "ref": ["intune-spec-sheets\\index.html（パラメータ区分一覧）"]
+        },
+        {
+          "title": "554 行を記入し、要確認の印を付ける",
+          "aim": "7 列の表に値と出典 ID を入れ、確かめられない値と公式内で食い違う値に印を付ける。",
+          "screen": { "type": "editor", "title": "02_parameter_sheet.html" },
+          "ops": [
+            { "text": "区分ごとに 1 行 1 項目で記入する", "columns": ["ID", "パラメータ", "範囲・上限", "出典"], "rows": [["ILC-001", "プラン構成", "Plan 1／Plan 2／Suite", "S-01"], ["ILC-003", "Suite と Plan 2", "Suite は Plan 2 を包含", "S-01"]] },
+            { "text": "印を 3 種類付ける", "columns": ["印", "数"], "rows": [["!未確認", "7"], ["?記載不一致", "5"], ["変更不可", "2"], ["?検索スニペット由来", "2"]] },
+            { "text": "凡例に「記載不一致」を足す", "lines": ["公式内で記載が一致しない値", "例：IME のチェックイン間隔"], "style": "plain", "mark": "両方の値を書く" },
+            { "text": "全 18 区分を入れ終える", "progress": "554 行", "stamp": "554 行" }
+          ],
+          "ok": ["554 行すべてに出典 ID があり、要確認の行に印がある"],
+          "pit": ["食い違う値を片方に決めない。両方書き、安全側で設計するよう添える"],
+          "ref": ["intune-spec-sheets\\02_parameter_sheet.html"]
+        }
+      ]
+    },
+    {
+      "title": "技術仕様書を書く",
+      "steps": [
+        {
+          "title": "25 章の章立てを決めて本文を書く",
+          "aim": "MDM と MAM の 2 系統を軸に、登録 → 構成 → アプリ → 更新 → セキュリティ → 運用の順で 25 章を書く。",
+          "screen": { "type": "editor", "title": "01_technical_spec.html（目次）" },
+          "ops": [
+            { "text": "全体像とライセンスを前に置く", "lines": ["第2章 全体アーキテクチャ ― MDM と MAM", "第3章 ライセンス体系", "第6章 登録（Enrollment）の共通設計"], "style": "plain" },
+            { "text": "OS ごとの登録と、構成・アプリを続ける", "lines": ["第7章 Windows の登録と Autopilot", "第12章 ポリシー配信とチェックイン間隔", "第15章 アプリ保護ポリシー（MAM）"], "style": "plain" },
+            { "text": "後ろに期日と制約の章を置く", "lines": ["第22章 ネットワーク要件と TLS 検査の制約", "*第24章 時間軸で管理すべき確定事項", "*第25章 制約事項・未確認事項"], "style": "plain" },
+            { "text": "値には ID を添え、注意は注意ボックスにする", "boxes": [ { "title": "本文", "tone": "blue" }, { "title": "IEN-xxx", "tone": "green" }, { "title": "S-xx", "tone": "orange" } ], "flow": true, "stamp": "25 章" }
+          ],
+          "ok": ["目次に 25 章が並び、第 25 章に未確認と記載不一致がまとまっている"],
+          "pit": ["期日を本文に散らすと見落とす。第 24 章の年表にも必ず集める"],
+          "ref": ["intune-spec-sheets\\01_technical_spec.html（目次・第24章・第25章）"]
+        },
+        {
+          "title": "入口の index.html を作り件数をそろえる",
+          "aim": "3 文書への入口を作り、各文書の文書情報と同じ件数を載せる。",
+          "screen": { "type": "browser", "title": "intune-spec-sheets/index.html" },
+          "ops": [
+            { "text": "文書体系と調査対象を書く", "lines": ["第I編 INT-SPEC／第II編 INT-PARAM／別冊 INT-SRC", "出典 43 件（すべて Learn・参照日 2026-09-19）"] },
+            { "text": "4 つの節を置く", "lines": ["文書構成", "パラメータ区分一覧", "本文書一式の使い方", "ファイル構成"] },
+            { "text": "件数をそろえる", "columns": ["項目", "件数"], "rows": [["章", "25"], ["区分", "18"], ["パラメータ", "554"], ["出典", "43"]], "stamp": "件数一致" }
+          ],
+          "ok": ["index.html と各文書の件数が同じ"],
+          "pit": ["行を足したら index.html の区分一覧の件数も直す"],
+          "ref": ["intune-spec-sheets\\index.html"]
+        }
+      ]
+    },
+    {
+      "title": "変換スクリプトで Word・Excel を作る",
+      "steps": [
+        {
+          "title": "html2docx.js で技術仕様書を Word にする",
+          "aim": "HTML の本文をブロックに分けて docx に組み立て、表紙・改訂履歴・目次付きの Word を作る。",
+          "screen": { "type": "editor", "title": "build\\html2docx.js" },
+          "ops": [
+            { "text": "体裁の値を決める", "style": "code", "lines": ["const FONT = 'Yu Gothic';", "const SZ = 21;          // 10.5pt", "const ACCENT = '1F4E79';", "const MARGIN = convertMillimetersToTwip(20);"] },
+            { "text": "目次の後から footer の手前までを本文として読む", "style": "code", "lines": ["const start = s.indexOf('</div>', s.indexOf('<div class=\"toc\">'))", "const end = s.indexOf('<footer>');"] },
+            { "text": "表紙・改訂履歴・目次フィールドを付けて書き出す", "screen": { "type": "terminal", "title": "ターミナル - intune-spec-sheets" }, "lines": ["> NODE_PATH=\"$(npm root -g)\" node build/html2docx.js", "+Microsoft_Intune_技術仕様書_INT-SPEC-2026-01.docx"] },
+            { "text": "Word で開き F9 で目次を更新する", "stamp": "Word 版" }
+          ],
+          "ok": ["docx に見出し 1 が 25 個あり、目次フィールドとヘッダーがある"],
+          "pit": ["docx パッケージは npm で全体に入れて NODE_PATH で読む。フォルダーに node_modules を置かない"],
+          "ref": ["intune-spec-sheets\\build\\html2docx.js", "intune-spec-sheets\\Microsoft_Intune_技術仕様書_INT-SPEC-2026-01.docx"]
+        },
+        {
+          "title": "html2xlsx.py でパラメータシートを Excel にする",
+          "aim": "02 と 03 の HTML から行を取り出し、絞り込みと要確認の抜き出しができる 5 シートの Excel を作る。",
+          "screen": { "type": "editor", "title": "build\\html2xlsx.py" },
+          "ops": [
+            { "text": "印は【未確認】のように括弧付きの文字で残す", "style": "code", "lines": ["frag = re.sub(r'<span class=\"tag[^\"]*\">(.*?)</span>',", "              r'【\\1】', frag, flags=re.S)"] },
+            { "text": "5 枚のシートを作る", "columns": ["シート", "中身"], "rows": [["00_表紙", "文書情報・シート構成"], ["01_パラメータ一覧", "554 行・11 列"], ["02_区分別集計", "COUNTIF で件数"], ["03_要確認一覧", "未確認・記載不一致"], ["04_出典一覧", "43 件"]] },
+            { "text": "一覧にフィルターと枠の固定を付ける", "style": "code", "lines": ["ws.auto_filter.ref = 'A1:K{}'.format(last)", "ws.freeze_panes = 'E2'"] },
+            { "text": "実行して Excel を書き出す", "screen": { "type": "terminal", "title": "ターミナル - intune-spec-sheets" }, "lines": ["> python build/html2xlsx.py", "+Microsoft_Intune_パラメータシート_INT-PARAM-2026-01.xlsx"], "stamp": "Excel 版" }
+          ],
+          "ok": ["01_パラメータ一覧が 554 行で、03_要確認一覧に印の付いた行だけがある"],
+          "pit": ["件数は COUNTIF 式にしておく。行を増減しても集計が自動で追従する"],
+          "ref": ["intune-spec-sheets\\build\\html2xlsx.py", "intune-spec-sheets\\Microsoft_Intune_パラメータシート_INT-PARAM-2026-01.xlsx"]
+        }
+      ]
+    },
+    {
+      "title": "最新の情報に合わせる",
+      "steps": [
+        {
+          "title": "更新確認と値の照合を行う",
+          "aim": "調査結果ビューアーで 43 件を取り直し、日付が新しくなった出典と、本文に値が見当たらない行を探す。",
+          "screen": { "type": "terminal", "title": "ターミナル - entra-ad-spec-viewer" },
+          "ops": [
+            { "text": "更新確認を実行する", "lines": ["> SpecViewer.Cli.exe check --folder intune"] },
+            { "text": "更新ありの 6 件と見直す行を読む", "columns": ["出典", "記事の日付", "見直す行"], "rows": [["S-14", "2026-09-24", "9"], ["S-19", "2026-09-08", "14"], ["S-25", "2026-09-24", "5"], ["S-26", "2026-09-17", "16"]] },
+            { "text": "記録した値を本文と照合する", "lines": ["> SpecViewer.Cli.exe verify --folder intune", "  対象 591 行", "+  一致 380　照合語なし 199　本文なし 0", "!  要確認 12"], "stamp": "見直し 6 件" }
+          ],
+          "ok": ["更新ありの出典 6 件と、要確認 12 行が分かっている"],
+          "pit": ["日付だけが動いたページもある。値を直すかは原典を読んで人が決める"],
+          "ref": ["entra-ad-spec-viewer\\build\\要見直しパラメータ.md", "entra-ad-spec-viewer\\build\\値の照合_報告.md"]
+        },
+        {
+          "title": "文書更新日を書き戻して記録する",
+          "aim": "出典一覧表の文書更新日のセルだけを書き戻し、README を足して git に残す。",
+          "screen": { "type": "terminal", "title": "ターミナル - entra-ad-spec-viewer" },
+          "ops": [
+            { "text": "6 件の文書更新日を書き戻す", "lines": ["> SpecViewer.Cli.exe apply-date --folder intune-spec-sheets --source all", "+03_source_list.html を更新しました。"] },
+            { "text": "書き換わったセルを確かめる", "screen": { "type": "editor", "title": "03_source_list.html" }, "columns": ["ID", "変更前", "変更後"], "rows": [["S-14", "2026-04-07（更新 08-13）", "+2026-09-24"], ["S-29", "2026-08-21（更新 08-26）", "+2026-09-16（更新 09-28）"]] },
+            { "text": "バックアップが作られたことを確かめる", "screen": { "type": "explorer", "title": "Desktop\\Calude\\intune-spec-sheets" }, "files": ["03_source_list.html", "03_source_list.html.bak_20260929140606"] },
+            { "text": "README を足して履歴を確かめる", "screen": { "type": "terminal", "title": "ターミナル - intune-spec-sheets" }, "lines": ["> git log --oneline", "0bbb637 README を追加（概要・収録ファイル・補足）", "821a887 更新のあった出典 6 件の日付を更新", "ee93490 初期取り込み"], "stamp": "最新化" }
+          ],
+          "ok": ["6 件の文書更新日が新しく、README の件数が各文書と同じ"],
+          "pit": ["HTML を直したら Word・Excel もスクリプトで作り直す（手で直さない）"],
+          "ref": ["intune-spec-sheets\\03_source_list.html", "intune-spec-sheets\\README.md"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+{
+  "id": "expense-build-quest-java",
+  "title": "ビルドクエスト ～ソースコードが動くまで～ (Java 版)",
+  "category": "Java アプリ",
+  "kind": "dev",
+  "summary": "ソースの生成・ビルド・動作を 384×216 のドット絵で解説するゲームを Java 25 + Swing で作り、題材 expense-accounting-java の実物の値・本物の Maven ビルド・公式資料を画面に出し、jpackage で配布した流れ",
+  "tech": ["Java 25", "Swing", "Maven", "JUnit 5", "jpackage", "PowerShell"],
+  "chapters": [
+    {
+      "title": "作るものを決める",
+      "steps": [
+        {
+          "title": "C# 版を Java の世界に置き換える方針を決める",
+          "aim": "C# 版ビルドクエストを Java 25 + Swing で作り直し、題材と解説を Java の基幹システムとツールに替える。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "題材と解説の置き換え先を決める", "boxes": [{ "title": "題材", "text": "expense-accounting-java", "tone": "blue" }, { "title": "解説", "text": "Maven・javac・class・JVM・jpackage", "tone": "green" }] },
+            { "text": "画面の大きさと見せ方を決める", "heading": "■ 見せ方", "lines": ["低解像度 384×216 のドット絵アニメーション", "題材のフォルダーは読むだけ（書き込まない）", "実物の値（ファイル数・行数・JAR・.class）を出す"], "mark": "実物の値を使う" },
+            { "text": "外部ライブラリを使わないと決める", "note": { "title": "依存", "text": "実行時は JDK 標準だけ。テストだけ JUnit 5.13.4", "tone": "gray" }, "stamp": "方針決定" }
+          ],
+          "ok": ["題材・解説・画面の大きさ・依存の方針が README にある"],
+          "pit": ["題材のフォルダーに書き込む処理を入れない（テストで確かめる）"],
+          "ref": ["expense-build-quest-java\\README.md（冒頭）"]
+        },
+        {
+          "title": "8 ステージの台本を決める",
+          "aim": "ソース生成・ビルド・動作の 3 区分を 8 ステージ 61 コマに分け、クイズ 24 問と用語 46 語を用意する。",
+          "screen": { "type": "editor", "title": "src\\main\\java\\buildquest\\core\\content\\StageCatalog.java" },
+          "ops": [
+            { "text": "8 ステージを区分とコマ数で並べる", "columns": ["#", "ステージ", "区分", "コマ"], "rows": [["1", "ソースコードの誕生", "ソース生成", "9"], ["2", "材料あつめ", "ビルド", "5"], ["3", "翻訳工場", "ビルド", "11"], ["4", "出荷とインストール", "ビルド", "6"], ["5", "プログラムの目覚め", "動作", "10"], ["6", "門番の試練", "動作", "6"], ["7", "申請の旅", "動作", "7"], ["8", "お金になる", "動作", "7"]] },
+            { "text": "台本の型を record で決める", "screen": { "type": "editor", "title": "src\\main\\java\\buildquest\\core\\content\\Models.java" }, "lines": ["record Beat(String scene, String speaker,", "  String text) { }", "record QuizQuestion(String question,", "  List<String> choices, int answer,", "  String explanation) { }", "record Term(String word, String description,", "  int stage) { }"] },
+            { "text": "台詞の長さの決まりを書く", "lines": ["// 台詞は 1 コマ 3 行", "// (全角 29 文字 × 3 行) に収まる長さにする"], "mark": "テストで確かめる", "stamp": "61 コマ" }
+          ],
+          "ok": ["8 ステージ・61 コマ・クイズ 24 問・用語 46 語がそろう"],
+          "pit": ["中身は題材の実装・pom.xml・build.ps1 に合わせる。想像で書かない"],
+          "ref": ["expense-build-quest-java\\src\\main\\java\\buildquest\\core\\content\\StageCatalog.java", "expense-build-quest-java\\src\\main\\java\\buildquest\\core\\content\\Models.java"]
+        }
+      ]
+    },
+    {
+      "title": "プロジェクトを作る",
+      "steps": [
+        {
+          "title": "pom.xml と core / app の構成を作る",
+          "aim": "release 25 の Maven プロジェクトにし、画面に依存しない core と Swing の app にパッケージを分ける。",
+          "screen": { "type": "editor", "title": "pom.xml" },
+          "ops": [
+            { "text": "Java 25 と文字コードを指定する", "lines": ["<artifactId>build-quest-java</artifactId>", "<maven.compiler.release>25", "</maven.compiler.release>", "<project.build.sourceEncoding>UTF-8"] },
+            { "text": "依存はテスト用の JUnit だけにする", "lines": ["<artifactId>junit-jupiter</artifactId>", "<version>5.13.4</version>", "<scope>test</scope>"] },
+            { "text": "プラグインを 3 つ置く", "columns": ["プラグイン", "版"], "rows": [["maven-compiler-plugin", "3.14.0"], ["maven-surefire-plugin", "3.5.3"], ["maven-jar-plugin", "3.4.2"]] },
+            { "text": "パッケージを分ける", "screen": { "type": "explorer", "title": "src\\main\\java\\buildquest" }, "lines": ["buildquest/", "  Main.java / IconMaker.java", "  core/  content facts classfile lang", "         official sim game json pixel", "  app/   engine art scenes", "         GameFrame.java / Shots.java"], "stamp": "構成完成" }
+          ],
+          "ok": ["mvn -o -B compile が通る"],
+          "pit": ["surefire に -Djava.awt.headless=true を渡し、画面なしでもテストを流す"],
+          "ref": ["expense-build-quest-java\\pom.xml", "expense-build-quest-java\\src\\main\\java\\buildquest\\Main.java"]
+        }
+      ]
+    },
+    {
+      "title": "題材を読む仕組みを作る（core）",
+      "steps": [
+        {
+          "title": "題材のフォルダーを読み取る",
+          "aim": "題材を探し、パッケージ・ファイル数・行数・依存 JAR・テーブル数などを実物の値として集める。",
+          "screen": { "type": "editor", "title": "src\\main\\java\\buildquest\\core\\facts\\ProjectScanner.java" },
+          "ops": [
+            { "text": "題材フォルダーの探し方を決める", "lines": ["public static final String FOLDER =", "  \"expense-accounting-java\";", "public static final String ENV =", "  \"BUILDQUEST_JAVA_SOURCE\";", "// 環境変数 → 上へたどる → デスクトップ\\Calude"] },
+            { "text": "読むものを決める", "files": ["pom.xml", "src/main/java/", "target/lib/", "target/classes/", "workflow-kikan.jar", "db/"] },
+            { "text": "読んだ実数を確かめる", "columns": ["項目", "値"], "rows": [["ソース", "10 パッケージ・556 ファイル"], ["行数", "108,575 行"], ["class ファイル", "869 個（$ 付き 313）"], ["DB", "SQL 13 本・テーブル 160"]] },
+            { "text": "見つからない PC 用の控えを書き出す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-build-quest-java）" }, "lines": ["> java -cp target\\classes buildquest.Main", "  --dump-snapshot src\\main\\resources\\", "  buildquest\\snapshot.json"], "stamp": "実物の値" }
+          ],
+          "ok": ["題材が無い PC でも snapshot.json の控えで動く"],
+          "pit": ["書き方の数はコメントと文字列を除いてから数える"],
+          "ref": ["expense-build-quest-java\\src\\main\\java\\buildquest\\core\\facts\\ProjectScanner.java", "expense-build-quest-java\\src\\main\\resources\\buildquest\\snapshot.json"]
+        },
+        {
+          "title": "class ファイルの読み取り器を自作する",
+          "aim": "題材の実 .class を自分で読み、定数プールと命令を逆アセンブルしてバイトコードを画面に出す。",
+          "screen": { "type": "editor", "title": "src\\main\\java\\buildquest\\core\\classfile\\ClassFile.java" },
+          "ops": [
+            { "text": "先頭の印と版を読む", "lines": ["public static final int MAGIC = 0xCAFEBABE;", "int magic = in.readInt();", "if (magic != MAGIC) throw new IOException(", "  \"class ファイルではありません\");", "major = in.readUnsignedShort();"] },
+            { "text": "major を Java の版に直す", "lines": ["// major 45 = 1.1、49 = 5、69 = 25", "public static String javaVersionOf(int major)"], "mark": "Java SE 25 = 69" },
+            { "text": "命令表と逆アセンブラを足す", "files": ["Opcodes.java", "Disassembler.java", "OpcodeNotes.java"], "note": { "title": "命令表", "text": "0〜201 番の 202 命令。JVMS の一覧と番号・名前が全部一致", "tone": "green" }, "stamp": "202 命令" }
+          ],
+          "ok": ["JDK 自身のクラス 5 つで java.lang.classfile API と命令数が一致する"],
+          "pit": ["invokedynamic のレシピやラムダは BootstrapMethods 属性まで読まないと見えない"],
+          "ref": ["expense-build-quest-java\\src\\main\\java\\buildquest\\core\\classfile\\ClassFile.java", "expense-build-quest-java\\src\\main\\java\\buildquest\\core\\classfile\\Disassembler.java"]
+        },
+        {
+          "title": "字句解析と本物の javac エラーを用意する",
+          "aim": "ステージ 3 の翻訳工場で見せるため、Java 用ミニレキサーと、この PC の javac に出させた型エラーを用意する。",
+          "screen": { "type": "explorer", "title": "src\\main\\java\\buildquest\\core\\lang" },
+          "ops": [
+            { "text": "3 つの部品を作る", "files": ["MiniLexer.java", "JavaSourceStats.java", "JavacProbe.java"] },
+            { "text": "書き方の数を数える", "screen": { "type": "doc", "title": "README.md（題材から読んだ実数）" }, "columns": ["書き方", "数"], "rows": [["ラムダ", "2,922"], ["var", "8,160"], ["テキストブロック", "735"], ["record", "190"]] },
+            { "text": "javax.tools で javac に型エラーを出させる", "note": { "title": "本物のエラー", "text": "API 経由なので java.lang.String と完全名で出る", "tone": "orange" }, "stamp": "本物の javac" }
+          ],
+          "ok": ["型エラーの文言がこの PC の javac の出力そのまま"],
+          "pit": ["jpackage の実行環境に java.compiler と jdk.compiler を入れないと javac を呼べない"],
+          "ref": ["expense-build-quest-java\\src\\main\\java\\buildquest\\core\\lang\\JavacProbe.java", "expense-build-quest-java\\src\\main\\java\\buildquest\\core\\lang\\MiniLexer.java"]
+        },
+        {
+          "title": "業務の再現を作る",
+          "aim": "ステージ 6〜8 のために、承認ルート・消費税・仕訳・全銀・PBKDF2・ロックを題材と同じ計算で再現する。",
+          "screen": { "type": "editor", "title": "src\\main\\java\\buildquest\\core\\sim\\BusinessSim.java" },
+          "ops": [
+            { "text": "再現するものを並べる", "boxes": [{ "title": "PBKDF2", "text": "HMAC-SHA256 10 万回", "tone": "purple" }, { "title": "承認ルート", "text": "5 万・30 万の境目", "tone": "blue" }, { "title": "消費税", "text": "税込 × 10/110 切捨て", "tone": "green" }, { "title": "全銀", "text": "120 バイト固定長", "tone": "orange" }] },
+            { "text": "PBKDF2 の時間を起動のたびに測る", "lines": ["PBKDF2 10 万回", "+この PC で約 190 ミリ秒"], "style": "plain" },
+            { "text": "題材のクラスと照らし合わせる", "columns": ["照合", "結果"], "rows": [["承認ルート（seed の SQL）", "+9 行一致"], ["TaxCalculator.calculate", "+6 通り一致"], ["ZenginWriter.build", "+4 レコード一致"]], "stamp": "題材と一致" }
+          ],
+          "ok": ["題材のクラスを読み込むテストで計算結果が一致する"],
+          "pit": ["全銀は windows-31j。銀行名・口座・受取人は架空の値にする"],
+          "ref": ["expense-build-quest-java\\src\\main\\java\\buildquest\\core\\sim\\BusinessSim.java", "expense-build-quest-java\\src\\test\\java\\buildquest\\core\\SimTest.java"]
+        },
+        {
+          "title": "公式資料室を作る",
+          "aim": "Oracle・OpenJDK・Maven Central の公式ページから最新の仕様を取り、前回との差分を出して解説に添える。",
+          "screen": { "type": "editor", "title": "src\\main\\java\\buildquest\\core\\official\\" },
+          "ops": [
+            { "text": "取得・解析・保存を分ける", "files": ["OfficialFetcher.java", "OfficialParsers.java", "OfficialStore.java", "OfficialData.java"] },
+            { "text": "取得元と結果を表にする", "columns": ["取得元", "結果（2026-10-11）"], "rows": [["JVMS 第 6 章", "命令 202 個"], ["JVMS 表 1.2-A", "28 行（SE 25 = 69）"], ["OpenJDK の JEP 一覧", "7 リリース・JEP 93 件"], ["Maven Central", "依存 7 / 7 件"]] },
+            { "text": "同梱の控えを作り直す", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-build-quest-java）" }, "lines": ["> java -cp target\\classes buildquest.Main", "  --fetch-official src\\main\\resources\\", "  buildquest\\official.json --raw <フォルダ>"], "stamp": "差分つき" }
+          ],
+          "ok": ["取れないときは同梱の official.json で動く"],
+          "pit": ["ページの形が変わった項目は「取得できませんでした」にして、ほかは止めない"],
+          "ref": ["expense-build-quest-java\\src\\main\\java\\buildquest\\core\\official\\OfficialParsers.java", "expense-build-quest-java\\src\\main\\resources\\buildquest\\official.json"]
+        }
+      ]
+    },
+    {
+      "title": "画面と絵を作る（app）",
+      "steps": [
+        {
+          "title": "384×216 のキャンバスと会話窓・効果音を作る",
+          "aim": "ドット絵を整数倍に拡大して描く土台と、1 文字ずつ出る会話窓、その場で作る効果音を用意する。",
+          "screen": { "type": "editor", "title": "src\\main\\java\\buildquest\\app\\engine\\PixelCanvas.java" },
+          "ops": [
+            { "text": "画面の大きさを固定する", "lines": ["public static final int W = 384;", "public static final int H = 216;"] },
+            { "text": "文字はアンチエイリアスなしで置く", "lines": ["// ＭＳ ゴシックを 1 文字ずつ置く", "public static int measure(String s, FontSize size)", "public static String ellipsis(String s, int width,", "  FontSize size)"] },
+            { "text": "効果音を矩形波で作る", "screen": { "type": "editor", "title": "src\\main\\java\\buildquest\\app\\engine\\Sfx.java" }, "lines": ["// 矩形波のピコピコ音をその場で作って鳴らす", "// 8 ビット・モノラルの PCM を Clip に渡す", "private final Map<Sound, Clip> clips"], "mark": "音声ファイルは同梱しない" },
+            { "text": "16 色パレットとドット絵を用意する", "files": ["Palette.java", "Sprite.java", "SpriteBank.java"], "stamp": "土台完成" }
+          ],
+          "ok": ["窓を広げても整数倍で拡大され、ドットがにじまない"],
+          "pit": ["Windows の表示スケールで拡大されないよう -Dsun.java2d.uiScale=1 にする"],
+          "ref": ["expense-build-quest-java\\src\\main\\java\\buildquest\\app\\engine\\PixelCanvas.java", "expense-build-quest-java\\src\\main\\java\\buildquest\\app\\engine\\Sfx.java"]
+        },
+        {
+          "title": "57 種類の場面のアニメーションを描く",
+          "aim": "ステージごとの場面を、時刻 t だけで絵が決まる形で描き、戻る・自動再生でも絵がずれないようにする。",
+          "screen": { "type": "explorer", "title": "src\\main\\java\\buildquest\\app\\art" },
+          "ops": [
+            { "text": "ステージごとに絵のクラスを分ける", "files": ["StageArt.java", "Art1.java", "Art2.java", "Art3.java", "Art4.java", "Art5.java", "Art6.java", "Art7.java", "Art8.java"] },
+            { "text": "見せどころの場面を決める", "boxes": [{ "title": "s1 エディター", "text": "PasswordHasher.java を打つ", "tone": "blue" }, { "title": "s3 バイトコード", "text": "ldc 100000・indy", "tone": "green" }, { "title": "s5 クラスローダー", "text": "3 段", "tone": "orange" }, { "title": "s8 全銀", "text": "120 バイト", "tone": "purple" }] },
+            { "text": "絵を t 秒だけで決める", "note": { "title": "t 秒だけで決まる", "text": "前のコマからの差分で動かさないので、戻っても同じ絵になる", "tone": "blue" }, "stamp": "57 場面" }
+          ],
+          "ok": ["全 57 場面が 7 つの時刻で例外なく描ける"],
+          "pit": ["イメージで描いた部分（JIT の段階など）は画面にもそう書く"],
+          "ref": ["expense-build-quest-java\\src\\main\\java\\buildquest\\app\\art\\StageArt.java", "expense-build-quest-java\\src\\main\\java\\buildquest\\app\\art\\Art3.java"]
+        },
+        {
+          "title": "タイトル・マップ・クイズの画面をつなぐ",
+          "aim": "ワールドマップからステージを見てクイズに答え、採点と用語ずかんの解放、進み具合の保存までをつなぐ。",
+          "screen": { "type": "viewer", "title": "ビルドクエスト (Java版)" },
+          "ops": [
+            { "text": "シーンを 8 つ作る", "files": ["TitleScene", "MapScene", "StageScene", "QuizScene", "ResultScene", "GlossaryScene", "RealBuildScene", "LibraryScene"] },
+            { "text": "キー操作を決める", "columns": ["キー", "動き"], "rows": [["Enter / Space", "すすむ・決定"], ["← / Backspace", "1 コマもどる"], ["A", "自動再生"], ["G / O", "用語ずかん / 公式資料室"], ["F12", "画面を保存"]] },
+            { "text": "採点を決める", "lines": ["一発正解 150 点・2 回目 50 点", "前のステージをクリアすると次が開く"], "style": "plain" },
+            { "text": "進み具合を保存する", "lines": ["%APPDATA%\\BuildQuestJava\\progress.json"], "style": "plain", "stamp": "通しで遊べる" }
+          ],
+          "ok": ["次に起動すると進み具合が残っている"],
+          "pit": ["問題文・選択肢・用語が枠に収まるかは目では見落とす。テストで確かめる"],
+          "ref": ["expense-build-quest-java\\src\\main\\java\\buildquest\\app\\scenes\\MapScene.java", "expense-build-quest-java\\src\\main\\java\\buildquest\\core\\game\\GameProgress.java"]
+        },
+        {
+          "title": "「本物のビルドを見る」を作る",
+          "aim": "題材を一時フォルダーに写してこの PC の Maven で実際にコンパイルし、できたての .class を逆アセンブルして見せる。",
+          "screen": { "type": "editor", "title": "src\\main\\java\\buildquest\\core\\facts\\RealBuild.java" },
+          "ops": [
+            { "text": "pom.xml と src\\main を一時フォルダーに写す", "lines": ["return Path.of(System.getProperty(", "  \"java.io.tmpdir\"), \"BuildQuestJava\", \"work\");", "// 大きさと更新日時が同じファイルは写さない"] },
+            { "text": "Maven をオフラインで動かす", "screen": { "type": "terminal", "title": "%TEMP%\\BuildQuestJava\\work" }, "lines": ["> mvn -o -B compile", "+BUILD SUCCESS"], "progress": "mvn compile" },
+            { "text": "2 回目は増分で飛ばされることを見せる", "lines": ["> mvn -o -B compile", "Nothing to compile - all classes are up to date."], "mark": "写さないので増分になる" },
+            { "text": "PasswordHasher.class の命令に JVMS の説明を重ねる", "screen": { "type": "viewer", "title": "ビルドクエスト (Java版) - 本物のビルド" }, "button": "Tab", "click": "押す", "stamp": "本物のビルド" }
+          ],
+          "ok": ["題材のフォルダーが変わっていない（テストで確かめる）"],
+          "pit": ["オフラインで失敗したらオンラインでもう一度試す", "JDK 25 と Maven が PATH か JAVA_HOME・MAVEN_HOME に要る"],
+          "ref": ["expense-build-quest-java\\src\\main\\java\\buildquest\\core\\facts\\RealBuild.java", "expense-build-quest-java\\src\\main\\java\\buildquest\\app\\scenes\\RealBuildScene.java"]
+        }
+      ]
+    },
+    {
+      "title": "テストと撮影で確かめる",
+      "steps": [
+        {
+          "title": "JUnit のテスト 158 件を流す",
+          "aim": "台本の収まり・題材の読み取り・class ファイル・業務の再現・全場面の描画・本物のビルドを確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-build-quest-java）" },
+          "ops": [
+            { "text": "テストを 12 クラスに分ける", "files": ["TestSupport", "ContentTest", "ScannerTest", "ClassFileTest", "LexerTest", "SimTest", "OfficialTest", "JsonAndProgressTest", "ArtTest", "CanvasTest", "ScenesTest", "RealBuildTest"] },
+            { "text": "テストを流す", "lines": ["> mvn -o -B test", "Tests run: 158, Failures: 0"], "progress": "mvn test" },
+            { "text": "公式ページのパーサーは控えで確かめる", "lines": ["> mvn -o -B test -Dtest=OfficialTest"], "note": { "title": "控えのページ", "text": "src/test/resources/official に 2026-10-11 のページを置く", "tone": "gray" }, "stamp": "158 件合格" }
+          ],
+          "ok": ["158 件（メソッド 101 + 場面 57）すべて合格"],
+          "pit": ["本物の mvn compile を含むので、-RunTests は 2〜3 分かかる"],
+          "ref": ["expense-build-quest-java\\src\\test\\java\\buildquest\\core\\ContentTest.java", "expense-build-quest-java\\src\\test\\java\\buildquest\\app\\RealBuildTest.java"]
+        },
+        {
+          "title": "全画面を自動で撮る",
+          "aim": "--shots で全 79 画面を撮り、README と目での確認に使う。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-build-quest-java）" },
+          "ops": [
+            { "text": "撮影を流す", "lines": ["> java -cp target\\classes buildquest.Main", "  --shots docs\\screenshots --realbuild"] },
+            { "text": "撮れた画面を確かめる", "screen": { "type": "explorer", "title": "expense-build-quest-java\\docs\\screenshots" }, "files": ["00_title.png", "01_map.png", "s1_03_s1_editor.png", "s3_06_s3_bytecode.png", "90_quiz.png", "97_realbuild_done.png", "99_library_0.png"], "stamp": "79 画面" }
+          ],
+          "ok": ["会話窓から文字がはみ出した画面がない"],
+          "pit": ["--realbuild を付けないと本物のビルドの画面が撮れない"],
+          "ref": ["expense-build-quest-java\\src\\main\\java\\buildquest\\app\\Shots.java"]
+        }
+      ]
+    },
+    {
+      "title": "配布して文書にまとめる",
+      "steps": [
+        {
+          "title": "jpackage で EXE にして配置する",
+          "aim": "Java の実行環境ごと EXE にし、管理者権限なしで配置してデスクトップから起動できるようにする。",
+          "screen": { "type": "editor", "title": "build.ps1" },
+          "ops": [
+            { "text": "読み取り専用の dist を先に消してから JAR を作る", "lines": ["foreach ($d in 'target\\dist',", "  'target\\jpackage-input') { Remove-Item ... }", "& $mvn -B -q clean package -DskipTests"] },
+            { "text": "実行環境に入れるモジュールを明示する", "lines": ["--add-modules java.base,java.desktop,", "  java.xml,java.net.http,java.management,", "  java.compiler,jdk.compiler,java.sql,", "  jdk.localedata,jdk.charsets"], "mark": "書かないと 52 部品" },
+            { "text": "配置してショートカットを作る", "screen": { "type": "terminal", "title": "ターミナル - PowerShell（expense-build-quest-java）" }, "lines": ["> pwsh -File build.ps1", "配置先: %LOCALAPPDATA%\\Programs\\BuildQuestJava", "ショートカット: ビルドクエスト (Java版).lnk"], "progress": "jpackage" },
+            { "text": "デスクトップから起動する", "screen": { "type": "explorer", "title": "デスクトップ" }, "files": ["ビルドクエスト (Java版).lnk"], "click": "ダブルクリック", "stamp": "配置完了" }
+          ],
+          "ok": ["起動して日本語の曜日が正しく出る"],
+          "pit": ["--add-modules を書かないと jdk.localedata が抜けて曜日が (Sun) になる"],
+          "ref": ["expense-build-quest-java\\build.ps1"]
+        },
+        {
+          "title": "README に実数とイメージの部分をまとめる",
+          "aim": "遊び方・8 ステージ・題材から読んだ実数・本物でなくイメージの部分を、読み手が見分けられるように書く。",
+          "screen": { "type": "doc", "title": "README.md" },
+          "ops": [
+            { "text": "章立てを決める", "lines": ["遊び方 / 8 つのステージ", "本物のビルドを見る / 公式資料室", "題材との連携 / 題材から読んだ実数", "構成 / ビルド・配置 / テスト", "未確認・既知の制約"] },
+            { "text": "イメージの部分を書き分ける", "heading": "■ 実物ではなく「イメージ」の部分", "lines": ["ステージ 2 の mvn package の端末は抜粋", "ステージ 5 の JIT の段階はイメージ", "全銀の銀行名・口座・受取人は架空"], "mark": "画面にも表示" },
+            { "text": "確かめていないことも書く", "note": { "title": "未確認", "text": "効果音が実際に聞こえることは耳では確かめていない", "tone": "orange" }, "stamp": "文書完成" }
+          ],
+          "ok": ["実数の表の日付（2026-10-11）が入っている"],
+          "pit": ["起動時に全 .class を解析するので約 5 秒かかることも書いておく"],
+          "ref": ["expense-build-quest-java\\README.md"]
+        }
+      ]
+    }
+  ]
+}

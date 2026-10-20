@@ -1,0 +1,250 @@
+{
+  "id": "small-device-os-simulator",
+  "title": "小型デバイス OS 開発シミュレーター（仮案）",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "mixed",
+  "summary": "ドローン・ラジコンカー・センサー端末の RTOS で確かめたいこと（締切・優先度逆転・ティック・メモリ・切替・起動）を、一次情報の事前調査をもとに、ns 単位の離散イベントのカーネル模型で実機なしに試せる WinForms アプリにした流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "xUnit", "FreeRTOS", "Zephyr", "Cortex-M"],
+  "chapters": [
+    {
+      "title": "事前調査をする",
+      "steps": [
+        {
+          "title": "確かめたいことと一次情報を集める",
+          "aim": "小さな機械の OS 開発で確かめたいことを並べ、OS・飛行制御ソフトの最新版を公式のリリースで確かめる。",
+          "screen": { "type": "doc", "title": "README.md - メモ帳" },
+          "ops": [
+            { "text": "確かめたいことを並べる", "heading": "■ 確かめたいこと", "lines": ["締切に間に合うか（応答時間解析）", "割り込みと優先度、ティックとティックレス", "ミューテックスの待ちと優先度逆転", "OS の遅れが制御にどう響くか", "スタック・ヒープ・コンテキスト切替", "起動の流れと故障したときの守り"] },
+            { "text": "OS と飛行制御ソフトの版を確かめる", "screen": { "type": "editor", "title": "src\\RtosSim.Core\\Knowledge.cs" }, "columns": ["名前", "版", "日付"], "rows": [["FreeRTOS Kernel", "V11.3.1", "2026-08-21"], ["Zephyr", "v4.4.2", "2026-08-07"], ["Apache NuttX", "13.1.0", "2026-10-04"], ["PX4 Autopilot", "v1.17.0", "2026-05-13"], ["ArduPilot", "4.7.1", "2026-09-02"], ["Betaflight", "2026.6.2", "2026-09-16"]] },
+            { "text": "出典を 31 件にまとめる", "lines": ["確かめた事実と出典（31 件）"], "style": "plain", "mark": "2026-10-11 時点", "stamp": "出典 31 件" }
+          ],
+          "ok": ["版数と日付はリリースのページで確かめたものだけを書いている"],
+          "pit": ["版数はすぐ古くなる。調べた日付を必ず添える"],
+          "ref": ["small-device-os-simulator\\src\\RtosSim.Core\\Knowledge.cs", "small-device-os-simulator\\README.md"]
+        },
+        {
+          "title": "事実と仮定を分ける",
+          "aim": "公表値で確かめた事実と、比べるために置いた仮定の値を分けて、どちらかが分かるようにする。",
+          "screen": { "type": "stage", "title": "事実と仮定" },
+          "ops": [
+            { "text": "一次情報で確かめた事実を集める", "boxes": [{ "title": "事実", "text": "OS の仕組み・版数・既定値", "tone": "green" }, { "title": "仮定", "text": "処理時間・消費電流", "tone": "orange" }] },
+            { "text": "仮定のサイクル数を決める", "screen": { "type": "editor", "title": "src\\RtosSim.Core\\Model.cs" }, "lines": ["public double ContextSwitchCycles { get; set; } = 200;", "public double TickIsrCycles { get; set; } = 150;", "public double KernelApiCycles { get; set; } = 120;", "public double IsrEntryExitCycles { get; set; } = 24;"], "style": "code" },
+            { "text": "公表値は nRF52840 だけにする", "note": { "title": "消費電流", "text": "52µA/MHz・System ON 1.5µA は Nordic の公表値。ほかは仮の値", "tone": "orange" }, "stamp": "仮定を明記" }
+          ],
+          "ok": ["仮定の値はすべて調査メモの「仮定の一覧」に載っている"],
+          "pit": ["仮定の値で出た結果を、実機の性能と取り違えない"],
+          "ref": ["small-device-os-simulator\\src\\RtosSim.Core\\Model.cs", "small-device-os-simulator\\src\\RtosSim.Core\\ResearchDoc.cs"]
+        }
+      ]
+    },
+    {
+      "title": "ソリューションを作る",
+      "steps": [
+        {
+          "title": "Core・App・Tests と Probe を作る",
+          "aim": "UI に依存しない Core、GDI+ で描く App、xUnit の Tests、開発用のコンソール Probe に分ける。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（small-device-os-simulator）" },
+          "ops": [
+            { "text": "ソリューションとプロジェクトを作る", "lines": ["> dotnet new sln -n RtosSim --format slnx", "> dotnet new classlib -o src\\RtosSim.Core", "> dotnet new winforms -o src\\RtosSim.App", "> dotnet new xunit -o tests\\RtosSim.Tests", "> dotnet new console -o tools\\Probe"] },
+            { "text": "できた形を確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\small-device-os-simulator" }, "lines": ["small-device-os-simulator/", "  RtosSim.slnx", "  src/RtosSim.Core/", "  src/RtosSim.App/", "  tests/RtosSim.Tests/", "  tools/Probe/", "  tools/make_icon.py", "  起動.cmd"] },
+            { "text": "外部パッケージを使わない", "boxes": [{ "title": "App", "text": "GDI+ だけで描く", "tone": "blue" }, { "title": "Core", "text": "UI 非依存", "tone": "green" }], "stamp": "構成決定" }
+          ],
+          "ok": ["RtosSim.slnx からビルドできる"],
+          "pit": ["Probe は開発用。配布物（dist）には入れない"],
+          "ref": ["small-device-os-simulator\\RtosSim.slnx", "small-device-os-simulator\\tools\\Probe\\Probe.csproj"]
+        }
+      ]
+    },
+    {
+      "title": "カーネル模型を作る（Core）",
+      "steps": [
+        {
+          "title": "タスクの台本言語を作る",
+          "aim": "タスクの中身を「compute 20; lock spi; …」のような小さな台本で書けるようにし、命令の列に変える。",
+          "screen": { "type": "editor", "title": "src\\RtosSim.Core\\OpParser.cs" },
+          "ops": [
+            { "text": "命令の種類を決める", "screen": { "type": "editor", "title": "src\\RtosSim.Core\\Model.cs" }, "lines": ["public enum OpKind { Compute, Lock, Unlock,", "  Take, Give, Send, Receive, Delay,", "  Stack, Kick, Hang, Yield }"], "style": "code" },
+            { "text": "台本の書き方を決める", "lines": ["compute 20        … 2万サイクル計算する", "compute 20~15%    … ±15% ばらつく", "lock spi / unlock spi", "take gyro_sem / give att_sem", "delay 500         … 500µs 待つ", "stack 900 / kick / yield / hang"], "style": "code" },
+            { "text": "タスク・割り込み・同期オブジェクトの形を決める", "boxes": [{ "title": "TaskSpec", "text": "優先度・周期・締切・FPU", "tone": "blue" }, { "title": "IsrSpec", "text": "NVIC 優先度・ばらつき", "tone": "orange" }, { "title": "SyncSpec", "text": "Mutex・セマフォ・Queue", "tone": "green" }], "stamp": "台本言語" }
+          ],
+          "ok": ["台本 1 行が 1 つの Op に変わる（テストで確かめる）"],
+          "pit": ["優先度の向きが逆。タスクは大きいほど優先、NVIC は小さいほど緊急"],
+          "ref": ["small-device-os-simulator\\src\\RtosSim.Core\\OpParser.cs", "small-device-os-simulator\\src\\RtosSim.Core\\Model.cs"]
+        },
+        {
+          "title": "離散イベントのカーネルを作る",
+          "aim": "優先度・ティック・割り込みの入れ子・ウォッチドッグなどカーネルの規則だけを、ns 単位の離散イベントで再現する。",
+          "screen": { "type": "editor", "title": "src\\RtosSim.Core\\Kernel.cs" },
+          "ops": [
+            { "text": "何を模型にするかを決める", "lines": ["/// 小型デバイス向け RTOS カーネルの「動き方」を、", "/// ナノ秒単位の離散イベントで再現する。", "/// 実機の命令を実行するのではなく、各処理の", "/// 所要サイクルとカーネルの規則だけを模型にしている。"], "style": "code" },
+            { "text": "スケジューリング方式を選べるようにする", "lines": ["public enum SchedPolicy", "  { FixedPriority, Cooperative, Edf }"], "style": "code" },
+            { "text": "ティックの既定を決める", "lines": ["public int TickRateHz { get; set; } = 1000;", "public int MaxSyscallPriority { get; set; } = 5;", "public double SimMs { get; set; } = 2000;"], "style": "code", "mark": "ティックレスも選べる" },
+            { "text": "結果を記録する", "files": ["Trace.cs", "Kernel.cs"], "stamp": "カーネル模型" }
+          ],
+          "ok": ["同じシードなら同じタイムラインになる"],
+          "pit": ["delay はティック単位に切り上がる（2.5ms が 2ms 周期になる例もある）"],
+          "ref": ["small-device-os-simulator\\src\\RtosSim.Core\\Kernel.cs", "small-device-os-simulator\\src\\RtosSim.Core\\Trace.cs"]
+        },
+        {
+          "title": "ミューテックスと故障の守りを作る",
+          "aim": "優先度逆転を 4 つの方式で比べられるようにし、スタック検査とウォッチドッグで故障したときの動きを見せる。",
+          "screen": { "type": "editor", "title": "src\\RtosSim.Core\\Model.cs" },
+          "ops": [
+            { "text": "ミューテックスの方式を 4 つ用意する", "columns": ["方式", "考え方"], "rows": [["None", "継承なし"], ["InheritanceSimple", "FreeRTOS の簡略版"], ["Inheritance", "解放ごとに計算（Zephyr）"], ["Ceiling", "確保した瞬間に上限へ"]] },
+            { "text": "スタック検査とウォッチドッグの設定を持つ", "lines": ["public int StackCheck { get; set; } = 2;", "public double WatchdogMs { get; set; }", "public bool WatchdogCheckin { get; set; } = true;", "public double RebootMs { get; set; } = 30;"], "style": "code" },
+            { "text": "継承なしで優先度逆転が起きることを確かめる", "note": { "title": "drone-inversion", "text": "継承なしだと rate_ctrl が 20ms 以上待たされ姿勢が乱れる", "tone": "red" }, "stamp": "優先度逆転" }
+          ],
+          "ok": ["継承ありにすると rate_ctrl の待ちが短くなる"],
+          "pit": ["FreeRTOS の簡略版は、持つ全ミューテックスを返すまで優先度を戻さない"],
+          "ref": ["small-device-os-simulator\\src\\RtosSim.Core\\Model.cs", "small-device-os-simulator\\src\\RtosSim.Core\\Kernel.cs"]
+        },
+        {
+          "title": "マイコンとシナリオを用意する",
+          "aim": "4 つのマイコンを用意し、優先度逆転・割り込み嵐・ティックレスなど 14 本のシナリオを ID で選べるようにする。",
+          "screen": { "type": "editor", "title": "src\\RtosSim.Core\\Scenarios.cs" },
+          "ops": [
+            { "text": "マイコンを登録する", "screen": { "type": "editor", "title": "src\\RtosSim.Core\\Devices.cs" }, "boxes": [{ "title": "STM32H743", "text": "ドローン", "tone": "blue" }, { "title": "STM32F405", "text": "遅いドローン", "tone": "gray" }, { "title": "RP2040", "text": "ラジコンカー", "tone": "green" }, { "title": "nRF52840", "text": "電池式センサー", "tone": "orange" }] },
+            { "text": "シナリオを並べる", "columns": ["ID", "内容"], "rows": [["drone-basic", "IMU 400Hz → rate_ctrl"], ["drone-inversion", "優先度逆転"], ["car-storm", "割り込み嵐"], ["sensor-tickless", "ティックレス"], ["stack-overflow", "スタックあふれ"], ["deadlock", "確保順のデッドロック"], ["rm-edf", "U=0.971 は EDF で間に合う"], ["tick-rounding", "2.5ms が 2ms に"]] },
+            { "text": "全部で 14 本にする", "lines": ["sensor-tick / watchdog-hang / time-slice ほか"], "style": "plain", "mark": "drone / car / sensor / OS の仕組み", "stamp": "14 シナリオ" }
+          ],
+          "ok": ["どのシナリオも ID 1 つで読み込める"],
+          "pit": ["H743 の 480MHz はリビジョン V 以降。それ以前は 400MHz"],
+          "ref": ["small-device-os-simulator\\src\\RtosSim.Core\\Scenarios.cs", "small-device-os-simulator\\src\\RtosSim.Core\\Devices.cs"]
+        }
+      ]
+    },
+    {
+      "title": "解析と周辺の模型を作る（Core）",
+      "steps": [
+        {
+          "title": "机上の解析を作る",
+          "aim": "実行せずに最悪いつ終わるかを式で求め、シミュレーションの実測と比べられるようにする。",
+          "screen": { "type": "editor", "title": "src\\RtosSim.Core\\Analysis.cs" },
+          "ops": [
+            { "text": "3 つの判定式を入れる", "columns": ["方法", "式"], "rows": [["Liu & Layland", "U ≤ n(2^(1/n)−1)"], ["応答時間解析", "R = C + B + Σ⌈R/Tj⌉Cj"], ["EDF", "U ≤ 1"]] },
+            { "text": "割り込みとティックを最優先の周期タスクとみなす", "lines": ["/// R = C + B + Σ⌈R/Tj⌉·Cj の反復。", "/// 上限を超えたら null(発散)。"], "style": "code" },
+            { "text": "④ 机上の解析タブで実測と並べる", "screen": { "type": "viewer", "title": "小型デバイス OS 開発シミュレーター" }, "columns": ["タスク", "解析 R", "実測"], "rows": [["rate_ctrl", "…", "…"]], "stamp": "机上と実測" }
+          ],
+          "ok": ["実測の最大応答時間が解析の R を超えない"],
+          "pit": ["切替 2 回分をタスクの C に含めないと、解析が楽観的になる"],
+          "ref": ["small-device-os-simulator\\src\\RtosSim.Core\\Analysis.cs", "small-device-os-simulator\\src\\RtosSim.App\\MainForm.Analysis.cs"]
+        },
+        {
+          "title": "制御対象をつなぐ",
+          "aim": "Controller 役のタスクの入出力の遅れを、ドローンのロール軸とラジコンカーの横ずれに反映させる。",
+          "screen": { "type": "editor", "title": "src\\RtosSim.Core\\Plant.cs" },
+          "ops": [
+            { "text": "仕事の開始で読み、終了で出力する", "lines": ["/// Controller 役のタスクが「仕事を始めた時刻」に", "/// センサーを読み、「終えた時刻」に出力する。", "/// 遅れが大きいと振動・発散する。"], "style": "code" },
+            { "text": "ロール軸の PD ゲインを位相余裕から決める", "lines": ["/// PD 制御(Kp=1264, Kd=63)", "/// 交差周波数 約60rad/s・位相余裕 約46°", "/// 入出力遅れ 約13ms までは持ちこたえる"], "style": "code", "mark": "遅れの余裕" },
+            { "text": "⑤ 制御への影響タブで見る", "boxes": [{ "title": "ロール角 / 横位置", "tone": "blue" }, { "title": "モーター指令 / 舵角", "tone": "green" }, { "title": "遅れの分布", "tone": "orange" }] }
+          ],
+          "ok": ["遅れが約 13ms を超えると姿勢が乱れる"],
+          "pit": ["1 軸の簡単なモデル。実機の飛行性能は表さない"],
+          "ref": ["small-device-os-simulator\\src\\RtosSim.Core\\Plant.cs"]
+        },
+        {
+          "title": "メモリと切替の中身を再現する",
+          "aim": "FreeRTOS の heap_1/2/4/5 とメモリプールの考え方、Cortex-M の切替をレジスタとメモリで 1 手ずつ見せる。",
+          "screen": { "type": "editor", "title": "src\\RtosSim.Core\\HeapSim.cs" },
+          "ops": [
+            { "text": "ヒープ方式ごとの解放の違いを書く", "columns": ["方式", "解放"], "rows": [["heap_1", "!解放できない"], ["heap_2", "?隣と結合しない"], ["heap_4", "+隣の空きと結合"], ["heap_5", "+結合（領域はまたがない）"]] },
+            { "text": "例外フレームを 1 手ずつ積む", "screen": { "type": "editor", "title": "src\\RtosSim.Core\\CortexM.cs" }, "lines": ["/// CPU が自動で積む 8 語(R0〜R3, R12, LR, PC, xPSR)", "/// PendSV ハンドラーがソフトで積む R4〜R11", "/// EXC_RETURN による復帰", "/// FPU では拡張フレーム(18 語追加)"], "style": "code" },
+            { "text": "サイクル数は Cortex-M4 の資料に合わせる", "boxes": [{ "title": "割込み入口", "text": "12", "tone": "blue" }, { "title": "復帰", "text": "12", "tone": "blue" }, { "title": "テイルチェイン", "text": "6", "tone": "green" }], "stamp": "⑦ 切替の中身" }
+          ],
+          "ok": ["heap_1 で解放すると失敗する（テストで確かめる）"],
+          "pit": ["HeapSim はコードの写しではなく考え方の再現"],
+          "ref": ["small-device-os-simulator\\src\\RtosSim.Core\\HeapSim.cs", "small-device-os-simulator\\src\\RtosSim.Core\\CortexM.cs"]
+        },
+        {
+          "title": "起動の流れとコードの叩き台を作る",
+          "aim": "リセットから main までの起動順とメモリ配置を試算し、FreeRTOS 版と Zephyr 版の叩き台を書き出す。",
+          "screen": { "type": "editor", "title": "src\\RtosSim.Core\\Boot.cs" },
+          "ops": [
+            { "text": "起動順を CMSIS スタートアップに合わせる", "boxes": [{ "title": "SP 設定", "tone": "gray" }, { "title": "SystemInit", "tone": "gray" }, { "title": ".data 複写", "tone": "blue" }, { "title": ".bss ゼロ埋め", "tone": "blue" }, { "title": "main", "tone": "green" }], "flow": true },
+            { "text": "書き出すファイルを決める", "screen": { "type": "editor", "title": "src\\RtosSim.Core\\CodeGen.cs" }, "files": ["FreeRTOSConfig.h", "main_freertos.c", "prj.conf", "main_zephyr.c", "リンカースクリプト"] },
+            { "text": "叩き台であることを書き添える", "note": { "title": "ビルドは未確認", "text": "API 名・設定名は公式資料に合わせ、中身は「ここに処理を書く」印だけ", "tone": "orange" }, "stamp": "⑨ コード生成" }
+          ],
+          "ok": ["シミュレーションした設定が FreeRTOSConfig.h に反映される"],
+          "pit": ["各部の大きさは仮定。実際はビルドしてマップファイルで確かめる"],
+          "ref": ["small-device-os-simulator\\src\\RtosSim.Core\\Boot.cs", "small-device-os-simulator\\src\\RtosSim.Core\\CodeGen.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "10 タブの主画面を組み立てる",
+          "aim": "シナリオを選んで ▶ 実行し、結果を 10 のタブで見られるようにする。",
+          "screen": { "type": "viewer", "title": "小型デバイス OS 開発シミュレーター" },
+          "ops": [
+            { "text": "タブを並べる", "files": ["① 概要と結果/", "② タイムライン/", "③ 設定とタスク/", "④ 机上の解析/", "⑤ 制御への影響/", "⑥ メモリ/", "⑦ 切替の中身/", "⑧ 起動とメモリ配置/", "⑨ コード生成/", "⑩ 調査メモ/"] },
+            { "text": "画面ごとにファイルを分ける", "screen": { "type": "explorer", "title": "src\\RtosSim.App" }, "files": ["MainForm.cs", "MainForm.Overview.cs", "MainForm.Settings.cs", "MainForm.Analysis.cs", "MainForm.Memory.cs", "MainForm.Code.cs", "Theme.cs"] },
+            { "text": "▶ 実行で走らせる（F5 でも可）", "screen": { "type": "viewer", "title": "小型デバイス OS 開発シミュレーター" }, "button": "▶ 実行", "click": "クリック" },
+            { "text": "Ctrl+1〜9 / Ctrl+0 でタブを切り替える", "stamp": "10 タブ" }
+          ],
+          "ok": ["シナリオを変えて ▶ 実行すると全タブが更新される"],
+          "pit": ["③ でタスクを編集したら、もう一度実行しないと結果は変わらない"],
+          "ref": ["small-device-os-simulator\\src\\RtosSim.App\\MainForm.cs", "small-device-os-simulator\\src\\RtosSim.App\\MainForm.Settings.cs"]
+        },
+        {
+          "title": "タイムラインとグラフを描く",
+          "aim": "割り込み・ティック・切替・タスク・アイドルを時間軸に並べ、拡大と移動で細かく見られるようにする。",
+          "screen": { "type": "explorer", "title": "src\\RtosSim.App\\Views" },
+          "ops": [
+            { "text": "描く部品を分ける", "files": ["TimelineView.cs", "PlotView.cs", "CpuView.cs", "MemoryViews.cs"] },
+            { "text": "タイムラインの操作を決める", "screen": { "type": "doc", "title": "② タイムラインの見方" }, "lines": ["ホイール = 拡大", "ドラッグ = 移動", "優先度継承中は橙の斜線"] },
+            { "text": "① 概要にタスクごとの結果を出す", "screen": { "type": "viewer", "title": "① 概要と結果" }, "columns": ["タスク", "応答", "超過", "スタック"], "rows": [["rate_ctrl", "…", "0", "…"]], "stamp": "見える化" }
+          ],
+          "ok": ["継承中のタスクが橙の斜線で見分けられる"],
+          "pit": ["ns 単位の記録をそのまま全部描くと重い。見えている範囲だけ描く"],
+          "ref": ["small-device-os-simulator\\src\\RtosSim.App\\Views\\TimelineView.cs", "small-device-os-simulator\\src\\RtosSim.App\\MainForm.Overview.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "Probe で全シナリオを回す",
+          "aim": "画面を開かずに全シナリオを実行し、CPU 負荷・締切超過・待ち時間などの要点をまとめて見る。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（small-device-os-simulator）" },
+          "ops": [
+            { "text": "全シナリオを流す", "lines": ["> dotnet run --project tools\\Probe", "=== drone-basic …", " CPU … kernel … cs … ticks …"] },
+            { "text": "設定を上書きして比べる", "lines": ["> dotnet run --project tools\\Probe -- drone-inversion mutex=None", "> dotnet run --project tools\\Probe -- drone-inversion mutex=Inheritance"], "mark": "方式だけ変えて比べる" },
+            { "text": "ヒープ方式を確かめる", "lines": ["> dotnet run --project tools\\Probe -- heapcheck"], "stamp": "要点確認" }
+          ],
+          "ok": ["シナリオごとに想定した現象（逆転・嵐・超過）が出る"],
+          "pit": ["ここで見つけた値の違いは、テストにも足しておく"],
+          "ref": ["small-device-os-simulator\\tools\\Probe\\Program.cs"]
+        },
+        {
+          "title": "テストを流す",
+          "aim": "カーネルの規則と、解析・ヒープ・切替・コード生成などの道具を xUnit で確かめる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（small-device-os-simulator）" },
+          "ops": [
+            { "text": "ビルドする", "lines": ["> dotnet build RtosSim.slnx -c Release"] },
+            { "text": "テストを流す", "lines": ["> dotnet test tests\\RtosSim.Tests", "+合格 74 / 失敗 0"], "files": ["KernelTests.cs", "ToolTests.cs"], "stamp": "テスト合格" }
+          ],
+          "ok": ["74 件すべて合格"],
+          "pit": ["乱数のシードを固定しないと、結果がずれてテストが揺れる"],
+          "ref": ["small-device-os-simulator\\tests\\RtosSim.Tests\\KernelTests.cs", "small-device-os-simulator\\tests\\RtosSim.Tests\\ToolTests.cs"]
+        },
+        {
+          "title": "発行して画面と調査メモを書き出す",
+          "aim": "dist に発行して 起動.cmd から動くようにし、画面 24 枚と調査メモの HTML を引数で書き出す。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（small-device-os-simulator）" },
+          "ops": [
+            { "text": "アイコンを作って dist に発行する", "lines": ["> python tools\\make_icon.py", "> dotnet publish src\\RtosSim.App -c Release -o dist"], "progress": "発行" },
+            { "text": "主な画面を PNG に保存する", "lines": ["> dist\\RtosSim.exe --shots docs\\screenshots", "+24 枚を保存"] },
+            { "text": "調査メモの HTML を書き出す", "lines": ["> dist\\RtosSim.exe --doc docs\\小型デバイスOS開発_事前調査メモ.html"] },
+            { "text": "調査メモの章立てを確かめる", "screen": { "type": "browser", "title": "docs/小型デバイスOS開発_事前調査メモ.html" }, "lines": ["小型デバイスの OS は何をしているか", "ドローン・ラジコンの実際の構成", "RTOS・OS の最新版（2026-10-11 時点）", "確かめた事実と出典（31 件）", "仮定の一覧（実測ではない値）"], "stamp": "調査メモ" }
+          ],
+          "ok": ["起動.cmd で dist\\RtosSim.exe が開く"],
+          "pit": ["調査メモは ResearchDoc から作る。HTML を直接直さない"],
+          "ref": ["small-device-os-simulator\\src\\RtosSim.App\\Program.cs", "small-device-os-simulator\\docs\\小型デバイスOS開発_事前調査メモ.html", "small-device-os-simulator\\起動.cmd"]
+        }
+      ]
+    }
+  ]
+}

@@ -6,4 +6,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- ③ フォルダー別の台本。名前は projects/<フォルダー名>.json で取り出す -->
+    <EmbeddedResource Include="Content\Projects\*.json" LogicalName="projects/%(Filename)%(Extension)" />
+    <None Include="Content\Projects\README.md" />
+  </ItemGroup>
+
 </Project>

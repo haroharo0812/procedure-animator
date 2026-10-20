@@ -1,0 +1,269 @@
+{
+  "id": "copilot-studio-hvac-atk-agent",
+  "title": "保守点検アシスタント「メンテナビ」— Copilot Studio × Agents Toolkit × TypeScript 模範開発事例",
+  "category": "Copilot Studio・エージェント構築",
+  "kind": "mixed",
+  "summary": "空調メンテナンス業向けに、エラーコード診断・点検報告・フロン点検期限照会の 3 機能を Premium なしで作るため、3 案比較と敵対的検証でアーキテクチャを決め、TypeScript の cards-project でカードを検証して、設計書と構築手順書にまとめた流れ",
+  "tech": ["Copilot Studio", "Power Automate", "SharePoint", "Adaptive Cards", "TypeScript", "Microsoft 365 Agents Toolkit"],
+  "chapters": [
+    {
+      "title": "アーキテクチャを決める",
+      "steps": [
+        {
+          "title": "現場の 3 機能を決める",
+          "aim": "現場技術者が Teams モバイルから使う機能を、空調メンテナンス業ならではの課題から 3 つ選ぶ。",
+          "screen": { "type": "doc", "title": "00_アーキテクチャ検討書.md" },
+          "ops": [
+            { "text": "前提を書く", "heading": "■ 前提", "lines": ["M365 E3 + M365 Copilot（全ユーザー割当済み）", "Premium ライセンスを使わない範囲"] },
+            { "text": "ユースケースを課題と解決で表にする", "columns": ["#", "機能", "解決"], "rows": [["UC1", "エラーコード診断", "マスタ検索で原因・対処"], ["UC2", "点検・作業報告", "フォーム登録と上長通知"], ["UC3", "フロン点検期限照会", "期限接近・超過の一覧"]] },
+            { "text": "トピック外はナレッジの生成回答で受ける", "lines": ["ナレッジ：SharePoint の作業手順書ライブラリ"], "mark": "フォールバック" },
+            { "text": "位置づけを「直書き方式の近代化」にする", "note": { "title": "既存の実績", "text": "PowerShell で Base64 化してカードに貼る方式の延長", "tone": "blue" }, "stamp": "題材決定" }
+          ],
+          "ok": ["3 機能に現場の課題と解決が対で書いてある"],
+          "pit": ["UC2・UC3 はフロン排出抑制法に直結する。法定頻度は一次資料で確かめる"],
+          "ref": ["copilot-studio-hvac-atk-agent\\00_アーキテクチャ検討書.md（2. 題材ユースケース）"]
+        },
+        {
+          "title": "3 案を比べて案 B を採る",
+          "aim": "ローコード単体・カードパイプライン・フルプロコードを比べ、費用境界を守れる案を選ぶ。",
+          "screen": { "type": "doc", "title": "3. アーキテクチャ候補の比較" },
+          "ops": [
+            { "text": "3 案を観点ごとに比べる", "columns": ["観点", "案A 単体", "案B（採用）", "案C SDK"], "rows": [["開発速度", "◎", "○", "△"], ["カード品質", "△", "+◎ 自動検証", "◎"], ["追加コスト", "なし", "なし", "!Azure 費用"], ["必要スキル", "ローコード", "+TS 初級", "Bot 開発"]] },
+            { "text": "採用理由を 3 点にまとめる", "lines": ["1. 費用境界を守れる（Premium・Azure なし）", "2. 品質の作り込みどころがカードに集中", "3. 段階的にプロコードへ進める"] },
+            { "text": "全体構成を開発系と実行系に分けて描く", "screen": { "type": "stage", "title": "4.1 全体構成" }, "boxes": [{ "title": "cards-project", "text": "原本・検証・ビルド", "tone": "gray" }, { "title": "Copilot Studio", "text": "T01〜T05 / FL01〜FL03", "tone": "blue" }, { "title": "SharePoint", "text": "L1〜L3 と手順書", "tone": "purple" }, { "title": "Teams", "text": "M365 Copilot も", "tone": "green" }], "flow": true, "stamp": "案 B 採用" }
+          ],
+          "ok": ["採用理由が費用・品質・拡張の 3 点で書いてある"],
+          "pit": ["案 C は Azure 費用が出る。移行パスとして残すだけにする"],
+          "ref": ["copilot-studio-hvac-atk-agent\\00_アーキテクチャ検討書.md（3・4 章）"]
+        },
+        {
+          "title": "並列調査と敵対的検証で事実を固める",
+          "aim": "調査役 5 体と検証役 5 体で公式一次ソースを独立に当て、主要な主張 26 件の真偽を判定する。",
+          "screen": { "type": "stage", "title": "13. 事実確認の進め方" },
+          "ops": [
+            { "text": "5 つの次元で並列に調べ、別の 5 体で裏を取る", "boxes": [{ "title": "調査 5 体", "text": "公式一次ソースを調べる", "tone": "blue" }, { "title": "検証 5 体", "text": "原典を独立に再取得", "tone": "orange" }, { "title": "判定", "text": "26 件を真偽判定", "tone": "green" }], "flow": true },
+            { "text": "判定の結果を記録する", "columns": ["結果", "件数"], "rows": [["+confirmed", "25"], ["!refuted", "1（adaptivecards の更新状況）"]] },
+            { "text": "課金の根拠を Credits レート表で押さえる", "screen": { "type": "browser", "title": "https://learn.microsoft.com/.../requirements-messages-management" }, "columns": ["機能", "Credits", "M365 Copilot 利用者"], "rows": [["クラシック回答", "1", "+No charge"], ["生成回答", "2", "+No charge"], ["エージェントフロー", "13/100", "+No charge"]], "mark": "「エージェントが呼び出したとき」のみ" },
+            { "text": "確かめられない事項は安全側にして表に残す", "screen": { "type": "doc", "title": "13.2 未確認事項" }, "columns": ["事項", "設計への影響"], "rows": [["フロー入出力の型制約", "なし（プリミティブのみ）"], ["カードの公式サイズ上限", "なし（実勢 28KB）"]], "stamp": "裏取り済み" }
+          ],
+          "ok": ["confirmed 25 / refuted 1 と、未確認事項の確認方法がある"],
+          "pit": ["スケジュール等の他トリガーは標準レートで Credits を消費する"],
+          "ref": ["copilot-studio-hvac-atk-agent\\00_アーキテクチャ検討書.md（13. 事実確認結果）"]
+        },
+        {
+          "title": "データ・会話・カード・フローを設計する",
+          "aim": "SharePoint リスト 3 本、トピック 5 本、カード方針、フロー 3 本の入出力契約を決める。",
+          "screen": { "type": "doc", "title": "00_アーキテクチャ検討書.md（5〜8 章）" },
+          "ops": [
+            { "text": "SharePoint リストを 3 本にする", "columns": ["リスト", "内部名"], "rows": [["L1 エラーコードマスタ", "ErrorCodeMaster"], ["L2 点検報告", "InspectionReports"], ["L3 フロン点検台帳", "FreonLedger"]], "mark": "Dataverse は使わない" },
+            { "text": "トピックを T01〜T05 に分ける", "columns": ["ID", "トピック"], "rows": [["T01", "メニュー"], ["T02", "エラーコード診断"], ["T03", "点検・作業報告"], ["T04", "フロン点検期限照会"], ["T05", "フォールバック"]] },
+            { "text": "カードの方針を決める", "lines": ["バージョン 1.5 固定（Teams 上限）", "ミニファイ後 25KB 警告 / 28KB 上限", "actionSubmitId を必ず入れる"] },
+            { "text": "フローの戻りはプリミティブ型に限る", "columns": ["ID", "出力"], "rows": [["FL01", "found・seriesName など"], ["FL02", "reportId・followUpNote"], ["FL03", "count・itemsJson・summary"]], "stamp": "設計完了" }
+          ],
+          "ok": ["フローごとに入力と出力の型が書いてある"],
+          "pit": ["一覧は JSON 文字列で返し、トピック側の ParseJSON で展開する"],
+          "ref": ["copilot-studio-hvac-atk-agent\\00_アーキテクチャ検討書.md（5〜8 章）"]
+        }
+      ]
+    },
+    {
+      "title": "開発環境と cards-project を作る",
+      "steps": [
+        {
+          "title": "Node.js と VS Code 拡張を入れる",
+          "aim": "カード開発に使う Node.js LTS と、Agents Toolkit・Adaptive Card Previewer を入れる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell" },
+          "ops": [
+            { "text": "Node.js の LTS（v24 系）を入れて版を確かめる", "lines": ["> node -v", "v24.x.x", "> npm -v"] },
+            { "text": "VS Code の拡張機能を ID で入れる", "screen": { "type": "vs", "title": "Visual Studio Code - 拡張機能" }, "columns": ["拡張機能", "ID", "要否"], "rows": [["Agents Toolkit", "TeamsDevApp.ms-teams-vscode-extension", "必須"], ["Card Previewer", "TeamsDevApp.vscode-adaptive-cards", "必須"], ["Copilot Studio", "ms-CopilotStudio.vscode-copilotstudio", "任意"]] },
+            { "text": "（任意）Agents Toolkit CLI を入れる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> npm install -g @microsoft/m365agentstoolkit-cli", "> atk -h", "doctor / new / validate …"], "stamp": "環境準備" }
+          ],
+          "ok": ["node -v が v20 以上を表示する"],
+          "pit": ["旧 Teams Toolkit・@microsoft/teamsapp-cli は非推奨。古い記事の手順を使わない"],
+          "ref": ["copilot-studio-hvac-atk-agent\\02_構築手順書_保守点検アシスタント.docx（2. Step 0）"]
+        },
+        {
+          "title": "カードの原本とサンプルデータを書く",
+          "aim": "6 枚のカード原本と 3 つのサンプルデータを cards に置き、表示系は ${} テンプレートにする。",
+          "screen": { "type": "explorer", "title": "copilot-studio-hvac-atk-agent\\cards-project\\cards" },
+          "ops": [
+            { "text": "番号付きでカードを並べる", "files": ["10_menu.json", "20_diag-input.json", "21_diag-result.json", "21_diag-result.data.json", "30_report-form.json", "31_report-ack.json", "31_report-ack.data.json", "40_deadline-list.json", "40_deadline-list.data.json"] },
+            { "text": "入力カードの Input id を決める", "screen": { "type": "editor", "title": "cards\\20_diag-input.json / 30_report-form.json" }, "columns": ["カード", "Input id"], "rows": [["20 診断入力", "seriesId・errorCode"], ["30 報告フォーム", "siteName・equipmentId・workDate"], ["", "workType・leakSign・detail"], ["", "needsAction"]] },
+            { "text": "診断結果のサンプルデータを書く", "screen": { "type": "editor", "title": "cards\\21_diag-result.data.json" }, "lines": ["\"seriesName\": \"ビル用マルチエアコン\",", "\"errorCode\": \"U4-01\",", "\"severity\": \"高（運転停止）\",", "\"cause\": \"室内機と室外機の間の通信異常。…\""], "stamp": "原本 6 枚" }
+          ],
+          "ok": ["21・31・40 の 3 枚に同名の .data.json がある"],
+          "pit": ["表示系カードにも操作ボタンを付ける（ノードは submit ボタン 1 個以上が必須）"],
+          "ref": ["copilot-studio-hvac-atk-agent\\cards-project\\README.md", "copilot-studio-hvac-atk-agent\\cards-project\\cards\\21_diag-result.data.json"]
+        },
+        {
+          "title": "検証・ビルドし、画像圧縮を試す",
+          "aim": "build.ts で検証して dist を作り、プレビューで見た目を確定する。画像は img2base64 で圧縮する。",
+          "screen": { "type": "terminal", "title": "ターミナル - cards-project" },
+          "ops": [
+            { "text": "依存を入れてビルドする", "lines": ["> npm install", "> npm run build", "[OK] 10_menu.json: ミニファイ後 0.7KB", "[OK] 21_diag-result.json: ミニファイ後 1.2KB", "[OK] 30_report-form.json: ミニファイ後 2.0KB", "+完了: エラー 0 件 / 警告 0 件"] },
+            { "text": "検証のルールを表で確かめる", "screen": { "type": "doc", "title": "cards-project\\README.md - 検証ルール" }, "columns": ["項目", "警告", "エラー"], "rows": [["カードサイズ", "25KB 超", "28KB 超"], ["Base64 画像", "20,000 文字超", "25,000 文字超"], ["version", "—", "1.5 超"]] },
+            { "text": "expanded.json を Previewer で開く", "screen": { "type": "explorer", "title": "cards-project\\dist\\preview" }, "files": ["21_diag-result.expanded.json", "31_report-ack.expanded.json", "40_deadline-list.expanded.json"], "click": "Preview Adaptive Card" },
+            { "text": "画像を 16KB 以下に圧縮して data URI にする", "screen": { "type": "terminal", "title": "ターミナル - cards-project" }, "lines": ["> npm run img -- .\\assets\\test.png --max-kb 16 --width 552", "+assets\\test.png.datauri.txt"], "stamp": "検証済み" }
+          ],
+          "ok": ["dist\\report.md の 6 枚がすべて OK"],
+          "pit": ["25〜28KB・15〜18KB は公式値でなく実測の実勢値。閾値は定数で調整する"],
+          "ref": ["copilot-studio-hvac-atk-agent\\cards-project\\src\\build.ts", "copilot-studio-hvac-atk-agent\\cards-project\\src\\img2base64.ts", "copilot-studio-hvac-atk-agent\\cards-project\\dist\\report.md"]
+        }
+      ]
+    },
+    {
+      "title": "SharePoint を用意する",
+      "steps": [
+        {
+          "title": "サイトと 3 つのリストを作りサンプルを入れる",
+          "aim": "保守点検アシスタントのサイトに L1〜L3 を作り、テストで 3 状態を確かめられるサンプルを入れる。",
+          "screen": { "type": "browser", "title": "SharePoint - 保守点検アシスタント" },
+          "ops": [
+            { "text": "L1 ErrorCodeMaster の列を作る", "columns": ["内部名", "型"], "rows": [["Title", "エラーコード"], ["SeriesId", "選択肢 RA/PA/VRF/RF/CH"], ["Severity", "選択肢 低/中/高"], ["ActionSteps", "複数行テキスト"], ["SafetyNote", "複数行テキスト"]] },
+            { "text": "L2 InspectionReports・L3 FreonLedger を作る", "columns": ["リスト", "主な列"], "rows": [["L2", "LeakSign・NeedsAction"], ["L3", "NextSimpleDue・NextPeriodicDue"]] },
+            { "text": "L1 にエラーコード 3 件を入れる", "columns": ["Title", "SeriesId", "Severity"], "rows": [["U4-01", "VRF", "!高（運転停止）"], ["E7", "PA", "?中"], ["H06", "RA", "低"]] },
+            { "text": "L3 の期限を 3 パターンにする", "columns": ["設備", "NextSimpleDue"], "rows": [["ビルマル室外機 VRF-07", "2 週間後"], ["チラー CH-02", "!昨日（超過）"], ["パッケージ PA-15", "2 か月後"]], "mark": "接近・超過・対象外", "stamp": "サンプル投入" }
+          ],
+          "ok": ["L1 に 3 件、L3 に 3 件が入っている"],
+          "pit": ["列は英語の内部名で作ってから日本語の表示名にする（式が安定する）"],
+          "ref": ["copilot-studio-hvac-atk-agent\\02_構築手順書_保守点検アシスタント.docx（3. Step 1）"]
+        }
+      ]
+    },
+    {
+      "title": "エージェントとフローを作る",
+      "steps": [
+        {
+          "title": "メンテナビを作る",
+          "aim": "Copilot Studio でエージェントを作り、クラシックのオーケストレーションと作業手順書のナレッジを設定する。",
+          "screen": { "type": "browser", "title": "https://copilotstudio.microsoft.com -［作成］→［新しいエージェント］" },
+          "ops": [
+            { "text": "右上の環境を指定の環境に切り替える", "menu": { "items": ["Default", "情報システム部門の指定環境"], "selected": 1 }, "lines": ["既定環境での恒久運用は避ける"] },
+            { "text": "［構成に進む］で名前・説明・指示を入れる", "fields": [{ "label": "名前", "value": "メンテナビ" }, { "label": "説明", "value": "空調メンテナンス現場のための保守点検アシスタント。" }, { "label": "指示", "value": "推測で対処手順を作らないでください。" }], "button": "作成" },
+            { "text": "［生成 AI］でクラシックを選ぶ", "checks": ["クラシック"] },
+            { "text": "ナレッジに作業手順書ライブラリを足す", "button": "+ 知識を追加", "lines": ["SharePoint → サイト URL →「作業手順書」"], "stamp": "作成完了" }
+          ],
+          "ok": ["メンテナビがクラシックで作られ、ナレッジが 1 つ付いている"],
+          "pit": ["SharePoint のナレッジは Teams のグループチャットでは使えない（1:1 のみ）"],
+          "ref": ["copilot-studio-hvac-atk-agent\\02_構築手順書_保守点検アシスタント.docx（5. Step 3）"]
+        },
+        {
+          "title": "FL01 エラーコード検索を作る",
+          "aim": "機種系列とコードでマスタを引き、小文字入力でも当たるように正規化して 7 つの出力で返す。",
+          "screen": { "type": "browser", "title": "メンテナビ - フロー > + 新しいエージェントフロー" },
+          "ops": [
+            { "text": "トリガーにテキスト入力 seriesId・errorCode を足す", "columns": ["入力名", "説明"], "rows": [["seriesId", "機種系列ID（RA/PA/VRF/RF/CH）"], ["errorCode", "エラーコード（例：U4-01）"]] },
+            { "text": "Compose「NormalizedCode」で大文字にそろえる", "style": "code", "lines": ["toUpper(trim(triggerBody()?['text_1']))"] },
+            { "text": "GetItems で 1 件だけ引く", "fields": [{ "label": "リスト名", "value": "ErrorCodeMaster" }, { "label": "フィルター", "value": "SeriesId eq '…' and Title eq '…'" }, { "label": "上から順に取得", "value": "1" }] },
+            { "text": "選択肢列は ?['Value'] で取り出す", "style": "code", "lines": ["first(body('GetItems')?['value'])?['Severity']?['Value']"], "mark": "選択肢列だけ必要" },
+            { "text": "非同期応答をオフにして保存・発行する", "checks": ["-非同期応答"], "button": "発行" },
+            { "text": "VRF・u4-01 で手動テストする", "lines": ["+found = true", "+cause = 室内機と室外機の間の通信異常…"], "stamp": "FL01 完了" }
+          ],
+          "ok": ["小文字の u4-01 でも U4-01 が当たる"],
+          "pit": ["はい・いいえ両方の「エージェントに応答する」で出力の名前と型をそろえる"],
+          "ref": ["copilot-studio-hvac-atk-agent\\02_構築手順書_保守点検アシスタント.docx（6.1 FL01）"]
+        },
+        {
+          "title": "FL02 点検報告登録と FL03 期限照会を作る",
+          "aim": "報告を登録して漏えい兆候なら上長へ通知し、期限照会は簡易点検と定期点検を合わせて 10 件まで返す。",
+          "screen": { "type": "browser", "title": "メンテナビ - FL02 点検報告登録" },
+          "ops": [
+            { "text": "入力 7 つで L2 に項目を作る", "lines": ["siteName / equipmentId / workDate / workType", "leakSign / detail / needsAction"] },
+            { "text": "兆候が「なし」以外か要対応なら通知する", "style": "code", "lines": ["@or(not(equals(triggerBody()?['text_4'], 'なし')),", "    equals(triggerBody()?['text_6'], 'true'))"], "mark": "条件 NeedsNotify" },
+            { "text": "Teams に【メンテナビ】の通知を出す", "lines": ["【メンテナビ】要確認の点検報告が届きました", "報告ID：R-<CreateItem の ID>"] },
+            { "text": "FL03 で今日と期限の境目を東京時間で作る", "screen": { "type": "browser", "title": "メンテナビ - FL03 フロン点検期限照会" }, "style": "code", "lines": ["formatDateTime(convertTimeZone(utcNow(),", "  'UTC', 'Tokyo Standard Time'), 'yyyy-MM-dd')"] },
+            { "text": "簡易と定期の配列をつないで 10 件にする", "style": "code", "lines": ["take(union(body('SelectSimple'),", "  body('SelectPeriodic')), 10)"] },
+            { "text": "○○ビル管理・60 日でテストする", "lines": ["+count = 2", "+itemsJson に JSON 配列"], "stamp": "フロー 3 本" }
+          ],
+          "ok": ["leakSign = あり（要再確認）で Teams 通知が届く", "FL03 のテストで count = 2"],
+          "pit": ["Input.Toggle は文字列 'true'/'false' で届く。はい/いいえ列には式で変換する"],
+          "ref": ["copilot-studio-hvac-atk-agent\\02_構築手順書_保守点検アシスタント.docx（6.2 FL02・6.3 FL03）"]
+        }
+      ]
+    },
+    {
+      "title": "トピックを作る",
+      "steps": [
+        {
+          "title": "T01 メニューと T02 エラーコード診断を作る",
+          "aim": "メニューの 3 択から各機能に移り、診断は入力カード → FL01 → 結果カードの順につなぐ。",
+          "screen": { "type": "browser", "title": "メンテナビ - トピック > T01 メニュー" },
+          "ops": [
+            { "text": "T01 のトリガーと 3 択を置く", "lines": ["メニュー / できること / ヘルプ / 使い方 / 何ができる"], "checks": ["エラーコード診断", "点検・作業報告", "フロン点検期限の照会"] },
+            { "text": "T02 に 20_diag-input.json を貼る", "screen": { "type": "browser", "title": "メンテナビ - T02 エラーコード診断" }, "files": ["dist/paste/20_diag-input.json"], "button": "アダプティブ カードで質問する" },
+            { "text": "FL01 を呼んで found で分ける", "fields": [{ "label": "seriesId", "value": "Topic.seriesId" }, { "label": "errorCode", "value": "Topic.errorCode" }], "boxes": [{ "title": "found = true", "text": "結果カード（数式）", "tone": "green" }, { "title": "それ以外", "text": "未登録の案内", "tone": "orange" }] },
+            { "text": "結果カードのボタンで次の案内を分ける", "lines": ["resolved → 解決してよかったです。…", "それ以外 → エスカレーション先へ連絡"], "mark": "diagOutcome で分岐" }
+          ],
+          "ok": ["T02 で診断結果カードが出て、解決した を押すとねぎらいが出る"],
+          "pit": ["数式に切り替えると JSON 編集に戻れない。原本は cards-project にある"],
+          "ref": ["copilot-studio-hvac-atk-agent\\02_構築手順書_保守点検アシスタント.docx（7.1 T01・7.2 T02）"]
+        },
+        {
+          "title": "T03 報告・T04 期限照会・T05 フォールバック",
+          "aim": "報告フォームを FL02 につなぎ、期限一覧は超過を赤で示し、トピック外は生成回答で受ける。",
+          "screen": { "type": "browser", "title": "メンテナビ - T03 点検・作業報告" },
+          "ops": [
+            { "text": "T03 に 30_report-form.json を貼り FL02 を呼ぶ", "lines": ["トリガー：報告 / 点検報告 / 作業報告 / 作業完了", "入力 7 つに同名の Topic 変数を割り当てる"] },
+            { "text": "T04 で顧客名を聞き、60 日固定で FL03 を呼ぶ", "screen": { "type": "browser", "title": "メンテナビ - T04 フロン点検期限照会" }, "fields": [{ "label": "customerName", "value": "Topic.customerName" }, { "label": "withinDays", "value": "60" }] },
+            { "text": "一覧カードを ForAll と ParseJSON で組む", "style": "code", "lines": ["items: ForAll(", "  Table(ParseJSON(Topic.itemsJson)),", "  { type: \"ColumnSet\", separator: true, … })"] },
+            { "text": "会話型ブーストとフォールバックの文言を整える", "lines": ["うまく理解できませんでした。", "至急の場合は技術サポート窓口へ連絡"], "stamp": "トピック 5 本" }
+          ],
+          "ok": ["T04 で昨日期限の設備が赤字（Attention）で出る"],
+          "pit": ["カードの JSON は必ず dist/paste からコピーする"],
+          "ref": ["copilot-studio-hvac-atk-agent\\02_構築手順書_保守点検アシスタント.docx（7.3〜7.5）"]
+        }
+      ]
+    },
+    {
+      "title": "テストして公開する",
+      "steps": [
+        {
+          "title": "テストパネルで 10 シナリオを流す",
+          "aim": "診断・報告・通知・期限照会・自由質問を、期待結果の表どおりに 1 つずつ確かめる。",
+          "screen": { "type": "browser", "title": "メンテナビ - エージェントのテスト" },
+          "ops": [
+            { "text": "診断のシナリオを流す", "columns": ["#", "操作", "期待結果"], "rows": [["2", "VRF ／ u4-01", "+U4-01 の結果カード"], ["4", "VRF ／ ZZZ-99", "未登録の案内"], ["5", "機種系列なしで送信", "カード内でエラー"]] },
+            { "text": "報告のシナリオを流す", "rows": [["6", "漏えい兆候 = あり（要再確認）", "R-xx・上長に通知"], ["7", "兆候なし・要対応オフ", "通知なし"]] },
+            { "text": "期限照会と自由質問を流す", "rows": [["8", "○○ビル管理", "2 件・!超過は赤字"], ["10", "R32 の充塡で気をつけることは？", "生成回答か案内"]], "stamp": "10 件合格" }
+          ],
+          "ok": ["10 シナリオすべてが期待結果どおり"],
+          "pit": ["テストパネルとフローのテストは容量を消費しない"],
+          "ref": ["copilot-studio-hvac-atk-agent\\02_構築手順書_保守点検アシスタント.docx（8. Step 6）"]
+        },
+        {
+          "title": "Teams に「自分だけ」で公開し運用を引き継ぐ",
+          "aim": "Teams の PC とモバイルで実機確認し、マスタと台帳の更新担当を決める。",
+          "screen": { "type": "browser", "title": "メンテナビ - チャネル" },
+          "ops": [
+            { "text": "［公開］→［Teams と Microsoft 365 Copilot］", "button": "公開", "checks": ["-Microsoft 365 Copilot で利用可能にする"], "mark": "この段階では入れない" },
+            { "text": "可用性で「自分だけ」を選び Teams で開く", "checks": ["自分だけ"], "button": "Teams で表示" },
+            { "text": "PC とモバイルでシナリオ 1・2・6・8 を流す", "screen": { "type": "viewer", "title": "Microsoft Teams - メンテナビ" }, "lines": ["モバイルは Adaptive Card 1.2 まで", "label・必須チェックの見え方を確かめる"] },
+            { "text": "運用の担当を表で決める", "screen": { "type": "doc", "title": "10. Step 8：運用移管の準備" }, "columns": ["運用項目", "担当"], "rows": [["エラーコードマスタ更新", "保守サービス部門"], ["フロン点検台帳更新", "保守サービス部門"], ["要対応報告の消込", "各課上長"], ["カード・トピック変更", "導入推進担当"]], "stamp": "ひとりテスト完了" }
+          ],
+          "ok": ["Teams の PC とモバイルの両方でカードが崩れない"],
+          "pit": ["安全上の注意を書き足すときは有資格者がレビューする"],
+          "ref": ["copilot-studio-hvac-atk-agent\\02_構築手順書_保守点検アシスタント.docx（9・10 章）"]
+        }
+      ]
+    },
+    {
+      "title": "設計書と構築手順書にまとめる",
+      "steps": [
+        {
+          "title": "設計書 33 枚と構築手順書 43 ページを書く",
+          "aim": "何を作るかを設計書に、どう作るかを「そのまま実施できる」構築手順書に分けてまとめる。",
+          "screen": { "type": "doc", "title": "01_設計書_保守点検アシスタント.pptx" },
+          "ops": [
+            { "text": "設計書の流れを決める", "lines": ["背景と目的 / ユースケース / Before・After", "全体アーキテクチャ / ツールチェーン / 課金境界", "データ設計 L1〜L3 / 会話設計 UC1〜UC3", "カード設計 / フロー入出力契約", "セキュリティ / テスト / 展開 / 運用", "発展形 / 未確認事項 / 参照資料"] },
+            { "text": "構築手順書を Step 0〜8 で書く", "screen": { "type": "doc", "title": "02_構築手順書_保守点検アシスタント.docx" }, "boxes": [{ "title": "Step 0-2", "text": "環境・リスト・カード", "tone": "gray" }, { "title": "Step 3-5", "text": "エージェント・フロー・トピック", "tone": "blue" }, { "title": "Step 6-8", "text": "テスト・公開・運用", "tone": "green" }], "flow": true },
+            { "text": "付録 A に cards-project の全コードを載せる", "lines": ["A.1 package.json 〜 A.12 cards/40_deadline-list.json"], "mark": "フォルダーが無くても再現できる" },
+            { "text": "成果物を README にまとめて収める", "screen": { "type": "explorer", "title": "Desktop\\Calude\\copilot-studio-hvac-atk-agent" }, "files": ["00_アーキテクチャ検討書.md", "01_設計書_保守点検アシスタント.pptx", "02_構築手順書_保守点検アシスタント.docx", "cards-project/", "README.md"], "stamp": "成果物一式" }
+          ],
+          "ok": ["手順書だけで fx 式・Power Fx・列定義を写して作り直せる"],
+          "pit": ["フロン法は 2026 年 3 月から見直し審議中。改正動向のウォッチを運用に入れる"],
+          "ref": ["copilot-studio-hvac-atk-agent\\README.md", "copilot-studio-hvac-atk-agent\\01_設計書_保守点検アシスタント.pptx", "copilot-studio-hvac-atk-agent\\02_構築手順書_保守点検アシスタント.docx"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,140 @@
+{
+  "id": "programming_language_learning_html",
+  "title": "プログラミング言語 学習ノート（12 言語・仕様・文法・実装）",
+  "category": "学習ガイド・試験対策",
+  "kind": "research",
+  "summary": "Windows と SQL Server の経験者に向けて、C# から SQL まで 12 言語の学習ノートを同じ 6 節のひな形で作り、公式リファレンスを出典に、横断比較と推奨の学習順を載せた総目次でつないだ流れ",
+  "tech": ["HTML", "CSS"],
+  "chapters": [
+    {
+      "title": "目的と範囲を決める",
+      "steps": [
+        {
+          "title": "目的と読み手を決める",
+          "aim": "1 つを作るより、主要言語の仕様・文法・実装方法の全体像を学ぶ入口にする、と目的を決める。",
+          "screen": { "type": "doc", "title": "要件メモ.md - メモ帳" },
+          "ops": [
+            { "text": "目的を書く", "heading": "■ 目的", "lines": ["主要言語の仕様・文法・実装方法の全体像を学ぶ", "完全な仕様書の代わりではなく、その入口"] },
+            { "text": "読み手を決める", "heading": "■ 読み手", "lines": ["アプリ開発の初心者", "Windows・Visual Studio・SQL Server の経験者"] },
+            { "text": "MS 以外の言語で厚く補う点を決める", "lines": ["実行環境・文化・パッケージ管理", "典型的な落とし穴"], "mark": "MS 以外の差分を厚めに", "stamp": "方針決定" }
+          ],
+          "ok": ["目的・読み手・補う点がメモにある"],
+          "pit": ["入口の教材なので、各ページから公式リファレンスへ必ず誘導する"],
+          "ref": ["programming_language_learning_html\\index.html（目的と前提）"]
+        },
+        {
+          "title": "12 言語を選んで横断比較を作る",
+          "aim": "扱う 12 言語を決め、見るべき軸が近い言語を 4 つの分類で比べる表を作る。",
+          "screen": { "type": "doc", "title": "言語リスト.md - メモ帳" },
+          "ops": [
+            { "text": "分類ごとに言語を割り当てる", "columns": ["分類", "代表"], "rows": [[".NET/JVM 系", "C#, Java, Kotlin"], ["Web 系", "JS, TS, PHP, Ruby"], ["システム系", "C, C++, Rust, Go"], ["DB", "SQL / T-SQL"]] },
+            { "text": "分類ごとに見るべき軸を決める", "columns": ["分類", "見るべき軸"], "rows": [[".NET/JVM 系", "静的型・VM・GC・例外"], ["Web 系", "実行環境・非同期"], ["システム系", "メモリ・並行・安全性"], ["DB", "集合指向・方言差"]] },
+            { "text": "ファイル名を決める", "files": ["csharp.html", "python.html", "java.html", "javascript_typescript.html", "go.html", "rust.html", "php.html", "ruby.html", "kotlin.html", "swift.html", "c_cpp.html", "sql.html"], "stamp": "12 ページ" }
+          ],
+          "ok": ["12 言語すべてにファイル名がある"],
+          "pit": ["JS と TS、C と C++ はそれぞれ 1 ページにまとめる。名前にアンダースコアを使う"],
+          "ref": ["programming_language_learning_html\\index.html（横断比較）"]
+        }
+      ]
+    },
+    {
+      "title": "出典を集める",
+      "steps": [
+        {
+          "title": "言語ごとの公式リファレンスを集める",
+          "aim": "各言語の公式リファレンスを 1 つ以上決め、検索時の参照 ID と一緒に控える。",
+          "screen": { "type": "browser", "title": "learn.microsoft.com/dotnet/csharp/language-reference/" },
+          "ops": [
+            { "text": "公式リファレンスを控える", "columns": ["言語", "出典", "参照 ID"], "rows": [["C#", "MS Learn C# reference", "turn1search19"], ["Python", "Python Language Reference", "turn1search55"], ["Java", "Java SE Specifications", "turn1search7"], ["Go", "Go Specification", "turn1search13"], ["Rust", "Rust Reference / Book", "turn1search49"], ["SQL", "PostgreSQL / T-SQL", "turn1search84"]] },
+            { "text": "SQL は T-SQL の Learn も足す", "lines": ["T-SQL reference Microsoft Learn [turn1search78]"], "style": "plain", "stamp": "出典 13 件" }
+          ],
+          "ok": ["12 言語すべてに公式の出典がある"],
+          "pit": ["参照 ID は作成時の検索に対応する印。リンク先の URL も必ず書く"],
+          "ref": ["programming_language_learning_html\\index.html（調査した主な公開情報）"]
+        }
+      ]
+    },
+    {
+      "title": "ページのひな形を作る",
+      "steps": [
+        {
+          "title": "見た目と上部ナビを作る",
+          "aim": "外部ファイルなしで読めるよう、各ページの <style> に同じ色と部品を書き、上部に固定のナビを置く。",
+          "screen": { "type": "editor", "title": "csharp.html" },
+          "ops": [
+            { "text": "色を CSS 変数にまとめる", "style": "code", "lines": [":root{--accent:#1b6ac9;", "  --accent2:#0d9488;--code:#0f172a}"] },
+            { "text": "ヘッダーを濃い青から緑のグラデーションにする", "style": "code", "lines": ["header{background:linear-gradient(", "  135deg,#123b70,#0d9488)}"] },
+            { "text": "ナビを上に固定する", "style": "code", "lines": ["nav{position:sticky;top:0;z-index:2}"] },
+            { "text": "節へのリンクを並べる", "lines": ["総目次 | 概要 | 文法 | 実装 | 注意点 | 出典"], "style": "plain", "stamp": "見た目完成" }
+          ],
+          "ok": ["スクロールしてもナビが上に残る"],
+          "pit": ["CSS を各ページに埋めるので、色を変えるときは 13 ページすべて直す"],
+          "ref": ["programming_language_learning_html\\csharp.html（<style>・<nav>）"]
+        },
+        {
+          "title": "6 節のひな形を決める",
+          "aim": "どの言語も同じ 6 節で書き、ナビのアンカーから各節へ飛べるようにする。",
+          "screen": { "type": "editor", "title": "ひな形（各言語ページ共通）" },
+          "ops": [
+            { "text": "6 節とアンカーを決める", "columns": ["節", "アンカー"], "rows": [["1. どういうものか", "#overview"], ["2. 仕様と文法を読む観点", "#syntax"], ["3. 学習順序", "—"], ["4. 実装方法の全体像", "#implementation"], ["5. 詰まりやすい点", "#pitfalls"], ["6. 出典", "#sources"]] },
+            { "text": "文法を読む観点を共通の 6 項目にする", "lines": ["字句構造 / 型 / 式と演算子", "制御構造 / 抽象化 / 実行モデル"] },
+            { "text": "実装の全体像を 4 つの観点の表にする", "columns": ["観点", "確認内容"], "rows": [["ビルド/実行", "依存関係・デバッグ"], ["データアクセス", "SQL 接続・ORM"], ["テスト", "単体・静的解析・CI"], ["配置", "コンテナ・環境変数"]], "stamp": "6 節" }
+          ],
+          "ok": ["ナビの 5 つのリンクがすべて節に飛ぶ"],
+          "pit": ["「言語仕様」と「フレームワークの慣習」を混同しないと 5 節に書く"],
+          "ref": ["programming_language_learning_html\\csharp.html"]
+        },
+        {
+          "title": "言語ごとの中身を差し込む",
+          "aim": "ひな形の 1 節と最小構文の例に、言語ごとの特徴・Windows 経験者への接続点・出典を書き入れる。",
+          "screen": { "type": "editor", "title": "go.html" },
+          "ops": [
+            { "text": "1 節に特徴と接続点を書く", "columns": ["言語", "Windows 経験者への接続点"], "rows": [["C#", "VS・NuGet・EF と一体で"], ["Python", "py ランチャー・venv・pip"], ["Rust", "GC でなく所有権で安全"], ["SQL", "T-SQL から方言差へ"]] },
+            { "text": "どの言語も同じ題材で最小構文を書く", "style": "code", "lines": ["type User struct { ID int; Name string;", "  Email *string }", "// メールのある人の名前だけを出す", "// Aki（メールなし）/ Mina（あり）"], "mark": "同じ題材で比べる" },
+            { "text": "SQL は表を作って SELECT する", "style": "code", "lines": ["CREATE TABLE users (", "  id INTEGER PRIMARY KEY, …);", "SELECT name FROM users", "  WHERE email IS NOT NULL ORDER BY id;"] },
+            { "text": "6 節に出典を書く", "lines": ["Go Programming Language Specification", "（参照ID: turn1search13）"], "style": "plain", "stamp": "12 言語" }
+          ],
+          "ok": ["12 ページすべてに最小構文の例が 1 つある"],
+          "pit": ["題材をそろえないと、言語の違いが題材の違いに埋もれる"],
+          "ref": ["programming_language_learning_html\\go.html", "programming_language_learning_html\\sql.html"]
+        }
+      ]
+    },
+    {
+      "title": "総目次を作る",
+      "steps": [
+        {
+          "title": "総目次 index.html を作る",
+          "aim": "12 言語のタイル・横断比較の表・全体の推奨学習順・出典の一覧を 1 枚にまとめる。",
+          "screen": { "type": "browser", "title": "index.html" },
+          "ops": [
+            { "text": "言語別ページのタイルを並べる", "heading": "主要開発言語 学習ロードマップ - HTML版", "lines": ["C# … 静的型付け・マルチパラダイム・.NET", "Python … 動的型付け・インタプリタ実行", "…（12 枚）", "SQL … 宣言型・集合指向"] },
+            { "text": "全体の推奨学習順を書く", "style": "tree", "lines": ["1. C# と SQL で基準線を作る", "2. Java / Kotlin", "3. JavaScript / TypeScript", "4. Python", "5. Go / Rust / C++", "6. PHP / Ruby / Swift は用途別"] },
+            { "text": "フッターに作成日と形式を書く", "lines": ["作成日: 2026-07-05 / 形式: 静的HTML"], "style": "plain", "stamp": "総目次" }
+          ],
+          "ok": ["12 枚のタイルがすべて各ページへ移動する"],
+          "pit": ["既知の C# と SQL から始める順番にする。最難関から始めない"],
+          "ref": ["programming_language_learning_html\\index.html"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて取り込む",
+      "steps": [
+        {
+          "title": "リンクを確かめて取り込む",
+          "aim": "各ページの「総目次」と節のリンクを確かめ、README を書いてフォルダーを Git に取り込む。",
+          "screen": { "type": "browser", "title": "rust.html" },
+          "ops": [
+            { "text": "ナビの「総目次」で index に戻る", "lines": ["総目次 → index.html"], "click": "クリック" },
+            { "text": "README に 13 ファイルを書く", "screen": { "type": "doc", "title": "README.md" }, "columns": ["ファイル", "内容"], "rows": [["index.html", "学習ロードマップ"], ["c_cpp.html", "C/C++ 学習ノート"], ["…", "（12 言語）"], ["swift.html", "Swift 学習ノート"]] },
+            { "text": "コミットを確かめる", "screen": { "type": "terminal", "title": "ターミナル - PowerShell" }, "lines": ["> git log --oneline", "3bfae28 README を追加（概要・収録ファイル・補足）", "8059506 初期取り込み"], "stamp": "完了" }
+          ],
+          "ok": ["13 ページのどこからでも総目次へ戻れる"],
+          "pit": ["フォルダー名と id はアンダースコアのまま。ハイフンにしない"],
+          "ref": ["programming_language_learning_html\\README.md"]
+        }
+      ]
+    }
+  ]
+}

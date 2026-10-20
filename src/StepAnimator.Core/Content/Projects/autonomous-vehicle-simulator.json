@@ -1,0 +1,286 @@
+{
+  "id": "autonomous-vehicle-simulator",
+  "title": "ラジコンカー × ドローン 自動制御シミュレーター",
+  "category": "学習ゲーム・シミュレーター",
+  "kind": "dev",
+  "summary": "PX4・ArduPilot・MAVLink・Pure Pursuit の一次情報を根拠に、ドローンとラジコンカーの自動制御を 400Hz で動かして学ぶ WinForms アプリを作り、センサーと AWS 機械学習の予知保全まで足した流れ",
+  "tech": ["C#", ".NET 10", "Windows フォーム", "xUnit", "MAVLink 2", "Python（Pillow）"],
+  "chapters": [
+    {
+      "title": "学ぶ範囲と根拠を決める",
+      "steps": [
+        {
+          "title": "学べる分野と出典を決める",
+          "aim": "実機のフライトコントローラーと同じ構成で作るため、分野ごとに根拠にする一次情報を先に決める。",
+          "screen": { "type": "doc", "title": "README.md - メモ帳" },
+          "ops": [
+            { "text": "学べる分野を並べる", "heading": "■ 何が学べるか", "columns": ["分野", "内容"], "rows": [["ドローンの制御", "4 段カスケード制御"], ["状態推定", "カルマンフィルタ"], ["経路追従", "Pure Pursuit"], ["経路計画", "占有格子 + A*"], ["通信", "MAVLink 2 のフレーム"], ["フェイルセーフ", "電池・RC 喪失・フェンス"]] },
+            { "text": "分野ごとの出典を決める", "heading": "■ 出典（確認日 2026-10-06）", "lines": ["PX4 Controller Diagrams / Safety", "ArduPilot Copter・Rover の各ページ", "MAVLink Common Messages / pymavlink", "Coulter 1992（CMU-RI-TR-92-01）"] },
+            { "text": "実機との違い（簡略化）を書き分ける", "heading": "■ 簡略化", "lines": ["推定器は軸独立の線形カルマンフィルタ", "ローバーはキネマティック自転車モデル", "ゲインは本機体向けの物理単位"], "mark": "実機と同じ点と違う点を分ける" },
+            { "text": "条件を決める", "boxes": [{ "title": "外部パッケージなし", "text": "DB も不要", "tone": "green" }, { "title": "描画は GDI+", "text": "単純な図形だけ", "tone": "blue" }], "stamp": "範囲決定" }
+          ],
+          "ok": ["分野ごとに根拠の出典が 1 つ以上ある"],
+          "pit": ["PX4 の既定ゲイン値は取れなかったので引用しない（未確認として残す）"],
+          "ref": ["autonomous-vehicle-simulator\\README.md"]
+        },
+        {
+          "title": "ソリューションを作る",
+          "aim": "画面に依存しない Core、WinForms の App、xUnit の Tests の 3 つに分ける。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（autonomous-vehicle-simulator）" },
+          "ops": [
+            { "text": "ソリューションと 3 プロジェクトを作る", "lines": ["> dotnet new sln -n AutoSim --format slnx", "> dotnet new classlib -o src\\AutoSim.Core", "> dotnet new winforms -o src\\AutoSim.App", "> dotnet new xunit -o tests\\AutoSim.Tests"] },
+            { "text": "App の EXE 名と製品名を決める", "screen": { "type": "editor", "title": "src\\AutoSim.App\\AutoSim.App.csproj" }, "lines": ["<TargetFramework>net10.0-windows</...>", "<UseWindowsForms>true</UseWindowsForms>", "<ApplicationIcon>app.ico</...>", "<AssemblyName>AutoSim</AssemblyName>", "<NoWarn>$(NoWarn);WFO1000</NoWarn>"], "style": "code" },
+            { "text": "できた形を確かめる", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\autonomous-vehicle-simulator" }, "lines": ["autonomous-vehicle-simulator/", "  AutoSim.slnx", "  src/", "    AutoSim.Core/", "    AutoSim.App/", "  tests/", "    AutoSim.Tests/"], "stamp": "3 プロジェクト" }
+          ],
+          "ok": ["AutoSim.slnx に App・Core・Tests が入っている"],
+          "pit": ["Core は net10.0 のままにして画面に依存させない（テスト対象にする）"],
+          "ref": ["autonomous-vehicle-simulator\\AutoSim.slnx", "autonomous-vehicle-simulator\\src\\AutoSim.App\\AutoSim.App.csproj"]
+        }
+      ]
+    },
+    {
+      "title": "ドローンの制御を作る（Core）",
+      "steps": [
+        {
+          "title": "400Hz の固定刻みで世界を進める",
+          "aim": "機体・風・センサーを 0.0025 秒の固定刻みで進め、同じシードなら同じ結果になるようにする。",
+          "screen": { "type": "editor", "title": "src\\AutoSim.Core\\Simulation.cs" },
+          "ops": [
+            { "text": "刻み幅を決める", "lines": ["/// シミュレーション全体(固定刻み 400Hz)。", "public const double Dt = 0.0025;"], "style": "code" },
+            { "text": "1 刻みで風・ドローン・ローバーを進める", "lines": ["Time += Dt;", "World.Wind.Update(Dt);", "Drone.Step(Time, Dt, World);", "Rover.Step(Time, Dt, World);"], "style": "code" },
+            { "text": "画面の時間ぶんだけ刻みを回す", "lines": ["while (_acc >= Dt) { Step(); _acc -= Dt; }"], "style": "code", "mark": "速度 ×0.25〜×8 にも対応" },
+            { "text": "機体の運動方程式を Quadcopter に書く", "files": ["Quadcopter.cs", "World.cs", "MathUtil.cs", "Battery.cs"] }
+          ],
+          "ok": ["同じシードで 2 回動かすと同じ軌跡になる"],
+          "pit": ["画面のタイマー間隔で物理を進めると、速度を変えたとき結果が変わる"],
+          "ref": ["autonomous-vehicle-simulator\\src\\AutoSim.Core\\Simulation.cs", "autonomous-vehicle-simulator\\src\\AutoSim.Core\\Quadcopter.cs"]
+        },
+        {
+          "title": "カスケード制御とミキサーを作る",
+          "aim": "PX4 と同じ 位置(P)→速度(PID)→姿勢(P)→角速度(PID)→ミキサー の 4 段で、外側 50Hz・内側 400Hz で回す。",
+          "screen": { "type": "stage", "title": "QuadController の 4 段" },
+          "ops": [
+            { "text": "4 段のループを並べる", "boxes": [{ "title": "位置 P", "text": "50Hz", "tone": "gray" }, { "title": "速度 PID", "text": "50Hz", "tone": "gray" }, { "title": "姿勢 P", "text": "400Hz", "tone": "blue" }, { "title": "角速度 PID", "text": "400Hz", "tone": "blue" }, { "title": "ミキサー", "text": "Quad X", "tone": "green" }], "flow": true },
+            { "text": "加速度目標から傾きと推力を出す", "screen": { "type": "editor", "title": "src\\AutoSim.Core\\QuadController.cs" }, "lines": ["var accN = VelN.Update(vsp.X, vel.X, dt);", "var accE = VelE.Update(vsp.Y, vel.Y, dt);", "PitchSp = Clamp(-Atan2(aFwd, vert), ...);", "RollSp = Clamp(Atan2(aRight*..., vert), ...);"], "style": "code" },
+            { "text": "モーター配置を Quad X にする", "columns": ["モーター", "位置", "回転"], "rows": [["M1", "右前", "CCW"], ["M2", "左後", "CCW"], ["M3", "左前", "CW"], ["M4", "右後", "CW"]] },
+            { "text": "飽和したら角速度の積分を止める", "lines": ["RateRoll.Update(RateSp.X, rates.X, dt, 0, Saturated);"], "style": "code", "mark": "ミキサーの飽和", "stamp": "4 段カスケード" }
+          ],
+          "ok": ["ヨーは反トルクで CCW モーター側に効く（テストで確かめる）"],
+          "pit": ["ロール・ピッチの符号を逆にすると離陸直後にひっくり返る"],
+          "ref": ["autonomous-vehicle-simulator\\src\\AutoSim.Core\\QuadController.cs", "autonomous-vehicle-simulator\\src\\AutoSim.Core\\Pid.cs"]
+        },
+        {
+          "title": "センサーと状態推定を作る",
+          "aim": "IMU で予測し GPS・気圧で補正するカルマンフィルタを作り、イノベーション検定で GPS の外れ値を捨てる。",
+          "screen": { "type": "editor", "title": "src\\AutoSim.Core\\Estimator.cs" },
+          "ops": [
+            { "text": "センサーを用意する", "files": ["Sensors.cs", "Estimator.cs"], "boxes": [{ "title": "IMU", "tone": "blue" }, { "title": "GPS（RTK）", "tone": "green" }, { "title": "気圧", "tone": "gray" }, { "title": "2D LiDAR", "tone": "orange" }] },
+            { "text": "1 軸ぶんの線形カルマンフィルタを書く", "lines": ["/// 1 軸ぶんの線形カルマンフィルタ", "/// (状態 = 位置・速度、入力 = 加速度)", "public double Fuse(double z, double r,", "    bool isVelocity, double gate, ...)"], "style": "code" },
+            { "text": "検定比が 1 を超えた観測を捨てる", "lines": ["var ratio = innovation * innovation", "          / (gate * gate * s);", "public double Gate { get; set; } = 5;"], "style": "code", "mark": "5σ のゲート" },
+            { "text": "推定の 2σ を地図に点線の円で出す", "note": { "title": "GPS 喪失のとき", "text": "標準偏差が広がりすぎたら推定破綻 → LAND", "tone": "orange" } }
+          ],
+          "ok": ["マルチパスの GPS 値が棄却される（テストで確かめる）"],
+          "pit": ["実機は 20 数状態の EKF。ここでは軸独立に簡略化したと明記する"],
+          "ref": ["autonomous-vehicle-simulator\\src\\AutoSim.Core\\Estimator.cs", "autonomous-vehicle-simulator\\src\\AutoSim.Core\\Sensors.cs"]
+        },
+        {
+          "title": "ミッションとフェイルセーフを作る",
+          "aim": "MAV_CMD の列を順に実行し、電池・RC 喪失・ジオフェンス・GPS 喪失で PX4 流儀の動きをするようにする。",
+          "screen": { "type": "editor", "title": "src\\AutoSim.Core\\DroneAutopilot.cs" },
+          "ops": [
+            { "text": "ミッションのコマンドを用意する", "boxes": [{ "title": "TAKEOFF", "tone": "blue" }, { "title": "WAYPOINT", "tone": "blue" }, { "title": "RTL", "text": "発進地点へ戻る", "tone": "orange" }, { "title": "LAND", "tone": "green" }], "flow": true },
+            { "text": "フェイルセーフのしきい値を PX4 既定値に合わせる", "columns": ["事象", "しきい値", "動き"], "rows": [["電池", "20/10/5%", "警告→帰還→着陸"], ["RC 喪失", "0.5 秒", "RETURN"], ["ジオフェンス", "逸脱", "RETURN"], ["GPS 喪失", "推定破綻", "LAND"]] },
+            { "text": "アーム前チェックとモーター故障の墜落検知を足す", "lines": ["地上で RC 喪失 → 即ディスアーム", "モーター故障 → 墜落検知"], "style": "bullets", "stamp": "PX4 流儀" }
+          ],
+          "ok": ["離陸 → 4 WP → RTL → 着陸のミッションが完遂する"],
+          "pit": ["地上と飛行中で RC 喪失の動きが違う（地上は即ディスアーム）"],
+          "ref": ["autonomous-vehicle-simulator\\src\\AutoSim.Core\\DroneAutopilot.cs", "autonomous-vehicle-simulator\\src\\AutoSim.Core\\Mission.cs"]
+        }
+      ]
+    },
+    {
+      "title": "ラジコンカーと通信を作る（Core）",
+      "steps": [
+        {
+          "title": "自転車モデルと Pure Pursuit を作る",
+          "aim": "アッカーマン操舵の自転車モデルで走らせ、Coulter 1992 の Pure Pursuit で経路を追う。",
+          "screen": { "type": "editor", "title": "src\\AutoSim.Core\\RoverAutopilot.cs" },
+          "ops": [
+            { "text": "車両モデルとサーボ・ESC の PWM を決める", "files": ["Rover.cs", "RoverAutopilot.cs"], "lines": ["PWM 1100 / 1500 / 1900 µs", "摩擦限界を超えると横滑り"], "style": "bullets" },
+            { "text": "注視距離を速度で変える", "lines": ["public double LookaheadGain { get; set; } = 0.6;", "public double LookaheadMin { get; set; } = 1.5;", "public double LookaheadMax { get; set; } = 6;", "Ld = Clamp(LookaheadGain * v + LookaheadMin,", "          LookaheadMin, LookaheadMax);"], "style": "code" },
+            { "text": "曲率 κ = 2x/Ld² で舵角を出す", "lines": ["κ = 2x / Ld²（x は注視点の横ずれ）"], "style": "plain", "mark": "Coulter 1992", "note": { "title": "速度計画", "text": "横加速度の上限からカーブ手前で減速", "tone": "blue" } },
+            { "text": "グラフで XTE・舵角・曲率を見る", "boxes": [{ "title": "XTE", "text": "経路からのずれ", "tone": "orange" }, { "title": "舵角", "tone": "blue" }, { "title": "曲率", "tone": "green" }] }
+          ],
+          "ok": ["定常旋回半径が L/tanδ に一致する（テストで確かめる）"],
+          "pit": ["注視距離が短すぎると蛇行し、長すぎるとカーブの内側を切る"],
+          "ref": ["autonomous-vehicle-simulator\\src\\AutoSim.Core\\RoverAutopilot.cs", "autonomous-vehicle-simulator\\src\\AutoSim.Core\\Rover.cs"]
+        },
+        {
+          "title": "占有格子と A* で経路を計画する",
+          "aim": "0.5m の占有格子に障害物を膨張して登録し、LiDAR で未知の障害物を見つけたら A* で引き直す。",
+          "screen": { "type": "editor", "title": "src\\AutoSim.Core\\GridPlanner.cs" },
+          "ops": [
+            { "text": "格子の大きさと情報源を決める", "lines": ["public enum MapSource : byte", "{ Free = 0, Prior = 1, Lidar = 2, Drone = 3 }", "public double Cell { get; } = 0.5;"], "style": "code" },
+            { "text": "点を半径 inflate で膨張して登録する", "lines": ["/// 新たに塞がったセルがあれば true", "public bool MarkPoint(double n, double e,", "    double inflate, MapSource src)"], "style": "code", "mark": "塞がったら再計画" },
+            { "text": "地図の色で情報源を描き分ける", "screen": { "type": "stage", "title": "地図の色" }, "boxes": [{ "title": "灰の破線", "text": "ローバーが知らない障害物", "tone": "gray" }, { "title": "橙", "text": "LiDAR で検出", "tone": "orange" }, { "title": "紫", "text": "ドローンから受信", "tone": "purple" }, { "title": "緑線", "text": "A* の経路", "tone": "green" }] }
+          ],
+          "ok": ["到達できないときは「到達不能」と判定する"],
+          "pit": ["膨張しないと、車体の幅ぶん障害物にこすって通る経路になる"],
+          "ref": ["autonomous-vehicle-simulator\\src\\AutoSim.Core\\GridPlanner.cs", "autonomous-vehicle-simulator\\src\\AutoSim.Core\\World.cs"]
+        },
+        {
+          "title": "MAVLink 2 のフレームを組み立てる",
+          "aim": "HEARTBEAT など 10 種のメッセージを実際のバイト列に組み立て、pymavlink の出力とバイト一致させる。",
+          "screen": { "type": "editor", "title": "src\\AutoSim.Core\\Mavlink.cs" },
+          "ops": [
+            { "text": "メッセージの定義と CRC_EXTRA を書く", "lines": ["Heartbeat = new(0, \"HEARTBEAT\", 50, ...", "Attitude = new(30, \"ATTITUDE\", 39, ...", "GlobalPositionInt = new(33, ..., 104, ...", "ObstacleDistance = new(330, ..., 23, ...", "StatusText = new(253, \"STATUSTEXT\", 83, ..."], "style": "code" },
+            { "text": "CRC-16/MCRF4XX を計算する", "lines": ["public static ushort Crc(", "    ReadOnlySpan<byte> data, ushort crc = 0xFFFF)", "    foreach (var b in data)", "        crc = CrcAccumulate(b, crc);"], "style": "code", "mark": "チェック値 0x6F91" },
+            { "text": "STATUSTEXT は 50 バイトで切る", "note": { "title": "日本語に注意", "text": "UTF-8 で 1 文字 3 バイト。文字の途中で切らない", "tone": "orange" } },
+            { "text": "MAVLink タブでバイト単位に解説する", "screen": { "type": "viewer", "title": "ラジコンカー × ドローン 自動制御シミュレーター" }, "checks": ["表示を止める"], "stamp": "バイト一致" }
+          ],
+          "ok": ["HEARTBEAT・ATTITUDE などが pymavlink 2.4.50 とバイト一致する"],
+          "pit": ["ATTITUDE は末尾のゼロを切り詰める（MAVLink 2 の決まり）"],
+          "ref": ["autonomous-vehicle-simulator\\src\\AutoSim.Core\\Mavlink.cs", "autonomous-vehicle-simulator\\tests\\AutoSim.Tests\\MavlinkTests.cs"]
+        },
+        {
+          "title": "シナリオと協調を作る",
+          "aim": "起動 ID で選べるシナリオを用意し、ドローンの上空カメラで見つけた障害物をローバーの地図へ共有する。",
+          "screen": { "type": "editor", "title": "src\\AutoSim.Core\\Scenarios.cs" },
+          "ops": [
+            { "text": "シナリオを ID で並べる", "columns": ["Id", "内容"], "rows": [["drone-mission", "自動ミッション飛行"], ["rover-avoid", "未知障害物の回避"], ["coop-scout", "ドローン先行偵察"], ["failsafe", "強風・ジオフェンス"], ["free", "自由演習"]] },
+            { "text": "協調では上空 25m の撮影で壁を先に見つける", "boxes": [{ "title": "ドローン", "text": "上空カメラで発見", "tone": "blue" }, { "title": "地図を共有", "text": "MapSource.Drone", "tone": "purple" }, { "title": "ローバー", "text": "LiDAR 圏外から迂回", "tone": "green" }], "flow": true },
+            { "text": "起動引数でシナリオを選べるようにする", "lines": ["> 起動.cmd --scenario coop-scout"], "style": "terminal", "stamp": "シナリオ" }
+          ],
+          "ok": ["協調では LiDAR で見える前に再計画が起きる"],
+          "pit": ["カメラは範囲内の障害物を必ず検出する仮定（実機とは違う）"],
+          "ref": ["autonomous-vehicle-simulator\\src\\AutoSim.Core\\Scenarios.cs", "autonomous-vehicle-simulator\\src\\AutoSim.App\\Program.cs"]
+        }
+      ]
+    },
+    {
+      "title": "画面を作る（App）",
+      "steps": [
+        {
+          "title": "主画面とツールバーを組み立てる",
+          "aim": "デザイナーを使わずコードで画面を組み、ツールバーからシナリオ・速度・追従を選べるようにする。",
+          "screen": { "type": "viewer", "title": "ラジコンカー × ドローン 自動制御シミュレーター" },
+          "ops": [
+            { "text": "ツールバーにシナリオ・速度・追従を並べる", "boxes": [{ "title": "シナリオ", "tone": "blue" }, { "title": "▶ 開始", "tone": "green" }, { "title": "⟲ リセット", "tone": "gray" }, { "title": "速度 ×0.25〜×8", "tone": "orange" }, { "title": "追従・全体表示", "tone": "gray" }] },
+            { "text": "右側にタブを並べる", "files": ["操作/", "計器/", "グラフ/", "制御ブロック図/", "MAVLink/", "AWS連携/", "解説/"] },
+            { "text": "操作タブに故障注入を置く", "checks": ["突風", "ドローン RC 喪失", "-ローバー RC 喪失", "モーター1 故障", "-LiDAR 故障", "ジオフェンス"] },
+            { "text": "▶ 開始でシナリオの自動操作を始める", "button": "▶ 開始", "click": "クリック", "stamp": "自動進行" }
+          ],
+          "ok": ["シナリオを選んで ▶ 開始で自動で進む"],
+          "pit": ["デザイナー直列化の警告 WFO1000 は対象外にしておく"],
+          "ref": ["autonomous-vehicle-simulator\\src\\AutoSim.App\\MainForm.cs"]
+        },
+        {
+          "title": "地図・計器・グラフ・ブロック図を描く",
+          "aim": "GDI+ の単純な図形だけで、地図・計器・時系列グラフ・制御ブロック図を描く。",
+          "screen": { "type": "explorer", "title": "src\\AutoSim.App" },
+          "ops": [
+            { "text": "画面部品ごとにクラスを分ける", "files": ["MapView.cs", "InstrumentPanel.cs", "PlotView.cs", "BlockDiagramView.cs", "GuideContent.cs"] },
+            { "text": "地図の操作を決める", "screen": { "type": "doc", "title": "地図の操作" }, "lines": ["ホイール = 拡大縮小", "右ドラッグ = 移動", "左クリック = ウェイポイント追加", "右クリック = 最後の点を削除"] },
+            { "text": "グラフは 20Hz で記録し直近だけ持つ", "screen": { "type": "editor", "title": "src\\AutoSim.Core\\Simulation.cs" }, "lines": ["/// グラフ用の時系列(20Hz で記録)", "public sealed class Series(string name,", "    int capacity = 1600)"], "style": "code" },
+            { "text": "解説タブに法規制と簡略化を書く", "boxes": [{ "title": "航空法", "tone": "blue" }, { "title": "電波法", "tone": "blue" }, { "title": "道路交通法", "text": "遠隔操作型小型車", "tone": "blue" }, { "title": "シミュレーターの簡略化", "tone": "orange" }], "stamp": "画面完成" }
+          ],
+          "ok": ["地図で黄点（注視点）と 2σ の円が動く"],
+          "pit": ["履歴は上限で古い分を消す（長く動かすと重くなる）"],
+          "ref": ["autonomous-vehicle-simulator\\src\\AutoSim.App\\MapView.cs", "autonomous-vehicle-simulator\\src\\AutoSim.App\\GuideContent.cs"]
+        }
+      ]
+    },
+    {
+      "title": "センサー × AWS 機械学習を足す",
+      "steps": [
+        {
+          "title": "状態監視センサーを作る",
+          "aim": "制御用とは別に ESC テレメトリと振動を 10Hz で測り、1 秒ごとに特徴量にまとめる。",
+          "screen": { "type": "editor", "title": "src\\AutoSim.Core\\Health.cs" },
+          "ops": [
+            { "text": "測る値を決める", "boxes": [{ "title": "回転数", "tone": "blue" }, { "title": "電流", "tone": "blue" }, { "title": "温度", "tone": "orange" }, { "title": "電圧", "tone": "blue" }, { "title": "振動", "text": "VIBE と同じ定義", "tone": "purple" }] },
+            { "text": "振動の目安を ArduPilot に合わせる", "columns": ["振動", "目安"], "rows": [["30 m/s² 未満", "+概ね許容"], ["30 超", "?問題の可能性"], ["60 超", "!位置保持に支障"]] },
+            { "text": "故障モデルを 2 つ入れる", "lines": ["プロペラ損傷 → 推力低下と振動", "軸受の劣化 → 電流と温度が上がる"], "style": "bullets" },
+            { "text": "MAVLink に VIBRATION と ESC テレメトリを足す", "lines": ["Vibration = new(241, \"VIBRATION\", 90,", "EscTelemetry1To4 = new(11030, ..., 144,"], "style": "code", "stamp": "センサー追加" }
+          ],
+          "ok": ["VIBRATION と ESC_TELEMETRY_1_TO_4 が pymavlink とバイト一致する"],
+          "pit": ["故障が振動・温度へ与える大きさは仮定のモデルだと明記する"],
+          "ref": ["autonomous-vehicle-simulator\\src\\AutoSim.Core\\Health.cs", "autonomous-vehicle-simulator\\src\\AutoSim.App\\SensorPanel.cs"]
+        },
+        {
+          "title": "IoT Core からS3 までの流れを作る",
+          "aim": "MQTT トピック・IoT SQL のルール・Firehose・S3 を、実サービスに接続せずに同じ決まりで動かす。",
+          "screen": { "type": "editor", "title": "src\\AutoSim.Core\\AwsCloud.cs" },
+          "ops": [
+            { "text": "データと指令のトピックを分ける", "lines": ["dt/{App}/{Site}/{Name}/health", "cmd/{App}/{Site}/{Name}/alert", "$aws/rules/{RuleName}/dt/...（Basic Ingest）", "$aws/things/{Name}/shadow/update"], "style": "plain" },
+            { "text": "ルールの SQL を書く", "screen": { "type": "editor", "title": "src\\AutoSim.Core\\IotSql.cs" }, "lines": ["RuleName = \"autosim_health\";", "SELECT *, topic(4) AS thing_from_topic,", "  timestamp() AS ingest_ts", "FROM 'dt/autosim/+/+/health'"], "style": "code" },
+            { "text": "Firehose のバッファ既定値を API の範囲で決める", "columns": ["項目", "既定", "範囲"], "rows": [["間隔", "300 秒", "0〜900"], ["サイズ", "5 MiB", "1〜128"]] },
+            { "text": "構成図で流れを見せる", "screen": { "type": "stage", "title": "AWS連携の流れ" }, "boxes": [{ "title": "機体", "tone": "gray" }, { "title": "IoT Core", "tone": "blue" }, { "title": "ルール", "tone": "blue" }, { "title": "Firehose", "tone": "blue" }, { "title": "S3", "tone": "green" }, { "title": "SageMaker", "tone": "purple" }, { "title": "Lambda", "tone": "orange" }], "flow": true }
+          ],
+          "ok": ["トピックの 256 バイト・スラッシュ 7 個の上限を検証できる"],
+          "pit": ["IoT Events・IoT Analytics は提供終了なので使わない"],
+          "ref": ["autonomous-vehicle-simulator\\src\\AutoSim.Core\\AwsCloud.cs", "autonomous-vehicle-simulator\\src\\AutoSim.Core\\IotSql.cs"]
+        },
+        {
+          "title": "RCF で学習・推論して自動で止める",
+          "aim": "SageMaker 組み込み RCF と同じ手順で「正常」を学び、平均 + 3σ を超えたら帰還・停止の指令を返す。",
+          "screen": { "type": "editor", "title": "src\\AutoSim.Core\\RandomCutForest.cs" },
+          "ops": [
+            { "text": "木の数と標本数の既定値を決める", "lines": ["public RandomCutForest(int featureDim,", "    int numTrees = 100,", "    int samplesPerTree = 256, int seed = 1)"], "style": "code" },
+            { "text": "しきい値を平均 + 3σ にする", "lines": ["public double Threshold =>", "    ScoreMean + Sigma * ScoreStd;", "public double Sigma { get; set; } = 3;"], "style": "code", "mark": "暖機データは除く" },
+            { "text": "推論の結果で機体を動かす", "boxes": [{ "title": "クラウド推論", "text": "圏外だと指令が届かない", "tone": "orange" }, { "title": "エッジ推論", "text": "Greengrass V2・圏外でも帰還", "tone": "green" }] },
+            { "text": "AWS連携タブにサブタブを並べる", "screen": { "type": "viewer", "title": "AWS連携" }, "files": ["構成図/", "センサー/", "MQTT ログ/", "ルール・S3/", "学習・推論/"], "stamp": "予知保全" }
+          ],
+          "ok": ["故障前は誤報 0、故障後 15 秒以内に検知する"],
+          "pit": ["学習やエンドポイント作成の所要時間は短縮した仮定値"],
+          "ref": ["autonomous-vehicle-simulator\\src\\AutoSim.Core\\RandomCutForest.cs", "autonomous-vehicle-simulator\\src\\AutoSim.App\\AwsPanel.cs"]
+        }
+      ]
+    },
+    {
+      "title": "確かめて仕上げる",
+      "steps": [
+        {
+          "title": "テストを流す",
+          "aim": "制御・ローバー・フェイルセーフ・MAVLink・AWS を xUnit で確かめ、74 件すべて合格させる。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（autonomous-vehicle-simulator）" },
+          "ops": [
+            { "text": "テストのファイルを分野ごとに分ける", "files": ["ControlTests.cs", "RoverTests.cs", "FailsafeTests.cs", "MavlinkTests.cs", "AwsTests.cs"] },
+            { "text": "テストを流す", "lines": ["> dotnet test", "  ミキサーの符号・離陸・高度保持", "  Pure Pursuit の曲率式と収束", "  RC 喪失・電池・ジオフェンス", "  pymavlink とバイト一致"] },
+            { "text": "合格の数を確かめる", "lines": ["+合格 74 / 失敗 0"], "mark": "全シナリオが例外なく動く", "stamp": "テスト合格" }
+          ],
+          "ok": ["74 件すべて合格"],
+          "pit": ["同じシードで同じ結果にならないと、テストがときどき落ちる"],
+          "ref": ["autonomous-vehicle-simulator\\tests\\AutoSim.Tests\\ControlTests.cs", "autonomous-vehicle-simulator\\tests\\AutoSim.Tests\\AwsTests.cs"]
+        },
+        {
+          "title": "アイコンを作って発行する",
+          "aim": "Pillow でアイコンを描いて EXE に埋め込み、dist に発行して 起動.cmd から動くようにする。",
+          "screen": { "type": "terminal", "title": "ターミナル - PowerShell（autonomous-vehicle-simulator）" },
+          "ops": [
+            { "text": "ドローンとラジコンカーのアイコンを生成する", "lines": ["> python tools\\make_icon.py", "ok"] },
+            { "text": "dist に発行する", "lines": ["> dotnet publish src\\AutoSim.App -c Release -o dist"], "progress": "発行" },
+            { "text": "起動.cmd で dist の EXE を起動する", "screen": { "type": "editor", "title": "起動.cmd" }, "lines": ["@echo off", "cd /d \"%~dp0\"", "start \"\" \"%~dp0dist\\AutoSim.exe\" %*"], "style": "code" },
+            { "text": "スクリーンショットを自動撮影する", "screen": { "type": "terminal", "title": "ターミナル" }, "lines": ["> dist\\AutoSim.exe --shots docs\\screenshots", "+17 枚を撮影"], "stamp": "撮影完了" }
+          ],
+          "ok": ["docs\\screenshots に主要画面がそろう"],
+          "pit": [".gitignore で bin・obj・dist を除いておく"],
+          "ref": ["autonomous-vehicle-simulator\\tools\\make_icon.py", "autonomous-vehicle-simulator\\起動.cmd"]
+        },
+        {
+          "title": "機能説明書を作る",
+          "aim": "スクリーンショットを入れた A4 の HTML を作り、PDF の機能説明書（28 ページ）にする。",
+          "screen": { "type": "editor", "title": "docs\\manual\\manual.html" },
+          "ops": [
+            { "text": "A4 で章ごとに改ページする", "lines": ["@page { size: A4; margin: 16mm 15mm ... }", ".chapter { page-break-before: always; }", "figure { page-break-inside: avoid; }"], "style": "code" },
+            { "text": "章立てを決める", "screen": { "type": "doc", "title": "機能説明書 - 目次" }, "lines": ["1. はじめに", "2. 画面構成と基本操作", "3. シナリオ", "4. 各タブの機能", "5. ドローンの自動制御", "6. ラジコンカーの自律走行", "7. ドローン × ローバーの協調", "8. センサー × AWS 機械学習連携"] },
+            { "text": "PDF にして docs に置く", "screen": { "type": "explorer", "title": "autonomous-vehicle-simulator\\docs" }, "files": ["manual/", "screenshots/", "icon.png", "…_機能説明書.pdf"], "stamp": "PDF 28 頁" }
+          ],
+          "ok": ["図が改ページで分断されていない"],
+          "pit": ["画面を直したら撮影し直してから PDF にする"],
+          "ref": ["autonomous-vehicle-simulator\\docs\\manual\\manual.html", "autonomous-vehicle-simulator\\docs\\ラジコンカー×ドローン自動制御シミュレーター_機能説明書.pdf"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,245 @@
+{
+  "id": "workflow-kikan-web",
+  "title": "ワークフロー型基幹システム（ブラウザ版）",
+  "category": "Web・モバイル アプリ（JavaScript / TypeScript）",
+  "kind": "dev",
+  "summary": "C# 版と同じ機能仕様・同じ SQL Server の DB を Node.js と React で作り直した全 70 機能の基幹システムを取り込み、起動と画面を C# 版にそろえ、複製 DB と実物の Chrome で不具合を直し、インストーラー EXE で配るまでの流れ",
+  "tech": ["Node.js 24", "Express", "odbc", "React 19", "Vite", "SQL Server", "puppeteer-core", "PowerShell", ".NET Framework 4.8"],
+  "chapters": [
+    {
+      "title": "作り直しの方針を決める",
+      "steps": [
+        {
+          "title": "C# 版と同じ仕様・同じ DB で作り直すと決める",
+          "aim": "C# 版の全 70 機能を、既存の統制 DB と会社ごとの DB をそのまま読み書きするブラウザ版として作り直す。",
+          "screen": { "type": "stage", "title": "ブラウザ版の構成" },
+          "ops": [
+            { "text": "3 つをつなぐ", "boxes": [ { "title": "ブラウザー", "text": "React", "tone": "blue" }, { "title": "Node.js サーバー", "text": "localhost:5180", "tone": "green" }, { "title": "SQL Server", "text": "ODBC で接続", "tone": "orange" } ], "flow": true },
+            { "text": "読み書きする DB を並べる", "screen": { "type": "doc", "title": "README.md" }, "columns": ["データベース", "中身"], "rows": [["ExpenseAccountingCtlDb", "統制（会社の一覧・分散処理）"], ["ExpenseAccountingDb", "C001 親会社"], ["ExpenseAccountingDb_C002", "C002"], ["ExpenseAccountingDb_C003", "C003"]] },
+            { "text": "70 の機能を区分ごとに洗い出す", "files": ["申請・承認", "購買", "販売", "会計", "工事", "製造", "製造小売", "人事", "BI", "税務", "グループ", "仕組み"], "mark": "C# 版と同じ 70 機能", "stamp": "方針決定" }
+          ],
+          "ok": ["どちらの版から登録しても、もう一方に反映される"],
+          "pit": ["DB を新しく作ると C# 版とデータが分かれる。スキーマもデータもそのまま使う"],
+          "ref": ["workflow-kikan-web\\README.md（冒頭・7. できていること）"]
+        },
+        {
+          "title": "設計上の判断を決める",
+          "aim": "取り違えや桁落ちを防ぎ、C# 版の SQL をそのまま持ち込めるよう、作りの決めごとを先に表にする。",
+          "screen": { "type": "doc", "title": "README.md（6. つくり・設計上の判断）" },
+          "ops": [
+            { "text": "データとコード値の扱いを決める", "columns": ["項目", "内容"], "rows": [["データベース", "新しく作らない"], ["コード値", "C# の Enums.cs から生成"], ["SQL のパラメーター", "@Name を書き、実行時に ? へ"], ["金額の計算", "整数に直してから掛けて割る"]] },
+            { "text": "認証と権限の扱いを決める", "rows": [["認証", "推測できない ID だけを Cookie に"], ["Entra ID", "認可コード + PKCE を部品なしで"], ["権限", "操作の可否は API で毎回判定"]] },
+            { "text": "npm の部品は 3 つだけにする", "files": ["express", "cookie-parser", "odbc"], "mark": "メール・Shift_JIS・CSV は標準機能で", "stamp": "判断決定" }
+          ],
+          "ok": ["部品を増やさない理由が README に書いてある"],
+          "pit": ["コード値を手で書き写すと、DB の CHECK 制約と食い違う"],
+          "ref": ["workflow-kikan-web\\README.md（6. つくり）", "workflow-kikan-web\\server\\package.json"]
+        }
+      ]
+    },
+    {
+      "title": "サーバーを作る",
+      "steps": [
+        {
+          "title": "設定と接続先の解決を作る",
+          "aim": "config.json と既定値で動くようにし、名前付きインスタンスはレジストリから TCP ポートを引いてから ODBC に渡す。",
+          "screen": { "type": "editor", "title": "server\\config.json" },
+          "ops": [
+            { "text": "最小の設定を書く", "lines": ["{", "  \"sqlServer\": \".\\\\SQLEXPRESS\",", "  \"controlDatabase\": \"ExpenseAccountingCtlDb\",", "  \"port\": 5180,", "  \"sessionMinutes\": 480", "}"] },
+            { "text": "任意の設定を足せるようにする", "columns": ["キー", "既定"], "rows": [["clusterMaxParallel", "0（CPU 数から）"], ["ediPollMinutes", "5"], ["smtp", "（空なら送らない）"], ["entraId", "（無効）"], ["trustProxy", "false"]] },
+            { "text": "名前付きインスタンスを TCP の形に直す", "screen": { "type": "editor", "title": "server\\src\\db\\server-address.js" }, "lines": [".\\SQLEXPRESS", "  → tcp:localhost,60388"], "mark": "名前付きパイプで止まるのを避ける", "stamp": "接続先" }
+          ],
+          "ok": ["config.json が無くても既定値で起動する"],
+          "pit": ["名前付きインスタンスをそのまま渡すと「ログイン タイムアウト」で止まる"],
+          "ref": ["workflow-kikan-web\\server\\src\\config.js", "workflow-kikan-web\\server\\src\\db\\server-address.js"]
+        },
+        {
+          "title": "SQL の実行と会社ごとの接続を作る",
+          "aim": "C# 版の SQL をそのまま流せるよう @Name を ? に直して渡し、統制 DB から会社の一覧を引いて会社ごとに接続する。",
+          "screen": { "type": "editor", "title": "server\\src\\db\\database.js" },
+          "ops": [
+            { "text": "@Name を ? に置き換え、値を順に並べる", "lines": ["// 組み込み変数 : @@VERSION / @@ROWCOUNT など。", "// 名前ごとそのまま通す", "const m = /^@@[A-Za-z_][A-Za-z0-9_]*/", "  .exec(sql.slice(i));", "// それ以外の @Name は ? に直して値を並べる"] },
+            { "text": "会社の一覧は統制 DB から引く", "screen": { "type": "editor", "title": "server\\src\\db\\companies.js" }, "lines": ["export const control =", "  new Db(config.sqlServer, config.controlDatabase);", "export async function listCompanies() …", "export async function getParent() …"] },
+            { "text": "列の値をそろえる", "screen": { "type": "editor", "title": "server\\src\\db\\values.js" }, "lines": ["BIT       → \"1\" / \"0\" の文字列", "DATE      → \"2026-04-30\" の文字列", "VARBINARY → ArrayBuffer", "// 各サービスは必ずこの関数を通して読む"], "stamp": "DB 層" }
+          ],
+          "ok": ["ログイン画面で会社を選ぶと、その会社の DB に繋がる"],
+          "pit": ["@@ROWCOUNT まで ? に置き換えると SQL が壊れる"],
+          "ref": ["workflow-kikan-web\\server\\src\\db\\database.js", "workflow-kikan-web\\server\\src\\db\\companies.js", "workflow-kikan-web\\server\\src\\db\\values.js"]
+        },
+        {
+          "title": "コード値と業務ロジック・API を作る",
+          "aim": "コード値は C# 版の Enums.cs から機械的に生成し、C# 版の Core/Services に対応する業務ロジックと API を並べる。",
+          "screen": { "type": "editor", "title": "server\\src\\lib\\codes.js" },
+          "ops": [
+            { "text": "Enums.cs から生成する", "lines": ["// C# 版の Models/Enums.cs から機械的に生成", "// DB の CHECK 制約と一致させる。手で書き換えない", "export const RoleEmployee = 'EMPLOYEE';", "export const RoleManager = 'MANAGER';", "export const ReqPending = 'PENDING';"] },
+            { "text": "services と routes を並べる", "screen": { "type": "explorer", "title": "workflow-kikan-web\\server\\src" }, "columns": ["フォルダー", "中身"], "rows": [["services/", "業務ロジック（C# 版 Core/Services）"], ["routes/", "API 26 本（558 の入口）"], ["lib/", "日付・メール・EB 取込・Excel 出力 …"]] },
+            { "text": "共通ライブラリをそろえる", "files": ["dates.js", "mail.js", "eb-reader.js", "xlsx.js", "tax-codes.js", "payer-name.js", "layout-catalog.js", "table-catalog.js"], "stamp": "業務ロジック" }
+          ],
+          "ok": ["20 モジュールの API が実データに対して 200 を返す"],
+          "pit": ["Shift_JIS や xlsx も部品を足さずに書く。部品は 3 つのまま守る"],
+          "ref": ["workflow-kikan-web\\server\\src\\lib\\codes.js", "workflow-kikan-web\\server\\src\\routes\\accounting.js","workflow-kikan-web\\server\\src\\lib\\xlsx.js"]
+        },
+        {
+          "title": "ログインと Entra ID サインインを作る",
+          "aim": "C# 版と同じハッシュ方式でログインし、Entra ID は認可コード + PKCE を部品なしで実装して本人の識別だけを受け取る。",
+          "screen": { "type": "editor", "title": "server\\src\\lib\\oidc.js" },
+          "ops": [
+            { "text": "PKCE の challenge を作る", "lines": ["const challenge = createHash('sha256')", "  .update(codeVerifier).digest('base64url');", "code_challenge: challenge,"] },
+            { "text": "署名方式は RS256 だけ許す", "lines": ["const ALLOWED_ALG = 'RS256';", "// \"none\" や HS256 への差し替えを防ぐ"], "mark": "なりすまし対策" },
+            { "text": "config.json に Entra ID の値を書く", "screen": { "type": "editor", "title": "server\\config.json" }, "lines": ["\"entraId\": {", "  \"enabled\": true,", "  \"tenantId\": \"…\", \"clientId\": \"…\",", "  \"allowPasswordLogin\": true,", "  \"autoLinkByEmail\": true }"] },
+            { "text": "初回は既存の利用者に紐づける", "screen": { "type": "viewer", "title": "ワークフロー型基幹システム - ログイン" }, "button": "Microsoft アカウントでサインイン", "lines": ["初回は「アカウントの紐づけ」の画面", "m_user.EntraObjectId に書く（C# 版と共有）"], "stamp": "認証" }
+          ],
+          "ok": ["3 つの値がすべて埋まっているときだけボタンが出る"],
+          "pit": ["config.json にはシークレットが平文で入る。git に入れず、環境変数 ENTRA_CLIENT_SECRET も使える"],
+          "ref": ["workflow-kikan-web\\server\\src\\lib\\oidc.js", "workflow-kikan-web\\server\\src\\lib\\sessions.js", "workflow-kikan-web\\README.md（5. Entra ID サインインの設定手順）"]
+        }
+      ]
+    },
+    {
+      "title": "画面と導入の仕組みを作って取り込む",
+      "steps": [
+        {
+          "title": "画面と DB 作成・導入スクリプトを作る",
+          "aim": "機能ごとに 1 ファイルの画面を作り、DB の作成と、前提の確認・導入・削除のスクリプトをそろえる。",
+          "screen": { "type": "explorer", "title": "workflow-kikan-web\\web\\src" },
+          "ops": [
+            { "text": "機能キーと画面を対応させ、画面を並べる", "files": ["App.jsx", "features.js", "api/", "components/", "lib/", "views/"] },
+            { "text": "DB を作るスクリプトを書く", "screen": { "type": "terminal", "title": "ターミナル - workflow-kikan-web\\server" }, "lines": ["> node src\\db-setup.js --status", "> node src\\db-setup.js", "> node src\\db-setup.js --force"], "columns": ["終了コード", "意味"], "rows": [["0", "使える"], ["2", "接続できない"], ["3", "まだ作られていない"]] },
+            { "text": "導入のスクリプトを順に用意する", "screen": { "type": "explorer", "title": "workflow-kikan-web\\installer" }, "files": ["precheck.cmd", "install-prereq.cmd", "install.ps1", "uninstall.ps1"], "mark": "確かめるだけ → 前提 → 配置" },
+            { "text": "install.cmd で利用者の領域に入れる", "lines": ["%LOCALAPPDATA%\\Programs\\WorkflowKikanWeb", "部品の取得・画面の組み立て・DB の確認・ショートカット"], "stamp": "導入" }
+          ],
+          "ok": ["install.cmd は管理者権限なしで入る"],
+          "pit": ["デモデータは入れない。C# 版の DbSetup で入れたものをそのまま使う"],
+          "ref": ["workflow-kikan-web\\server\\src\\db-setup.js", "workflow-kikan-web\\installer\\install.ps1", "workflow-kikan-web\\installer\\precheck.ps1", "workflow-kikan-web\\web\\src\\features.js"]
+        },
+        {
+          "title": "文書をそろえて取り込み、納品 ZIP を作る",
+          "aim": "設計書・構築手順書・2 冊のソース解説・機能仕様説明書をそろえて git に取り込み、納品一式を ZIP にする。",
+          "screen": { "type": "explorer", "title": "workflow-kikan-web\\docs" },
+          "ops": [
+            { "text": "5 つの文書を置く", "columns": ["文書", "中身"], "rows": [["設計書.html", "設計（44 章まで）"], ["構築手順書.html", "別環境への構築（全 10 章）"], ["ソースコード解説書.html", "C# 版と両方（全 17 章）"], ["ソースコード入門_…html", "未経験者向け（全 17 章）"], ["機能仕様説明書.pptx", "93 スライド / 全 70 機能"]] },
+            { "text": "入門は「作るなら何をどの順で書くか」を工程でたどる", "lines": ["工程 0. 何で作るか決める", "工程 2. データベースにつなぐ", "工程 5. ログインを付ける", "工程 7. 同じ形で量産する", "工程 8. テストを書く"] },
+            { "text": "config.json と node_modules を除いて取り込む", "screen": { "type": "terminal", "title": "ターミナル - workflow-kikan-web" }, "lines": ["> git commit -m \"workflow-kikan-web の取り込み\"", "+259 files changed, 99706 insertions(+)"] },
+            { "text": "納品一式を ZIP にして記録する", "lines": ["> git add package\\…_納品一式.zip", "+258 ファイル / 4.4MB"], "stamp": "取り込み" }
+          ],
+          "ok": ["ZIP に server\\config.json・tmp・node_modules が入っていない"],
+          "pit": ["config.json には Entra のシークレットが入る。取り込みにも ZIP にも入れない"],
+          "ref": ["workflow-kikan-web\\docs\\設計書.html", "workflow-kikan-web\\docs\\構築手順書.html", "workflow-kikan-web\\docs\\ソースコード入門_ブラウザ版のつくり方.html", "workflow-kikan-web\\.gitignore"]
+        }
+      ]
+    },
+    {
+      "title": "起動と画面を C# 版にそろえる",
+      "steps": [
+        {
+          "title": "start.cmd を UTF-8 化し、二重起動を防ぐ",
+          "aim": "どの端末でも文字化けせず、2 回目はサーバーを重ねて起動せずにブラウザーだけを開くようにする。",
+          "screen": { "type": "editor", "title": "start.cmd" },
+          "ops": [
+            { "text": "UTF-8 で読ませ、窓に題名を付ける", "lines": ["chcp 65001 >nul", "title ワークフロー型基幹システム (ブラウザ版)"] },
+            { "text": "応答があれば起動せずにブラウザーだけ開く", "lines": ["powershell -NoProfile -Command \"try{", "  Invoke-WebRequest http://localhost:5180/", "  -UseBasicParsing -TimeoutSec 2 …\"", "if not errorlevel 1 goto :already"], "mark": "EADDRINUSE で落ちるのを防ぐ" },
+            { "text": "部品の取得 → 画面の組み立て → 起動の 3 段にする", "lines": ["[1/3] 必要な部品を取得しています ...", "[2/3] 画面を組み立てています ...", "[3/3] サーバーを起動します ..."] },
+            { "text": "アイコンを足す", "screen": { "type": "explorer", "title": "C:\\Users\\…\\Desktop\\Calude\\workflow-kikan-web" }, "files": ["app.ico", "start.cmd", "install.cmd", "server/", "web/"], "stamp": "起動の改善" }
+          ],
+          "ok": ["2 回目の start.cmd でエラーにならずブラウザーが開く"],
+          "pit": ["応答する前にブラウザーを開くと「接続できません」が出る。応じてから開く"],
+          "ref": ["workflow-kikan-web\\start.cmd", "workflow-kikan-web\\app.ico"]
+        },
+        {
+          "title": "業務メニューと見た目を C# 版と同じにする",
+          "aim": "ログイン直後を業務メニュー（/menu）にし、メニューの並びと CSS を C# 版と同じ中身にしてテストで突き合わせる。",
+          "screen": { "type": "editor", "title": "web\\src\\menuLayout.js" },
+          "ops": [
+            { "text": "並びは C# 版の MenuLayout.cs と同じにする", "lines": ["// C# 版の Navigation/MenuLayout.cs と同じ内容", "export const HOME_KEY = 'home.menu';", "export const Glyphs = {", "  Menu: '\\uE700', Home: '\\uE80F', …"] },
+            { "text": "区分ごとのカードに流れの順でタイルを並べる", "screen": { "type": "viewer", "title": "業務メニュー（/menu）" }, "boxes": [ { "title": "ホーム", "tone": "gray" }, { "title": "申請・承認", "tone": "blue" }, { "title": "業種別業務", "text": "購買・販売 → 工事 → 製造 → 製造小売", "tone": "green" }, { "title": "経理財務・人事総務", "tone": "orange" }, { "title": "検索・BI分析", "tone": "purple" }, { "title": "グループ / 管理 / システム", "tone": "gray" } ] },
+            { "text": "見た目は ASP.NET 版の shell.css と同じファイルにする", "files": ["shell.css", "shellContext.jsx", "MenuView.jsx"] },
+            { "text": "テストで C# 版と突き合わせる", "screen": { "type": "editor", "title": "tests\\menu-layout.test.js" }, "checks": ["全機能がちょうど 1 回載る", "区分・並び・アイコン・色が同じ", "CSS が同じ（改行コードは無視）"], "stamp": "C# 版と同じ見た目" }
+          ],
+          "ok": ["C# 版のリポジトリが隣に無いときは突き合わせだけ飛ばす"],
+          "pit": ["片方だけ直すと版ごとに画面がずれる。直したらもう片方にも写す"],
+          "ref": ["workflow-kikan-web\\web\\src\\menuLayout.js", "workflow-kikan-web\\web\\src\\shell.css", "workflow-kikan-web\\tests\\menu-layout.test.js"]
+        }
+      ]
+    },
+    {
+      "title": "引き継いだ不具合を直す",
+      "steps": [
+        {
+          "title": "複製 DB と実物の Chrome で確かめる仕組みを作る",
+          "aim": "本番を書き換えないよう複製した DB にサーバーを向け、puppeteer-core で全画面を開いて撮り、エラーと重なりを数える。",
+          "screen": { "type": "editor", "title": "tests\\support\\testdb.mjs" },
+          "ops": [
+            { "text": "本番・子会社・統制 DB をまとめて複製する", "lines": ["node tests/support/testdb.mjs create <名前>", "node tests/support/testdb.mjs drop <名前>", "// 本体 <名前> / 子会社 _C002 _C003 _D004", "// 統制 <名前>_Ctl"] },
+            { "text": "サーバーと画面の置き場を環境変数で差し替える", "columns": ["環境変数", "用途"], "rows": [["KIKAN_WEB_CONFIG", "複製を向く設定ファイル"], ["KIKAN_WEB_PORT", "班ごとのポート"], ["KIKAN_WEB_DIST", "班ごとの組み立て先"], ["KIKAN_API_PORT", "vite の中継先"]] },
+            { "text": "Chrome で 3 つの大きさで撮る", "screen": { "type": "editor", "title": "tests\\ui\\harness.mjs" }, "columns": ["大きさ", "幅×高さ"], "rows": [["normal", "1440×860"], ["narrow", "1180×720"], ["minimum", "890×610"]], "mark": "エラーと部品の重なりを数える", "stamp": "確認の仕組み" }
+          ],
+          "ok": ["コンソールのエラー・画面の例外・API の 5xx が 0 件"],
+          "pit": ["本番の DB でテストすると C# 版・Java 版のデータまで書き換えてしまう"],
+          "ref": ["workflow-kikan-web\\tests\\support\\testdb.mjs", "workflow-kikan-web\\tests\\ui\\harness.mjs", "workflow-kikan-web\\tests\\ui\\all-screens.mjs"]
+        },
+        {
+          "title": "業務グループごとにブランチを分けて直す",
+          "aim": "不具合を G1a〜G9b の業務グループに分け、グループごとに fix テストと画面確認を付けて直し、1 本にまとめる。",
+          "screen": { "type": "doc", "title": "直した不具合（webfix/G*）" },
+          "ops": [
+            { "text": "申請・会計・購買のグループを直す", "columns": ["班", "直したこと"], "rows": [["G1a", "経費・稟議"], ["G1b", "振替伝票の明細税額 0 と調整額"], ["G2", "帳票の合計・副題の二重がないか確認"], ["G3", "取消で下書き仕訳を消すと FK 違反"], ["G4", "EDI・EB"]] },
+            { "text": "製造・工事・人事・グループを直す", "rows": [["G5a", "使用中の商品の削除・棚卸"], ["G5b", "生産計画の状態・率の偶数丸め"], ["G6", "工事"], ["G7", "給与確定の貸借不一致"], ["G8", "連結精算表の並び順とグラフ"]] },
+            { "text": "検索と仕組みを直す", "rows": [["G9a", "明細検索の列名・ドリルダウンの合計"], ["G9b", "デモデータ切替・DB 使用状況の比較"]] },
+            { "text": "班ごとに 2 種類の確認を足す", "screen": { "type": "explorer", "title": "workflow-kikan-web\\tests" }, "files": ["G1a.fix.test.js", "G1a.ui.mjs", "G5b.fix.test.js", "G5b.ui.mjs", "G9a.fix.test.js", "G9a.ui.mjs"] },
+            { "text": "webfix/G* を順にマージする", "screen": { "type": "terminal", "title": "ターミナル - workflow-kikan-web" }, "lines": ["> git merge webfix/G1a", "  … G1b G2 G3 G4 G5a G5b G6 G7 G8 G9b", "> git merge webfix/G9a"], "stamp": "12 班マージ" }
+          ],
+          "ok": ["C# 版・Java 版と同じ直し方になっている"],
+          "pit": ["率の丸めは .5 をいつも切り上げると C# とずれる（1.25% が 1.3%）。偶数丸めにする"],
+          "ref": ["workflow-kikan-web\\tests\\G5b.fix.test.js", "workflow-kikan-web\\tests\\G9a.fix.test.js", "workflow-kikan-web\\server\\src\\services\\production.js"]
+        },
+        {
+          "title": "保存のたびに競合になる不具合を直す",
+          "aim": "RowVer を参照で比べていたため既存の行が必ず「他の利用者が更新しました」になる不具合を、中身の比較で直す。",
+          "screen": { "type": "editor", "title": "server\\src\\db\\values.js" },
+          "ops": [
+            { "text": "Buffer の !== をやめ、中身で比べる関数にまとめる", "lines": ["export function sameRowVer(current, given) {", "  const a = buf(current);", "  // JSON の {data:[…]}・16 進・base64 を", "  // Buffer に直してから比べる"] },
+            { "text": "9 業務の services で使う", "files": ["budget.js", "invoice.js", "manufacturing.js", "product.js", "purchase-order.js", "quotation.js", "receipt.js", "sales-quotation.js", "task.js"] },
+            { "text": "保存と古い版の拒否を複製 DB で確かめる", "screen": { "type": "terminal", "title": "ターミナル - workflow-kikan-web" }, "lines": ["> node --test tests/rowver.fix.test.js", "> node tests/rowver.ui.mjs  # 既存の商品を開いて保存"] },
+            { "text": "複製 DB が無いときは飛ばし、PR #1 でまとめる", "lines": ["> npm test", "  （G4・G9a は複製 DB が無ければ skip）"], "stamp": "PR #1" }
+          ],
+          "ok": ["既存の商品を開いて保存でき、古い版からの保存は拒否される"],
+          "pit": ["画面から戻る RowVer は JSON になっている。Buffer の参照比較は必ず不一致になる"],
+          "ref": ["workflow-kikan-web\\server\\src\\db\\values.js", "workflow-kikan-web\\tests\\rowver.fix.test.js", "workflow-kikan-web\\tests\\rowver.ui.mjs"]
+        }
+      ]
+    },
+    {
+      "title": "インストーラーで配る",
+      "steps": [
+        {
+          "title": "Node.js ごと入るセットアップ EXE を作る",
+          "aim": "サーバー・組み立て済みの画面・本番用の部品・Node.js を payload.zip にまとめ、.NET Framework 4.8 のセットアップに埋め込む。",
+          "screen": { "type": "editor", "title": "installer\\build-setup.ps1" },
+          "ops": [
+            { "text": "4 段で作る", "boxes": [ { "title": "画面を組み立てる", "text": "npm run build", "tone": "blue" }, { "title": "本番用の部品", "text": "npm ci --omit=dev", "tone": "green" }, { "title": "payload.zip", "text": "node.exe・start.cmd も", "tone": "orange" }, { "title": "セットアップに埋め込む", "text": ".NET Framework 4.8", "tone": "purple" } ], "flow": true },
+            { "text": "EXE を作る", "screen": { "type": "terminal", "title": "ターミナル - workflow-kikan-web" }, "lines": ["> pwsh -File installer\\build-setup.ps1", "+package\\WorkflowKikanWeb_Setup_v1.0.0.exe（約 37 MB）"], "progress": "作成" },
+            { "text": "ウィザードを 5 画面にする", "screen": { "type": "installer", "title": "ワークフロー型基幹システム (ブラウザ版) セットアップ" }, "menu": { "items": ["ようこそ", "設定", "環境の確認", "インストール", "完了"], "selected": 2 }, "checks": ["統制 DB がある", "ODBC Driver for SQL Server"] },
+            { "text": "ウィザードを最後まで操作して撮る", "screen": { "type": "terminal", "title": "ターミナル - workflow-kikan-web" }, "lines": ["> powershell -File installer\\setup-check.ps1 -OutDir <撮影先>"], "stamp": "EXE 完成" }
+          ],
+          "ok": ["導入先に Node.js が無くても起動し、上書きで config.json・証憑・出力が残る"],
+          "pit": ["開発機の server\\config.json を payload に入れない（シークレットが入っている）", "DB は作らない。統合版のセットアップが作ったものを共有する"],
+          "ref": ["workflow-kikan-web\\installer\\build-setup.ps1", "workflow-kikan-web\\installer\\setup\\SetupEngine.cs", "workflow-kikan-web\\installer\\setup-check.ps1"]
+        },
+        {
+          "title": "ダウンロード先を README に書く",
+          "aim": "GitHub Releases の置き場所と、統合版から入れる順番・照合のしかたを README の冒頭にまとめる。",
+          "screen": { "type": "doc", "title": "README.md（ダウンロード）" },
+          "ops": [
+            { "text": "入れるものとファイルを表にする", "columns": ["入れるもの", "ファイル"], "rows": [["統合版（DB も作成）", "WorkflowKikan_Setup_v2.6.exe"], ["ASP.NET 版だけ", "WorkflowKikanAspNet_Setup_v1.0.0.exe"], ["Java 版", "WorkflowKikanJava_Setup_v1.0.0.exe"], ["ブラウザ版", "+WorkflowKikanWeb_Setup_v1.0.0.exe"]] },
+            { "text": "初めては統合版から、と書く", "lines": ["DB は統合版のセットアップが作る", "ブラウザ版だけのインストーラーは DB を作らない"], "mark": "入れる順番" },
+            { "text": "ダウンロードしたファイルを照合する方法を書く", "lines": ["> Get-FileHash <ファイル>"], "style": "terminal" },
+            { "text": "PR #2・#3 でマージする", "screen": { "type": "terminal", "title": "ターミナル - workflow-kikan-web" }, "lines": ["Merge pull request #2 … feature/exe-installer", "Merge pull request #3 … docs/release-download"], "stamp": "公開" }
+          ],
+          "ok": ["各リリースの説明の SHA-256 と Get-FileHash の値が一致する"],
+          "pit": ["リポジトリは非公開。ダウンロードには GitHub のアクセス権が要る"],
+          "ref": ["workflow-kikan-web\\README.md（ダウンロード・1. 入れる）"]
+        }
+      ]
+    }
+  ]
+}
