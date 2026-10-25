@@ -1,0 +1,1994 @@
+{
+ "system": "手順アニメーション（StepAnimator）",
+ "doc": "システム仕様書",
+ "subtitle": "開発手順・調査結果の構築手順・全フォルダーの作成手順を、時刻だけで決まる模式図のアニメーションで再生する Windows フォーム アプリの仕様",
+ "out": "../システム仕様書.pdf",
+ "cover": [
+  [
+   "版数",
+   "第 1.0 版"
+  ],
+  [
+   "発行日",
+   "2026-10-25"
+  ],
+  [
+   "対象",
+   "手順アニメーション ～開発手順と調査結果の構築手順～ 1.0.0（StepAnimator.exe）"
+  ],
+  [
+   "動作環境",
+   "Windows 10 / 11・.NET 10 デスクトップ ランタイム（データベース・通信なし）"
+  ]
+ ],
+ "history": [
+  [
+   "第 1.0 版",
+   "2026-10-25",
+   "初版"
+  ]
+ ],
+ "chapters": [
+  {
+   "title": "システム概要",
+   "sections": [
+    {
+     "title": "目的",
+     "blocks": [
+      {
+       "p": "開発の手順と調査結果（技術仕様書・パラメータシート・出典一覧表）の作り方を、手順を省かずに 1 操作ずつ、場面の動きで順番どおりに見せる。あわせて Desktop\\Calude の直下の全フォルダーについて、その成果物を作った手順を同じ形で見せる。"
+      }
+     ]
+    },
+    {
+     "title": "対象業務と利用者",
+     "blocks": [
+      {
+       "items": [
+        [
+         "対象業務",
+         "C# / .NET の業務アプリの開発手順、一次情報を根拠にした調査結果 3 点セットの作成と最新化、各フォルダーの成果物の作成手順の学習・振り返り"
+        ],
+        [
+         "利用者",
+         "Desktop\\Calude の成果物の作り方を学ぶ人・振り返る人（1 台の PC で 1 人が使う）。利用者の区別・権限は無い"
+        ]
+       ],
+       "head": "内容"
+      }
+     ]
+    },
+    {
+     "title": "範囲",
+     "blocks": [
+      {
+       "h3": "対象"
+      },
+      {
+       "ul": [
+        "① 開発手順（19 章 / 53 手順 / 259 操作）・② 調査結果の構築手順（10 章 / 40 手順 / 156 操作）の C# で書いた台本と再生",
+        "③ フォルダー別 122 本の JSON 台本（661 章 / 1,624 手順 / 5,536 操作）の自動レイアウトと再生",
+        "再生の操作、設定、見ていた位置の保存、場面の PNG 書き出し・画面撮影・収録一覧の書き出し、台本の検査（テスト ランナー）"
+       ]
+      },
+      {
+       "h3": "対象外"
+      },
+      {
+       "ul": [
+        "実際の Visual Studio などの画面の再現（場面は模式図）",
+        "台本の編集画面（台本は C# と JSON をエディターで直接書く）",
+        "データベース・ネットワーク通信・利用者の認証・音声",
+        "Desktop\\Calude のフォルダーを実行時に読むこと（台本はビルド時に EXE へ埋め込む。フォルダーとの突き合わせはテストだけが行う）"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "前提",
+     "blocks": [
+      {
+       "ul": [
+        "Windows で .NET 10 デスクトップ ランタイムが使えること（ビルドには .NET 10 SDK）。",
+        "フォント Meiryo UI と MS Gothic があること（文字の測定とはみ出し検査もこのフォントで行う）。",
+        "開発手順の題材 MyApp とそのコードは、参考の 3 本（source-tutorial-generator・expense-build-quest・entra-ad-spec-viewer）に共通する作りを短くまとめた例である。調査結果の構築手順の件数・区分・出典 ID は entra-ad-spec-sheets（参照日 2026-09-19）の値である。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "システム構成",
+   "sections": [
+    {
+     "title": "構成図",
+     "blocks": [
+      {
+       "diagram": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 760 360\" font-family=\"Yu Gothic UI, Meiryo, sans-serif\" font-size=\"12\">\n<defs><marker id=\"b\" markerWidth=\"10\" markerHeight=\"8\" refX=\"9\" refY=\"4\" orient=\"auto\"><path d=\"M0,0 L10,4 L0,8 z\" fill=\"#52606d\"/></marker></defs>\n<rect x=\"10\" y=\"10\" width=\"740\" height=\"340\" fill=\"#f7faf8\" stroke=\"#8aa89a\"/>\n<text x=\"20\" y=\"30\" font-weight=\"bold\">Windows PC（データベース・通信なし）</text>\n<rect x=\"30\" y=\"45\" width=\"330\" height=\"200\" rx=\"6\" fill=\"#ffffff\" stroke=\"#1b7a5a\"/>\n<text x=\"40\" y=\"65\" font-weight=\"bold\">StepAnimator.App（WinExe・net10.0-windows）</text>\n<rect x=\"45\" y=\"78\" width=\"140\" height=\"34\" fill=\"#e7f3ee\" stroke=\"#8aa89a\"/><text x=\"52\" y=\"99\">Program（引数の振り分け）</text>\n<rect x=\"200\" y=\"78\" width=\"145\" height=\"34\" fill=\"#e7f3ee\" stroke=\"#8aa89a\"/><text x=\"207\" y=\"99\">MainForm（主画面）</text>\n<rect x=\"45\" y=\"122\" width=\"300\" height=\"34\" fill=\"#e7f3ee\" stroke=\"#8aa89a\"/><text x=\"52\" y=\"143\">Controls：FlowStrip・StageView・OperationList・InfoView・TimeBar</text>\n<rect x=\"45\" y=\"166\" width=\"300\" height=\"34\" fill=\"#e7f3ee\" stroke=\"#8aa89a\"/><text x=\"52\" y=\"187\">Rendering：StageRenderer・Palette・GdiTextMetrics</text>\n<rect x=\"45\" y=\"208\" width=\"300\" height=\"28\" fill=\"#e7f3ee\" stroke=\"#8aa89a\"/><text x=\"52\" y=\"227\">AppSettings（settings.json の読み書き）</text>\n<rect x=\"400\" y=\"45\" width=\"330\" height=\"200\" rx=\"6\" fill=\"#ffffff\" stroke=\"#1b7a5a\"/>\n<text x=\"410\" y=\"65\" font-weight=\"bold\">StepAnimator.Core（net10.0・画面に依存しない）</text>\n<rect x=\"415\" y=\"78\" width=\"300\" height=\"34\" fill=\"#e7f3ee\" stroke=\"#8aa89a\"/><text x=\"422\" y=\"99\">Model：Track・Chapter・Step・Beat・Timeline・Element</text>\n<rect x=\"415\" y=\"122\" width=\"300\" height=\"34\" fill=\"#e7f3ee\" stroke=\"#8aa89a\"/><text x=\"422\" y=\"143\">Content：DevTrack・ResearchTrack・Scenes・Tracks</text>\n<rect x=\"415\" y=\"166\" width=\"300\" height=\"34\" fill=\"#e7f3ee\" stroke=\"#8aa89a\"/><text x=\"422\" y=\"187\">ProjectCatalog・ProjectScript・ScriptLayout</text>\n<rect x=\"415\" y=\"208\" width=\"300\" height=\"28\" fill=\"#e7f3ee\" stroke=\"#8aa89a\"/><text x=\"422\" y=\"227\">Player（再生の状態）</text>\n<rect x=\"400\" y=\"270\" width=\"330\" height=\"60\" rx=\"6\" fill=\"#fff8e1\" stroke=\"#b8941f\"/><text x=\"410\" y=\"292\">埋め込みリソース projects/&lt;フォルダー名&gt;.json × 122</text><text x=\"410\" y=\"312\">（Content\\Projects\\*.json を EXE に埋め込み）</text>\n<rect x=\"30\" y=\"270\" width=\"330\" height=\"60\" rx=\"6\" fill=\"#fff8e1\" stroke=\"#b8941f\"/><text x=\"40\" y=\"292\">%LOCALAPPDATA%\\StepAnimator\\settings.json</text><text x=\"40\" y=\"312\">（見ていた位置・見終えた手順・設定）</text>\n<line x1=\"360\" y1=\"140\" x2=\"398\" y2=\"140\" stroke=\"#52606d\" marker-end=\"url(#b)\"/><text x=\"364\" y=\"132\" font-size=\"10\">参照</text>\n<line x1=\"565\" y1=\"245\" x2=\"565\" y2=\"268\" stroke=\"#52606d\" marker-end=\"url(#b)\"/>\n<line x1=\"195\" y1=\"245\" x2=\"195\" y2=\"268\" stroke=\"#52606d\" marker-end=\"url(#b)\"/>\n</svg>",
+       "cap": "システム構成",
+       "desc": "App（画面）が Core（モデル・台本・再生の状態）を参照する 2 層の構成。③ の台本は Core に埋め込みリソースとして入り、利用者ごとの状態は settings.json に保存する。外部との通信は無い。"
+      }
+     ]
+    },
+    {
+     "title": "技術スタックと版",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容",
+         "版・設定"
+        ],
+        "widths": [
+         "35mm",
+         "85mm",
+         "60mm"
+        ],
+        "rows": [
+         [
+          "言語",
+          "C#",
+          "Nullable 有効・ImplicitUsings 有効"
+         ],
+         [
+          "実行環境",
+          ".NET",
+          "net10.0-windows（App・Tests）、net10.0（Core）"
+         ],
+         [
+          "画面",
+          "Windows フォーム（デザイナーは使わずコードで組み立て）",
+          "WFO1000 警告を抑止"
+         ],
+         [
+          "描画",
+          "System.Drawing（GDI+）。四角・線・文字・簡単な多角形だけ",
+          "画像・半透明のぼかしは使わない"
+         ],
+         [
+          "JSON",
+          "System.Text.Json",
+          "コメント・末尾のカンマを許可、プロパティ名の大小を区別しない"
+         ],
+         [
+          "外部パッケージ",
+          "なし（NuGet パッケージを使わない）",
+          "テストも自作のランナー"
+         ],
+         [
+          "アプリの版",
+          "Version 1.0.0",
+          "AssemblyTitle「手順アニメーション」"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "動作環境",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "項目",
+         "内容"
+        ],
+        "widths": [
+         "40mm",
+         "140mm"
+        ],
+        "rows": [
+         [
+          "OS",
+          "Windows 10 / 11"
+         ],
+         [
+          "ランタイム",
+          ".NET 10 デスクトップ ランタイム（dist はフレームワーク依存の発行）"
+         ],
+         [
+          "画面解像度",
+          "1366×768 以上を想定。ウィンドウは min(1400, 作業領域幅)×min(900, 作業領域高)、最小 min(1000, 幅)×min(640, 高)。作業領域が 1400×900 以下なら最大化"
+         ],
+         [
+          "CPU 負荷",
+          "再生中だけタイマーを動かす（毎秒 30 回、軽量モードは 15 回）。止まっている間はタイマーを止める"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "ソリューション・フォルダー構成",
+     "blocks": [
+      {
+       "code": "procedure-animator/\n├─ StepAnimator.slnx             ソリューション (src: App・Core / tests: Tests)\n├─ 起動.cmd                       dist が無ければ発行してから起動\n├─ build/make-icon.ps1            アプリのアイコン app.ico を生成\n├─ src/\n│  ├─ StepAnimator.Core/          画面に依存しない部分 (net10.0)\n│  │   ├─ Model/                  部品・手順・章・時間割・組み立ての道具・文字の測定\n│  │   ├─ Content/                台本 (DevTrack・ResearchTrack・Scenes・Tracks)\n│  │   │   ├─ Projects/           ③ の台本 <フォルダー名>.json × 122 と書き方の README.md\n│  │   │   ├─ Scripts/            台本 (JSON) の型 ProjectScript と自動レイアウト ScriptLayout\n│  │   │   └─ ProjectCatalog.cs   ③ の一覧 (分類・埋め込み台本の読み込み)\n│  │   └─ Player.cs               再生の状態\n│  └─ StepAnimator.App/           WinForms (WinExe, AssemblyName=StepAnimator)\n│      ├─ Controls/               章の帯・場面・操作の一覧・確認事項・時間の帯\n│      ├─ Rendering/              StageRenderer・Palette・GdiTextMetrics\n│      ├─ AppSettings.cs / MainForm.cs / Program.cs\n│      └─ app.ico / app-icon-preview.png\n├─ tests/StepAnimator.Tests/      外部パッケージなしのテスト ランナー (Exe)\n├─ docs/収録フォルダー一覧.md      ③ の収録一覧 (--catalog で生成)\n├─ dist/                          発行先 (git の対象外)\n└─ shots/                         撮影の出力先 (git の対象外)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "機能仕様",
+   "sections": [
+    {
+     "title": "機能一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "機能 ID",
+         "機能",
+         "主なクラス"
+        ],
+        "widths": [
+         "20mm",
+         "95mm",
+         "65mm"
+        ],
+        "rows": [
+         [
+          "F-01",
+          "手順の流れの切り替え（① ② ③）",
+          "MainForm.SwitchTrack / LoadTrack"
+         ],
+         [
+          "F-02",
+          "③ の分類・フォルダーの選択と概要表示",
+          "MainForm.FillCategories / FillProjects / SelectProject"
+         ],
+         [
+          "F-03",
+          "章・手順の選択（章の帯・木）",
+          "FlowStrip / MainForm（TreeView）"
+         ],
+         [
+          "F-04",
+          "場面のアニメーション描画",
+          "StageView / StageRenderer"
+         ],
+         [
+          "F-05",
+          "再生の制御（再生・停止・前後・最初から・全体）",
+          "Player / MainForm"
+         ],
+         [
+          "F-06",
+          "操作の一覧・時間の帯からの移動",
+          "OperationList / TimeBar / Player.GoToBeat"
+         ],
+         [
+          "F-07",
+          "手順の説明の表示（見出し・ねらい・確認・つまずき・参考）",
+          "MainForm / InfoView"
+         ],
+         [
+          "F-08",
+          "設定（速さ・1 操作ずつ・自動で次へ・軽量・場面を大きく）",
+          "MainForm / Player / StageRenderer"
+         ],
+         [
+          "F-09",
+          "見終えた手順の記録と位置・設定の保存",
+          "AppSettings"
+         ],
+         [
+          "F-10",
+          "キー操作",
+          "MainForm.ProcessCmdKey"
+         ],
+         [
+          "F-11",
+          "① ② の台本の組み立て（C#）",
+          "DevTrack / ResearchTrack / Scenes / TrackBuilder / StepBuilder"
+         ],
+         [
+          "F-12",
+          "③ の台本の読み込みと自動レイアウト（JSON）",
+          "ProjectCatalog / ProjectScript / ScriptLayout"
+         ],
+         [
+          "F-13",
+          "場面の PNG 書き出し（--shots）",
+          "Program.Shots"
+         ],
+         [
+          "F-14",
+          "画面全体の撮影（--capture）",
+          "Program.CaptureScreens / MainForm.CaptureScreen / CaptureBig"
+         ],
+         [
+          "F-15",
+          "③ の収録一覧の書き出し（--catalog）",
+          "Program.WriteCatalog"
+         ],
+         [
+          "F-16",
+          "テストと台本の検査（--filter / --check）",
+          "tests/StepAnimator.Tests/Program.cs"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "処理概要（F-01〜F-03）",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ID",
+         "入力",
+         "処理",
+         "出力・例外"
+        ],
+        "widths": [
+         "14mm",
+         "40mm",
+         "80mm",
+         "46mm"
+        ],
+        "rows": [
+         [
+          "F-01",
+          "上の帯のボタン・Ctrl+1〜3",
+          "切り替え前の流れの手順番号を StepByTrack に記録し、TrackId を更新。木・章の帯を作り直し、記録していた手順の頭で止めた状態にする。③ ならフォルダーの選択欄で選ばれたフォルダーの流れを使う",
+          "画面の更新。流れが同じなら何もしない"
+         ],
+         [
+          "F-02",
+          "分類・フォルダーの選択",
+          "分類で絞った一覧を作る（表示中のフォルダーを選んだ状態に保つ）。フォルダーを選ぶと ProjectId を記録し、③ 表示中なら流れを切り替え、そうでなければ ③ ボタンを押した状態にする。絞り込みで表示中のフォルダーが外れたら先頭へ移る",
+          "概要の表示「種類｜技術\\n概要」"
+         ],
+         [
+          "F-03",
+          "章の帯・木のクリック",
+          "章ならその章の最初の手順、手順ならその手順へ Player.GoTo（再生する）。木の選択を同期中（_syncingTree）のイベントは無視",
+          "—"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "処理概要（F-04〜F-10）",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ID",
+         "入力",
+         "処理",
+         "出力・例外"
+        ],
+        "widths": [
+         "14mm",
+         "40mm",
+         "80mm",
+         "46mm"
+        ],
+        "rows": [
+         [
+          "F-04",
+          "手順・時刻",
+          "時刻 t の各部品の出来上がり具合（0〜1）を時間割で求めて描く。現れ終わった部品は画像に貯め、毎コマは動いている部品とポインターだけを描く（7.3 節）",
+          "場面の絵"
+         ],
+         [
+          "F-05",
+          "ボタン・キー・タイマー",
+          "Player が手順の番号と時刻を持つ。タイマー 1 回ごとに経過秒（最大 0.2 秒）×速さだけ進める。操作が変わったとき・手順の最後で Changed を通知",
+          "表示の更新・見終えた記録"
+         ],
+         [
+          "F-06",
+          "操作の行・時間の帯のクリック",
+          "押した操作（時間の帯は押した位置の時刻の操作）の頭から再生",
+          "—"
+         ],
+         [
+          "F-07",
+          "手順の変更",
+          "見出し・ねらい・操作の一覧・確認事項を作り直す。操作の一覧はいまの操作を強調し、見える位置へスクロール",
+          "—"
+         ],
+         [
+          "F-08",
+          "速さの選択・設定メニュー",
+          "Player.Speed / PauseEachBeat / AutoNext、StageRenderer.Light、タイマー間隔（33 ms / 66 ms）を更新。場面を大きくは左パネルと説明の欄を畳み、字幕を出す",
+          "設定の状態ラベル"
+         ],
+         [
+          "F-09",
+          "手順の最後に到達・終了",
+          "最後に着いた手順を Viewed に追加（重複しない）。終了時に settings.json へ保存",
+          "保存に失敗しても続行"
+         ],
+         [
+          "F-10",
+          "キー",
+          "4.4 節の表のとおり。ComboBox にフォーカスがあるときは処理しない",
+          "—"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "処理概要（F-11〜F-16）",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ID",
+         "入力",
+         "処理",
+         "出力・例外"
+        ],
+        "widths": [
+         "14mm",
+         "40mm",
+         "80mm",
+         "46mm"
+        ],
+        "rows": [
+         [
+          "F-11",
+          "C# の台本",
+          "TrackBuilder に章を足し、StepBuilder.Op で操作を始め、その後に置いた部品をその操作に結び付ける。手順番号は通し番号で自動的に振る。座標は 960×540",
+          "Track（流れ）"
+         ],
+         [
+          "F-12",
+          "埋め込み JSON",
+          "projects/ で始まるリソースを読み、ProjectScript に変換。分類の順→フォルダー名の順に並べる。流れは初めて使うときに ScriptLayout で組み立てる（7.4 節）",
+          "読めない JSON は LoadErrors に入れて飛ばす"
+         ],
+         [
+          "F-13",
+          "--shots <フォルダー> [流れ…]",
+          "対象の流れの全手順を時刻＝手順の長さで 960×540 に描き、PNG 保存",
+          "<流れ>_<手順 3 桁>.png。戻り値 0"
+         ],
+         [
+          "F-14",
+          "--capture <フォルダー>",
+          "既定設定の主画面を 1366×768 で開き、決まった手順・時刻へ移して DrawToBitmap（2 回描いて 2 回目を保存）。場面を大きくの絵も撮る。設定は %TEMP%\\StepAnimator-capture.json に保存",
+          "01〜07 の PNG"
+         ],
+         [
+          "F-15",
+          "--catalog <ファイル>",
+          "全フォルダーの章・手順・操作の合計と、分類ごとの表（フォルダー・成果物・種類・章・手順・操作・技術）を Markdown で書く",
+          "UTF-8（BOM なし）"
+         ],
+         [
+          "F-16",
+          "テストの引数",
+          "引数なし＝全テスト、--filter 名前＝名前を含むものだけ、--check ファイル/フォルダー＝台本だけを検査（11 章）",
+          "終了コード 0＝成功、1＝失敗、2＝引数不足"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "画面仕様",
+   "sections": [
+    {
+     "title": "画面一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "画面 ID",
+         "名前",
+         "クラス / ファイル",
+         "役割"
+        ],
+        "widths": [
+         "18mm",
+         "40mm",
+         "52mm",
+         "70mm"
+        ],
+        "rows": [
+         [
+          "SC-01",
+          "主画面",
+          "MainForm（MainForm.cs）",
+          "流れの切り替え・手順の選択・場面の再生・説明の表示"
+         ],
+         [
+          "SC-01a",
+          "章の帯",
+          "FlowStrip（Controls/FlowStrip.cs）",
+          "章を矢羽根で描き、クリックで章へ移る"
+         ],
+         [
+          "SC-01b",
+          "場面",
+          "StageView（Controls/StageView.cs）",
+          "StageRenderer で場面を描く。字幕の帯（52px）"
+         ],
+         [
+          "SC-01c",
+          "操作の順番",
+          "OperationList（Controls/OperationList.cs）",
+          "オーナードローの ListBox。行の高さは折り返しで可変（最大 255px）"
+         ],
+         [
+          "SC-01d",
+          "確認事項",
+          "InfoView（Controls/InfoView.cs）",
+          "確認すること・つまずきやすい点・参考にした実物を縦に並べる"
+         ],
+         [
+          "SC-01e",
+          "時間の帯",
+          "TimeBar（Controls/TimeBar.cs）",
+          "操作ごとの区切りと再生位置。クリックで操作へ"
+         ],
+         [
+          "SC-02",
+          "設定メニュー",
+          "MainForm（ContextMenuStrip）",
+          "4 項目の CheckOnClick メニュー"
+         ],
+         [
+          "SC-03",
+          "場面を大きく",
+          "MainForm.SetBig",
+          "SplitContainer の Panel1（左）と Panel2（説明）を畳む表示状態"
+         ],
+         [
+          "SC-04",
+          "エラーの通知",
+          "Program（MessageBox）",
+          "Application.ThreadException の例外メッセージを表示"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "画面遷移",
+     "blocks": [
+      {
+       "p": "起動時に引数を判定し、--shots / --capture / --catalog のどれかなら書き出しを行って終了コードを返す（主画面は --capture のときだけ内部で開く）。引数なしなら settings.json を読み、前回の流れ（無ければ ① 開発手順）で SC-01 を開く。SC-02・SC-03 は SC-01 の中の表示、SC-04 は例外時のメッセージ ボックスである。"
+      }
+     ]
+    },
+    {
+     "title": "主な部品の配置",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "領域",
+         "部品",
+         "寸法・既定"
+        ],
+        "widths": [
+         "35mm",
+         "85mm",
+         "60mm"
+        ],
+        "rows": [
+         [
+          "上の帯",
+          "FlowLayoutPanel：流れのボタン（RadioButton・ボタン外観）× 3、速さ ComboBox、［設定 ▼］、設定の状態 Label",
+          "高さ 48。ボタン幅 ① 200・② 260・③ 220"
+         ],
+         [
+          "章の帯",
+          "FlowStrip",
+          "高さ 58"
+         ],
+         [
+          "左",
+          "③ 用パネル（分類・フォルダー ComboBox、概要 Label）、見出し Label、TreeView",
+          "パネル高さ 178（③ のときだけ表示）。木の行の高さ 24"
+         ],
+         [
+          "中央",
+          "StageView（上）／見出し・ねらい・操作の順番・確認事項（下）",
+          "下の高さ＝全体の 40%（190〜250）、場面は最低 240"
+         ],
+         [
+          "下",
+          "TimeBar・位置 Label（幅 230）、ボタン 7 個とキー案内",
+          "高さ 84。ボタン高さ 36、［▶ 再生］は幅 110・青地"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "キー割り当てと入力の規則",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "キー",
+         "処理"
+        ],
+        "widths": [
+         "45mm",
+         "135mm"
+        ],
+        "rows": [
+         [
+          "Space",
+          "Player.Toggle"
+         ],
+         [
+          "Right / Left",
+          "Player.NextBeat / PrevBeat"
+         ],
+         [
+          "PageDown / PageUp",
+          "Player.NextStep / PrevStep"
+         ],
+         [
+          "Home",
+          "Player.GoTo(いまの手順)"
+         ],
+         [
+          "End",
+          "Player.ShowAll"
+         ],
+         [
+          "F11",
+          "場面を大きく を反転"
+         ],
+         [
+          "Escape",
+          "場面を大きく のときだけ解除"
+         ],
+         [
+          "Ctrl+D1 / D2 / D3",
+          "① / ②（流れが 2 本以上あるとき）/ ③ のボタンを押した状態にする"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "入力欄は選択式（DropDownList）だけで、自由入力の欄は無い。速さは 5 段階の固定値、分類・フォルダーは埋め込み台本から作った一覧から選ぶため、値の検証は不要である。Player の手順番号は 0〜手順数−1 に、時刻は 0〜手順の長さに丸める。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "データ仕様",
+   "sections": [
+    {
+     "title": "データベース",
+     "blocks": [
+      {
+       "p": "データベースは使わない（テーブルは 0 件）。データは、EXE に入った台本（C# のコードと埋め込み JSON）と、利用者ごとの settings.json だけである。"
+      },
+      {
+       "note": "① 開発手順の場面に出てくる SQL Server のテーブル（MyApp の Project・SourceFile など）は、手順の説明用の題材であり、本アプリが作るデータベースではない。"
+      }
+     ]
+    },
+    {
+     "title": "モデルの関係",
+     "blocks": [
+      {
+       "diagram": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 760 250\" font-family=\"Yu Gothic UI, Meiryo, sans-serif\" font-size=\"12\">\n<defs><marker id=\"c\" markerWidth=\"10\" markerHeight=\"8\" refX=\"9\" refY=\"4\" orient=\"auto\"><path d=\"M0,0 L10,4 L0,8 z\" fill=\"#52606d\"/></marker></defs>\n<rect x=\"20\" y=\"40\" width=\"130\" height=\"70\" fill=\"#e7f3ee\" stroke=\"#1b7a5a\"/><text x=\"30\" y=\"60\" font-weight=\"bold\">Track</text><text x=\"30\" y=\"80\">Id・Title・Summary</text><text x=\"30\" y=\"98\">Chapters・Steps</text>\n<rect x=\"190\" y=\"40\" width=\"130\" height=\"70\" fill=\"#e7f3ee\" stroke=\"#1b7a5a\"/><text x=\"200\" y=\"60\" font-weight=\"bold\">Chapter</text><text x=\"200\" y=\"80\">Number・Title</text><text x=\"200\" y=\"98\">Steps・First/LastStep</text>\n<rect x=\"360\" y=\"20\" width=\"170\" height=\"110\" fill=\"#e7f3ee\" stroke=\"#1b7a5a\"/><text x=\"370\" y=\"40\" font-weight=\"bold\">Step</text><text x=\"370\" y=\"60\">Number・Title・Aim</text><text x=\"370\" y=\"78\">Checks・Pitfalls</text><text x=\"370\" y=\"96\">References</text><text x=\"370\" y=\"114\">Timeline（遅延生成）</text>\n<rect x=\"580\" y=\"20\" width=\"160\" height=\"50\" fill=\"#e7f3ee\" stroke=\"#1b7a5a\"/><text x=\"590\" y=\"40\" font-weight=\"bold\">Beat</text><text x=\"590\" y=\"58\">Text（操作の文）</text>\n<rect x=\"580\" y=\"90\" width=\"160\" height=\"80\" fill=\"#e7f3ee\" stroke=\"#1b7a5a\"/><text x=\"590\" y=\"110\" font-weight=\"bold\">Element（抽象・15 種）</text><text x=\"590\" y=\"128\">Beat・Order・Until</text><text x=\"590\" y=\"146\">Start・Duration</text><text x=\"590\" y=\"164\">BaseDuration・Bounds</text>\n<rect x=\"360\" y=\"170\" width=\"170\" height=\"60\" fill=\"#f4f6f8\" stroke=\"#52606d\"/><text x=\"370\" y=\"190\" font-weight=\"bold\">Timeline</text><text x=\"370\" y=\"208\">操作の開始・終了時刻</text><text x=\"370\" y=\"224\">部品の出現時刻を決める</text>\n<line x1=\"150\" y1=\"75\" x2=\"188\" y2=\"75\" stroke=\"#52606d\" marker-end=\"url(#c)\"/><text x=\"155\" y=\"68\" font-size=\"10\">1..*</text>\n<line x1=\"320\" y1=\"75\" x2=\"358\" y2=\"75\" stroke=\"#52606d\" marker-end=\"url(#c)\"/><text x=\"325\" y=\"68\" font-size=\"10\">1..*</text>\n<line x1=\"530\" y1=\"45\" x2=\"578\" y2=\"45\" stroke=\"#52606d\" marker-end=\"url(#c)\"/><text x=\"540\" y=\"38\" font-size=\"10\">2..*</text>\n<line x1=\"530\" y1=\"110\" x2=\"578\" y2=\"120\" stroke=\"#52606d\" marker-end=\"url(#c)\"/><text x=\"540\" y=\"106\" font-size=\"10\">0..*</text>\n<line x1=\"445\" y1=\"130\" x2=\"445\" y2=\"168\" stroke=\"#52606d\" marker-end=\"url(#c)\"/>\n</svg>",
+       "cap": "手順のモデルの関係",
+       "desc": "流れ（Track）は章を、章は手順を持つ。手順は操作（Beat）と場面の部品（Element）を持ち、部品は何番目の操作で現れるか（Beat）で操作に結び付く。時間割（Timeline）は手順から作られ、部品の出現時刻を決める。"
+      },
+      {
+       "table": {
+        "head": [
+         "クラス",
+         "主な項目",
+         "説明"
+        ],
+        "widths": [
+         "28mm",
+         "72mm",
+         "80mm"
+        ],
+        "rows": [
+         [
+          "Track",
+          "Id・Title・Summary・Chapters・Steps",
+          "Id は dev / research / p:<フォルダー名>。Steps は全章の手順を通し番号順に並べたもの"
+         ],
+         [
+          "Chapter",
+          "Number・Title・Steps・FirstStep・LastStep",
+          "章番号は 1 から"
+         ],
+         [
+          "Step",
+          "Number・Chapter・Title・Aim・Beats・Elements・Checks・Pitfalls・References・Timeline",
+          "手順番号は流れの中の通し番号"
+         ],
+         [
+          "Beat",
+          "Text",
+          "操作の文（record）"
+         ],
+         [
+          "Element",
+          "Beat・Order・Until・Start・Duration・BaseDuration・Bounds",
+          "Until 番目の操作が始まると消える（null なら最後まで残る）"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "場面の部品（Element）",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "部品",
+         "主な項目",
+         "現れる秒",
+         "動き"
+        ],
+        "widths": [
+         "24mm",
+         "62mm",
+         "28mm",
+         "66mm"
+        ],
+        "rows": [
+         [
+          "WindowEl",
+          "R・Title・Kind（WinKind）",
+          "0.45",
+          "窓が開く"
+         ],
+         [
+          "BoxEl",
+          "R・Text・Tone・Sub",
+          "0.4",
+          "箱が現れる"
+         ],
+         [
+          "ArrowEl",
+          "A・B・Label・Tone",
+          "0.5",
+          "始点から終点へ伸びる"
+         ],
+         [
+          "TextEl",
+          "X・Y・Text・Size・Tone・Bold",
+          "0.3",
+          "文字が現れる"
+         ],
+         [
+          "LinesEl",
+          "R・Lines・Style（LinesStyle）・Size・FirstNumber",
+          "max(0.4, 0.2×行数)。端末は打ち込み行 0.25＋0.035×文字数、出力行 0.12",
+          "1 行ずつ現れる・端末は 1 文字ずつ"
+         ],
+         [
+          "TableEl",
+          "R・Header・Rows・Weights・Size・ShowHeader",
+          "0.3＋0.28×行数",
+          "見出しのあと 1 行ずつ埋まる"
+         ],
+         [
+          "ClickEl",
+          "From・To・Caption",
+          "1.0",
+          "ポインターが動いて押す"
+         ],
+         [
+          "FieldEl",
+          "R・Label・Value",
+          "0.35＋0.045×文字数",
+          "1 文字ずつ打ち込む"
+         ],
+         [
+          "ButtonEl",
+          "R・Text・Primary",
+          "0.3",
+          "ボタンが現れる"
+         ],
+         [
+          "StampEl",
+          "X・Y・Text・Tone",
+          "0.45",
+          "大きく押されて縮む"
+         ],
+         [
+          "FileEl",
+          "X・Y・Name・Kind（FileKind）",
+          "0.4",
+          "上から落ちてくる"
+         ],
+         [
+          "MarkEl",
+          "R・Note・Below",
+          "0.5",
+          "点線の枠と注記"
+         ],
+         [
+          "BarEl",
+          "R・Label",
+          "1.2",
+          "進み具合の棒が伸びる"
+         ],
+         [
+          "CheckEl",
+          "X・Y・Text・Check",
+          "0.4",
+          "チェックが付く"
+         ],
+         [
+          "MenuEl",
+          "X・Y・Items・Selected（項目の高さ 24）",
+          "0.7",
+          "開いて項目が選ばれる"
+         ]
+        ]
+       }
+      },
+      {
+       "table": {
+        "head": [
+         "列挙型",
+         "値"
+        ],
+        "widths": [
+         "28mm",
+         "152mm"
+        ],
+        "rows": [
+         [
+          "Tone",
+          "Neutral・Blue・Green・Orange・Red・Purple・Gray"
+         ],
+         [
+          "WinKind",
+          "VisualStudio・Explorer・Browser・Terminal・Document・Dialog・Ssms・Viewer・Installer・Pane"
+         ],
+         [
+          "LinesStyle",
+          "Code（行番号・等幅）・Terminal・Tree・Bullets・Plain"
+         ],
+         [
+          "FileKind（32）",
+          "Folder・Cs・Proj・Sln・Sql・Json・Html・Css・Md・Ps1・Cmd・Dll・Exe・Csv・Xlsx・Docx・Png・Bak・Ico・Js・Ts・Py・Java・C・Sh・Xml・Txt・Pptx・Pdf・Zip・Vue・Other。拡張子から判定（.cshtml は Html、.yaml/.yml/.gradle/.cfg/.conf は Xml、.log は Txt など）"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "設定ファイル（settings.json）",
+     "blocks": [
+      {
+       "p": "保存先は %LOCALAPPDATA%\\StepAnimator\\settings.json（UTF-8、インデント付き JSON）。"
+      },
+      {
+       "table": {
+        "head": [
+         "項目",
+         "型",
+         "既定",
+         "説明"
+        ],
+        "widths": [
+         "32mm",
+         "40mm",
+         "22mm",
+         "86mm"
+        ],
+        "rows": [
+         [
+          "TrackId",
+          "string",
+          "dev",
+          "最後に見ていた流れ（dev / research / p:<フォルダー名>）"
+         ],
+         [
+          "ProjectId",
+          "string",
+          "\"\"",
+          "③ で最後に選んだフォルダー名"
+         ],
+         [
+          "StepByTrack",
+          "Dictionary<string,int>",
+          "{}",
+          "流れごとの、見ていた手順の番号（0 始まり）"
+         ],
+         [
+          "Viewed",
+          "Dictionary<string,List<int>>",
+          "{}",
+          "流れごとの、見終えた手順の番号（1 始まり）"
+         ],
+         [
+          "Speed",
+          "double",
+          "1.0",
+          "速さ（0.5 / 0.75 / 1.0 / 1.5 / 2.0。それ以外の値は起動時に 1 倍になる）"
+         ],
+         [
+          "PauseEachBeat",
+          "bool",
+          "false",
+          "1 操作ずつ止める"
+         ],
+         [
+          "AutoNext",
+          "bool",
+          "true",
+          "次の手順へ自動で進む"
+         ],
+         [
+          "Light",
+          "bool",
+          "false",
+          "軽量モード"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "③ の台本（JSON）の形式：全体・章・手順",
+     "blocks": [
+      {
+       "p": "Content\\Projects\\<フォルダー名>.json。ビルド時に埋め込みリソース projects/<フォルダー名>.json になる。座標は書かず、何を見せるかだけを書く。"
+      },
+      {
+       "table": {
+        "head": [
+         "階層",
+         "キー",
+         "型",
+         "説明"
+        ],
+        "widths": [
+         "20mm",
+         "24mm",
+         "34mm",
+         "102mm"
+        ],
+        "rows": [
+         [
+          "全体",
+          "id",
+          "string",
+          "フォルダー名（ファイル名と同じ）"
+         ],
+         [
+          "全体",
+          "title",
+          "string",
+          "成果物の名前"
+         ],
+         [
+          "全体",
+          "category",
+          "string",
+          "12 の分類のどれか"
+         ],
+         [
+          "全体",
+          "kind",
+          "string",
+          "dev（開発）/ research（調査結果）/ mixed（開発＋調査結果）"
+         ],
+         [
+          "全体",
+          "summary",
+          "string",
+          "何をどう作ったかの一言（20 字以上必須、目安 60〜140 字）"
+         ],
+         [
+          "全体",
+          "tech",
+          "string[]",
+          "使った技術・形式"
+         ],
+         [
+          "全体",
+          "chapters",
+          "ChapterScript[]",
+          "章（1 つ以上）"
+         ],
+         [
+          "章",
+          "title / steps",
+          "string / StepScript[]",
+          "章の名前と手順（1 つ以上）"
+         ],
+         [
+          "手順",
+          "title / aim",
+          "string",
+          "手順の名前とねらい（ねらいは 11 字以上）"
+         ],
+         [
+          "手順",
+          "screen",
+          "ScreenScript",
+          "最初に開く画面（type と title）"
+         ],
+         [
+          "手順",
+          "ops",
+          "OpScript[]",
+          "操作（2 つ以上）"
+         ],
+         [
+          "手順",
+          "ok / pit / ref",
+          "string[]",
+          "確認すること（1 つ以上）・つまずきやすい点・参考にした実物（1 つ以上）"
+         ],
+         [
+          "画面",
+          "type",
+          "string",
+          "terminal / editor / doc / browser / explorer / dialog / viewer / installer / vs / ssms / stage（既定 stage）"
+         ],
+         [
+          "画面",
+          "title",
+          "string",
+          "窓の題名（browser は URL、editor はファイル名、explorer はフォルダーの場所）"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "③ の台本（JSON）の形式：操作",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "キー",
+         "型",
+         "説明",
+         "使用数"
+        ],
+        "widths": [
+         "22mm",
+         "36mm",
+         "100mm",
+         "22mm"
+        ],
+        "rows": [
+         [
+          "text",
+          "string",
+          "操作の文（必須）",
+          "5,536"
+         ],
+         [
+          "screen",
+          "ScreenScript",
+          "この操作で画面を切り替える",
+          "1,132"
+         ],
+         [
+          "clear",
+          "bool",
+          "画面の中身を消してから足す",
+          "47"
+         ],
+         [
+          "heading",
+          "string",
+          "太字の小見出し",
+          "202"
+         ],
+         [
+          "lines",
+          "string[]",
+          "行の並び。行頭 * は色付き。端末で「> 」始まりは打ち込むコマンド",
+          "2,976"
+         ],
+         [
+          "style",
+          "string",
+          "code / terminal / tree / bullets / plain",
+          "912"
+         ],
+         [
+          "columns / rows",
+          "string[] / string[][]",
+          "表。columns で新しい表、無ければ前の表の続き。セル先頭 ! 赤・+ 緑・? 橙",
+          "1,075 / 1,128"
+         ],
+         [
+          "boxes / flow",
+          "BoxScript[] / bool",
+          "箱（title・text・tone）。flow で矢印でつなぐ",
+          "549 / 202"
+         ],
+         [
+          "fields",
+          "FieldScript[]",
+          "入力欄（label・value）",
+          "117"
+         ],
+         [
+          "checks",
+          "string[]",
+          "チェックボックス（先頭 - でチェックなし）",
+          "120"
+         ],
+         [
+          "button",
+          "string",
+          "押すボタン",
+          "185"
+         ],
+         [
+          "files",
+          "string[]",
+          "ファイルのアイコン（末尾 / はフォルダー）",
+          "410"
+         ],
+         [
+          "progress",
+          "string",
+          "進み具合の棒",
+          "111"
+         ],
+         [
+          "menu",
+          "MenuScript",
+          "開いて選ぶメニュー（items・selected）。次の操作で閉じる",
+          "42"
+         ],
+         [
+          "mark",
+          "string",
+          "この操作で足したものを点線で囲む注記",
+          "621"
+         ],
+         [
+          "click",
+          "string",
+          "この操作で足したものをポインターで押す",
+          "72"
+         ],
+         [
+          "note",
+          "NoteScript",
+          "右側の説明の箱（title・text・tone）",
+          "217"
+         ],
+         [
+          "stamp",
+          "string",
+          "判子",
+          "1,578"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "使用数は 122 本の台本に書かれた操作のうち、そのキーを含む操作の数（2026-10-25 に数えた値）。手順の最初の画面の種類は editor 589・doc 392・terminal 208・browser 196・viewer 83・explorer 79・stage 68・dialog 7・vs 1・installer 1。"
+      }
+     ]
+    },
+    {
+     "title": "出力ファイル",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "出力",
+         "形式",
+         "項目"
+        ],
+        "widths": [
+         "45mm",
+         "35mm",
+         "100mm"
+        ],
+        "rows": [
+         [
+          "--shots",
+          "PNG 960×540",
+          "ファイル名 <流れ ID（p: を除く）>_<手順番号 3 桁>.png"
+         ],
+         [
+          "--capture",
+          "PNG（主画面のウィンドウ全体）",
+          "01_開発手順_手順1／02_開発手順_手順8_途中（9 秒目）／03_開発手順_手順12／04_調査結果_手順1／05_場面を大きく（手順 17・30 秒目）／06_フォルダー別_procedure-animator／07_フォルダー別_entra-ad-spec-sheets"
+         ],
+         [
+          "--catalog",
+          "Markdown",
+          "見出し、合計（章・手順・操作）、除外したフォルダーと理由、分類ごとの表（フォルダー・成果物・種類・章・手順・操作・使った技術・形式）"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "外部インターフェース",
+   "sections": [
+    {
+     "title": "外部サービス・API",
+     "blocks": [
+      {
+       "p": "外部のサイト・サービス・API との通信は無い。ファイルの入出力は settings.json と、コマンドライン機能の書き出し先だけである。"
+      }
+     ]
+    },
+    {
+     "title": "コマンドライン引数",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "プログラム",
+         "引数",
+         "説明"
+        ],
+        "widths": [
+         "38mm",
+         "60mm",
+         "82mm"
+        ],
+        "rows": [
+         [
+          "StepAnimator.exe",
+          "（なし）",
+          "主画面を開く"
+         ],
+         [
+          "StepAnimator.exe",
+          "--shots <フォルダー> [流れ ...]",
+          "全手順の最後の絵を PNG に書き出す。流れは dev / research / フォルダー名"
+         ],
+         [
+          "StepAnimator.exe",
+          "--capture <フォルダー>",
+          "画面全体を 7 枚撮る"
+         ],
+         [
+          "StepAnimator.exe",
+          "--catalog <ファイル.md>",
+          "③ の収録一覧を書き出す"
+         ],
+         [
+          "StepAnimator.Tests",
+          "（なし）",
+          "全テストを流す"
+         ],
+         [
+          "StepAnimator.Tests",
+          "--filter <名前>",
+          "名前に含むテストだけを流す"
+         ],
+         [
+          "StepAnimator.Tests",
+          "--check <ファイル.json または フォルダー> ...",
+          "台本だけを検査する"
+         ],
+         [
+          "make-icon.ps1",
+          "[-OutPath <パス>]",
+          "アイコンを生成する（既定 src\\StepAnimator.App\\app.ico）"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "引数の判定は「引数が 2 つ以上あり、1 つ目が --shots / --capture / --catalog」のときだけ行う。それ以外の引数は無視して主画面を開く。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "処理仕様",
+   "sections": [
+    {
+     "title": "時間割（Timeline）",
+     "blocks": [
+      {
+       "p": "場面の絵は「手順の頭からの秒数 t」だけで決まる。手順ごとに次の規則で時間割を作る。"
+      },
+      {
+       "code": "t = 0\n操作 b ごとに:\n  BeatStart[b] = t\n  local = 0.2\n  その操作の部品を Order の順に:\n     Start = t + local,  Duration = BaseDuration\n     local += Duration + Gap(0.15)\n  read = min(3.0, 操作の文の文字数 × 0.03)\n  t += local + Hold(1.6) + read\n  BeatEnd[b] = t\nTotal = t\n\n出来上がり具合 Progress(e, t):\n  Until があり t >= BeatStart(Until)  → -1 (消えている)\n  t < Start                          → -1 (まだ)\n  それ以外                           → clamp((t - Start) / Duration, 0, 1)\nBeatAt(t) = t >= BeatStart(b) を満たす最大の b"
+      }
+     ]
+    },
+    {
+     "title": "再生の状態遷移（Player）",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "操作",
+         "処理"
+        ],
+        "widths": [
+         "38mm",
+         "142mm"
+        ],
+        "rows": [
+         [
+          "Play",
+          "最後にいれば t=0 から。1 操作ずつ止めるで操作の終わりにいれば次の操作の頭へ。Playing=true"
+         ],
+         [
+          "Pause / Toggle",
+          "Playing=false / 再生中なら Pause、そうでなければ Play"
+         ],
+         [
+          "GoTo(手順, play=true)",
+          "手順番号を 0〜手順数−1 に丸め、t=0、play に従って再生"
+         ],
+         [
+          "NextStep / PrevStep",
+          "範囲内なら隣の手順へ GoTo。範囲外なら false"
+         ],
+         [
+          "GoToBeat(b)",
+          "t=BeatStart(b) にして再生"
+         ],
+         [
+          "NextBeat",
+          "最後にいる、または最後の操作の終わりで止まっていれば NextStep。最後の操作の途中なら t=Total で停止。それ以外は次の操作へ"
+         ],
+         [
+          "PrevBeat",
+          "操作の頭から 0.8 秒より後ならその操作の頭へ、そうでなく b>0 なら前の操作へ、最後にいれば最後の操作へ、最初の操作なら前の手順の最後の操作へ"
+         ],
+         [
+          "ShowAll",
+          "t=Total、停止"
+         ],
+         [
+          "Tick(dt)",
+          "停止中は何もしない。最後にいる場合、AutoNext でなければ停止、AutoNext なら 1.5 秒待って NextStep（最後の手順なら停止）。1 操作ずつ止めるで操作の終わりを越えるなら BeatEnd−0.0001 で停止。それ以外は t=min(t+dt×Speed, Total)。操作が変わったら通知"
+         ],
+         [
+          "Seek(t)",
+          "t を 0〜Total に丸めて設定"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "描画の工夫（StageRenderer）",
+     "blocks": [
+      {
+       "ul": [
+        "場面は 960×540 の座標で描き、表示先に縦横比を保って収まる倍率 scale=min(幅/960, 高/540) で拡大・縮小し、中央に置く。",
+        "DrawCached：現れ終わった部品（ポインターを除く）の数・いまの操作・大きさ・軽量モードが変わったときだけ、背景と現れ終わった部品を画像に描き直す。毎コマはその画像を写し、動いている部品とポインターだけを重ねる。",
+        "Tick で何も動いていない（IsMoving が false）ときは、場面を描き直さない（直前のコマが動いていた場合は 1 回だけ描く）。",
+        "軽量モード：SmoothingMode.None・SingleBitPerPixelGridFit、タイマー 66 ms。通常は AntiAlias・AntiAliasGridFit、33 ms。",
+        "行頭の * は色付き強調（\\* は * そのもの）。コード・端末・木・表のセルは長いと「…」で切り詰める。",
+        "Overflows：部品が場面の外に出ていないか、箱・ボタン・入力欄・行・表・文字・メニュー・窓の文字が枠に収まるかを実際のフォントで測って列挙する（テストで使用）。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "台本の自動レイアウト（ScriptLayout）",
+     "blocks": [
+      {
+       "ul": [
+        "主領域は (20, 14) から幅 920・高さ 512。手順に note があるときは幅 640 にし、右側 (674, 14, 266×512) を説明の箱に使う。",
+        "画面の種類に応じて窓（WinKind）を開き、その内側（端から 10px、タイトル・メニュー分を除く）に中身を上から積む。stage は窓なしで、title があれば 18px の太字の見出しを置く。",
+        "lines の既定の並べ方は terminal→端末、editor→コード、explorer→木、それ以外→箇条書き。箇条書きと文章は幅で折り返し、コード・端末・木は「…」で切り詰める。文字は GdiTextMetrics（実際のフォント）で測る。",
+        "表は同じ見出しの続きの行で列幅をそろえる。列幅の割合は見出しと中身の幅から決める。",
+        "画面の下まで埋まると、前の中身を消して上から置き直す（ページ送り）。menu はその操作のあと次の操作で閉じる。screen を書いた操作では前の窓と中身を閉じて新しい窓を開く。",
+        "問題（Problems）として扱うもの：id・title が無い、分類・種類が決められたもの以外、summary が 20 字未満、章・手順が無い、ねらい 10 字以下、操作が 2 つ未満、ok・ref が無い、操作の text が無い、場面に足すものが無い操作、画面の種類が不正、手順が 120 秒以上。",
+        "注意（Warnings）として扱うもの：文字を切り詰めた・行を減らした など。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "見終えた記録と保存",
+     "blocks": [
+      {
+       "ul": [
+        "Player の通知のたびに、手順の最後（AtEnd）にいて未記録なら Viewed に追加し、木の行に ✓ を付けて緑にし、章の帯を描き直す。",
+        "手順が変わるたびに StepByTrack[流れ] を更新する。終了時（FormClosing）に保存する。",
+        "起動時は TrackId に一致する ① ② の流れ、または ③ のフォルダーの流れ（どちらも無ければ ① 開発手順）を開き、StepByTrack の手順の頭で止めた状態にする。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "非機能",
+   "sections": [
+    {
+     "title": "性能",
+     "blocks": [
+      {
+       "ul": [
+        "再生中の 1 コマの描画は 1280×720 で平均 10 ms 未満であることをテストで確かめる（2026-10-25 の実行で平均 6.95 ms / コマ、6,532 コマ）。README には全部を描き直すと約 16 ms、使い回すと約 2.5 ms とある。",
+        "流れ③の各フォルダーの Track は、初めて使うときに組み立てる（遅延生成）。",
+        "タイマーは再生中だけ動かし、止まっている間は CPU を使わない。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "セキュリティ",
+     "blocks": [
+      {
+       "ul": [
+        "認証・権限は無い（1 台の PC で使う閲覧アプリ）。通信をしないため、外部への情報の送信は無い。",
+        "入力は選択式とキー・クリックだけで、自由入力は無い。台本は EXE に埋め込まれ、実行時に外部ファイルを読まない（settings.json を除く）。",
+        "README によると、パスワード・鍵などの秘密の値は台本に入れていない。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "ログ・エラー処理",
+     "blocks": [
+      {
+       "ul": [
+        "ログ ファイルは出力しない。",
+        "UI スレッドの未処理例外は Application.ThreadException でメッセージ ボックスに表示し、アプリは続行する。",
+        "settings.json の読み込みで IOException・JsonException・UnauthorizedAccessException が起きたら既定値で始める。保存で IOException・UnauthorizedAccessException が起きたら無視する。",
+        "アイコンを取り出せないときは無視して続ける。読めない台本は LoadErrors に記録して飛ばす。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "可用性・保守性",
+     "blocks": [
+      {
+       "ul": [
+        "単独で動くデスクトップ アプリで、常駐・サーバーは無い。",
+        "手順の足し方：① ② は Content の C#（s.Op と部品）、③ は JSON の台本を足し、テストの --check で問題 0 件を確かめる。新しいフォルダーを Desktop\\Calude に作ったら、その台本を足さないとテストが失敗する（収録漏れに気づくため）。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "設定",
+   "sections": [
+    {
+     "title": "設定項目",
+     "blocks": [
+      {
+       "p": "利用者が変える設定は settings.json（5.4 節）だけである。設定ファイルの手作業での編集は想定していない。接続文字列・秘密情報は無い。"
+      },
+      {
+       "table": {
+        "head": [
+         "定数・既定値",
+         "値",
+         "場所"
+        ],
+        "widths": [
+         "60mm",
+         "50mm",
+         "70mm"
+        ],
+        "rows": [
+         [
+          "場面の座標",
+          "960×540",
+          "StepBuilder.W / H"
+         ],
+         [
+          "操作の最後の間 / 部品の間",
+          "1.6 秒 / 0.15 秒",
+          "Timeline.Hold / Gap"
+         ],
+         [
+          "次の手順へ移るまで",
+          "1.5 秒",
+          "Player.NextDelay"
+         ],
+         [
+          "タイマー間隔",
+          "33 ms（軽量 66 ms）",
+          "MainForm.UpdateTimer"
+         ],
+         [
+          "1 回に進める最大秒",
+          "0.2 秒",
+          "MainForm.Tick"
+         ],
+         [
+          "速さ",
+          "0.5・0.75・1・1.5・2 倍",
+          "MainForm.Speeds"
+         ],
+         [
+          "手順の長さの上限（③）",
+          "120 秒未満",
+          "ScriptLayout.Build"
+         ],
+         [
+          "フォント",
+          "Meiryo UI / MS Gothic",
+          "StageRenderer.UiFamily / MonoFamily"
+         ],
+         [
+          "除外するフォルダー",
+          "node_modules",
+          "ProjectCatalog.Excluded"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ビルド・配置・運用",
+   "sections": [
+    {
+     "title": "ビルドと発行",
+     "blocks": [
+      {
+       "code": "dotnet build StepAnimator.slnx\ndotnet publish src\\StepAnimator.App -c Release -o dist     (起動.cmd が dist の無いときに実行)\npowershell -ExecutionPolicy Bypass -File build\\make-icon.ps1   (アイコンを作り直すとき)"
+      },
+      {
+       "ul": [
+        "Core の Content\\Projects\\*.json は EmbeddedResource（LogicalName=projects/%(Filename)%(Extension)）として EXE に入る。台本を変えたら発行し直す。",
+        "dist は git の対象外（.gitignore：bin/・obj/・dist/・.vs/・*.user・shots/）。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "配置・起動",
+     "blocks": [
+      {
+       "ul": [
+        "インストーラーは無い。dist フォルダー（StepAnimator.exe・StepAnimator.dll・StepAnimator.Core.dll・deps.json・runtimeconfig.json）を置いて StepAnimator.exe を実行する。",
+        "起動.cmd は UTF-8 のコード ページに切り替え、dist\\StepAnimator.exe が無ければ発行してから start で起動する。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "バックアップ",
+     "blocks": [
+      {
+       "p": "利用者のデータは settings.json だけである。見終えた記録を残したい場合はこのファイルを写す。台本と画面はソースから再ビルドできる。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "テスト",
+   "sections": [
+    {
+     "title": "テストの種類と件数",
+     "blocks": [
+      {
+       "p": "tests\\StepAnimator.Tests は外部パッケージなしの自作ランナーで、15 件のテストを持つ（コードの Test 呼び出し 14 か所のうち 1 か所は流れ 2 本分を作るため、計 15 件）。"
+      },
+      {
+       "table": {
+        "head": [
+         "No",
+         "区分",
+         "テスト名"
+        ],
+        "widths": [
+         "10mm",
+         "26mm",
+         "144mm"
+        ],
+        "rows": [
+         [
+          "1",
+          "台本",
+          "手順の流れは 2 本（開発手順・調査結果の構築手順）"
+         ],
+         [
+          "2",
+          "台本",
+          "[開発手順] 手順番号・章の範囲・ねらい・操作・確認・参考・動き・時間割がそろっている"
+         ],
+         [
+          "3",
+          "台本",
+          "[調査結果の構築手順] 同上"
+         ],
+         [
+          "4",
+          "③",
+          "Desktop\\Calude の直下のフォルダーを（node_modules を除き）すべて収録している"
+         ],
+         [
+          "5",
+          "③",
+          "台本の id は重ならず、分類・種類は決められたもの"
+         ],
+         [
+          "6",
+          "③",
+          "どの台本も組み立てられ、問題が無い"
+         ],
+         [
+          "7",
+          "③",
+          "手順番号・章の範囲・ねらい・操作・確認・参考・動き・時間割がそろっている"
+         ],
+         [
+          "8",
+          "描画",
+          "全手順を 5 つの時刻で描いても例外が出ない"
+         ],
+         [
+          "9",
+          "描画",
+          "軽量モードでも描ける"
+         ],
+         [
+          "10",
+          "描画",
+          "文字が枠や場面からはみ出さない"
+         ],
+         [
+          "11",
+          "描画",
+          "再生中の 1 コマは 1280×720 でも 33 ミリ秒より十分短い（平均 10 ms 未満）"
+         ],
+         [
+          "12",
+          "描画",
+          "部品の画像を使い回しても、全部を描き直したときと同じ絵になる"
+         ],
+         [
+          "13",
+          "再生",
+          "最後まで進むと止まり、自動で次へが有効なら次の手順へ移る"
+         ],
+         [
+          "14",
+          "再生",
+          "1 操作ずつ止めるでは、操作の終わりで止まり、再生で次の操作へ進む"
+         ],
+         [
+          "15",
+          "再生",
+          "次の操作・前の操作・次の手順・前の手順"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "実行方法と結果",
+     "blocks": [
+      {
+       "code": "dotnet run --project tests\\StepAnimator.Tests\ndotnet run --project tests\\StepAnimator.Tests -- --filter 再生\ndotnet run --project tests\\StepAnimator.Tests -- --check src\\StepAnimator.Core\\Content\\Projects\\<フォルダー名>.json"
+      },
+      {
+       "p": "本書の作成時（2026-10-25）に全テストを実行した結果は、合格 14 / 失敗 1 であった。失敗はテスト 4 で、台本の無いフォルダー 6 件（cloud-endpoint-security-navi・iPad-AWS・language-generation-lab・language-learning-studio・lumber-housing-ai-simulator・sharepoint-admin-catalog）が報告された。これらはアプリ作成（2026-10-20 の最終コミット）より後に Desktop\\Calude に作られたフォルダーである。"
+      },
+      {
+       "p": "--check は台本ごとに、JSON として読めるか、組み立ての問題、流れの整合、id とファイル名の一致、はみ出し、3 つの時刻での描画を確かめ、問題（✗）と注意（△）を出す。問題のある台本があれば終了コード 1。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "制約事項・既知の課題",
+   "sections": [
+    {
+     "title": "制約事項",
+     "blocks": [
+      {
+       "ul": [
+        "場面は操作の流れが分かるように描いた模式図であり、Visual Studio などの見た目は版によって実物と少し違う。",
+        "開発手順の題材 MyApp のコードは、参考の 3 本に共通する作りを短くまとめた例である。",
+        "③ の手順は各フォルダーの README・ソース・文書・git の履歴から起こしたもので、履歴が少ないフォルダーでは順番を文書の章立てやフォルダー構成から組み立てている。記録の無いコマンドは実物の名前を使って一般的な形で補っている（README の記載）。",
+        "③ のコードは要点だけの抜き出しで、長い行は「…」で切り詰める。",
+        "調査結果の構築手順の更新確認の場面にある「新しい日付」などは例示である。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "既知の課題",
+     "blocks": [
+      {
+       "ul": [
+        "Desktop\\Calude に後から作られた 6 フォルダーの台本が無く、テスト 4 が失敗する（11.2 節）。画面の題名・ボタンの「122」と README の「全フォルダー（122 件）」は、作成時点の件数である。",
+        "設定メニューの「場面を大きく」は保存しないため、次回起動時は通常の表示に戻る（仕様）。",
+        "フォルダーの選択欄のドロップダウンの幅は 560px 固定で、長い項目は右端で切れることがある。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ソースファイル一覧",
+   "appendix": true,
+   "sections": [
+    {
+     "title": "StepAnimator.App",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "行数",
+         "役割"
+        ],
+        "widths": [
+         "58mm",
+         "14mm",
+         "108mm"
+        ],
+        "rows": [
+         [
+          "Program.cs",
+          "117",
+          "起動の入口。引数の振り分け、--shots・--capture・--catalog、未処理例外の表示"
+         ],
+         [
+          "AppSettings.cs",
+          "62",
+          "settings.json の読み書きと見終えた記録"
+         ],
+         [
+          "MainForm.cs",
+          "638",
+          "主画面の配置・イベント・流れとフォルダーの切り替え・再生の表示・キー操作・撮影用メソッド"
+         ],
+         [
+          "Controls/FlowStrip.cs",
+          "119",
+          "章の帯（矢羽根・進み具合・ツールチップ・クリック）"
+         ],
+         [
+          "Controls/InfoView.cs",
+          "65",
+          "確認すること・つまずきやすい点・参考にした実物"
+         ],
+         [
+          "Controls/OperationList.cs",
+          "119",
+          "操作の順番（オーナードロー、クリックで操作へ）"
+         ],
+         [
+          "Controls/StageView.cs",
+          "66",
+          "場面の表示と字幕の帯"
+         ],
+         [
+          "Controls/TimeBar.cs",
+          "57",
+          "時間の帯（操作の区切り・クリックで操作へ）"
+         ],
+         [
+          "Rendering/StageRenderer.cs",
+          "840",
+          "部品 15 種の描画、画像の使い回し、動きの判定、はみ出し検査"
+         ],
+         [
+          "Rendering/Palette.cs",
+          "116",
+          "色の一覧（場面・窓の種類・ファイルの種類）"
+         ],
+         [
+          "Rendering/GdiTextMetrics.cs",
+          "33",
+          "実際のフォントで文字を測る関数を TextMetrics に入れる"
+         ],
+         [
+          "StepAnimator.App.csproj",
+          "23",
+          "WinExe・net10.0-windows・アイコン・版 1.0.0"
+         ],
+         [
+          "app.ico / app-icon-preview.png",
+          "—",
+          "アプリのアイコンとその見本"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "StepAnimator.Core",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "行数",
+         "役割"
+        ],
+        "widths": [
+         "58mm",
+         "14mm",
+         "108mm"
+        ],
+        "rows": [
+         [
+          "Player.cs",
+          "208",
+          "再生の状態（進める・戻す・1 操作ずつ止める・自動で次へ）"
+         ],
+         [
+          "Model/Procedure.cs",
+          "109",
+          "Track・Chapter・Beat・Step・Timeline"
+         ],
+         [
+          "Model/Elements.cs",
+          "344",
+          "Tone・WinKind・LinesStyle・FileKind・FileKinds と部品 15 種"
+         ],
+         [
+          "Model/Builders.cs",
+          "218",
+          "TrackBuilder・ChapterBuilder・StepBuilder（部品を置く道具）"
+         ],
+         [
+          "Model/Chrome.cs",
+          "49",
+          "窓の飾りの寸法とメニューバーの項目"
+         ],
+         [
+          "Model/TextMetrics.cs",
+          "93",
+          "文字の測定（見積もり・切り詰め・折り返し）"
+         ],
+         [
+          "Content/Tracks.cs",
+          "12",
+          "① ② の流れの一覧"
+         ],
+         [
+          "Content/DevTrack.cs / .Core.cs / .Finish.cs",
+          "625 / 787 / 900",
+          "① 開発手順の第 1〜3 章 / 第 4〜10 章 / 第 11〜19 章"
+         ],
+         [
+          "Content/ResearchTrack.cs",
+          "1198",
+          "② 調査結果の構築手順の全 10 章"
+         ],
+         [
+          "Content/Scenes.cs",
+          "240",
+          "よく使う場面（Visual Studio・ソリューション エクスプローラー・ダイアログ・端末 など）"
+         ],
+         [
+          "Content/ProjectCatalog.cs",
+          "108",
+          "③ の分類・除外・埋め込み台本の読み込み・ProjectEntry"
+         ],
+         [
+          "Content/Scripts/ProjectScript.cs",
+          "175",
+          "台本 JSON の型"
+         ],
+         [
+          "Content/Scripts/ScriptLayout.cs",
+          "862",
+          "台本から場面を自動で組み立てる（配置・折り返し・ページ送り・検査）"
+         ],
+         [
+          "Content/Projects/*.json / README.md",
+          "122 本",
+          "③ の台本と書き方"
+         ],
+         [
+          "StepAnimator.Core.csproj",
+          "15",
+          "net10.0・台本の埋め込み"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "その他",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "行数",
+         "役割"
+        ],
+        "widths": [
+         "58mm",
+         "14mm",
+         "108mm"
+        ],
+        "rows": [
+         [
+          "tests/StepAnimator.Tests/Program.cs",
+          "334",
+          "テスト 15 件と台本の検査（--check）"
+         ],
+         [
+          "tests/StepAnimator.Tests/StepAnimator.Tests.csproj",
+          "16",
+          "Exe・net10.0-windows・App と Core を参照"
+         ],
+         [
+          "StepAnimator.slnx",
+          "9",
+          "ソリューション"
+         ],
+         [
+          "起動.cmd",
+          "10",
+          "発行と起動"
+         ],
+         [
+          "build/make-icon.ps1",
+          "135",
+          "アイコン（手順の階段と再生ボタン）を自前で描いて .ico にする"
+         ],
+         [
+          "README.md",
+          "—",
+          "概要・動かし方・画面・操作・設定・構成・テスト・制限事項"
+         ],
+         [
+          "docs/収録フォルダー一覧.md",
+          "—",
+          "③ の収録一覧（--catalog の出力）"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
